@@ -38,9 +38,9 @@ print_dns_records() {
         A "${domain}" "${ip}" \
         TXT "${domain}" "v=spf1 ip4:${ip} -all" \
         TXT "${DKIM_SELECTOR}._domainkey.${domain}" "${dkim_value}" \
-        TXT "_dmarc.${domain}" 'v=DMARC1; p=none'
+        TXT "_dmarc.${domain}" 'v=DMARC1; p=reject; adkim=s; aspf=s'
     printf '\n'
-    log_info 'Set the A record to DNS only on Cloudflare; change DMARC to p=reject after SPF, DKIM and DMARC pass'
+    log_info 'Set the A record to DNS only on Cloudflare'
 }
 
 # Run
