@@ -19,8 +19,18 @@ main() {
     local list
     local ID VERSION_ID PRETTY_NAME
 
-    if (($# != 1)) || [[ ! "${mail_hostname}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
-        log_error 'Usage: install-postfix.sh <mail-hostname>'
+    if (($# > 1)); then
+        log_error 'Usage: install-postfix.sh [mail-hostname]'
+        exit 2
+    fi
+
+    # Reinstalls keep the hostname from the installed base configuration.
+    if [[ -z "${mail_hostname}" && -f "${POSTFIX_DIR}/main.base.cf" ]]; then
+        mail_hostname="$(sed -n 's/^myhostname = //p' "${POSTFIX_DIR}/main.base.cf")"
+    fi
+
+    if [[ ! "${mail_hostname}" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]]; then
+        log_error 'Usage: install-postfix.sh [mail-hostname]; the hostname is required on first install'
         exit 2
     fi
 
