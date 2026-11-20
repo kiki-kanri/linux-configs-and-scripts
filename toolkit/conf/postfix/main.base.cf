@@ -1,0 +1,62 @@
+# Send-only relay for internal services. reconfigure.sh appends mynetworks,
+# sender restrictions and milters generated from allowed_networks and
+# allowed_sender_domains; do not define those parameters here.
+
+compatibility_level = 3.6
+
+# ---- Identity ----
+myhostname = mail.example.com
+myorigin = $myhostname
+smtpd_banner = $myhostname ESMTP
+biff = no
+append_dot_mydomain = no
+readme_directory = no
+inet_interfaces = all
+# IPv6 egress would bypass the IPv4 NAT rule that pins the public sending IP.
+inet_protocols = ipv4
+
+# ---- No inbound or local delivery ----
+mydestination = $myhostname, localhost.localdomain, localhost
+local_transport = discard:
+local_recipient_maps =
+alias_maps =
+alias_database =
+relay_domains =
+virtual_alias_domains =
+virtual_mailbox_domains =
+mailbox_size_limit = 0
+# Local sendmail(1) submissions (cron, system notifications) are refused.
+authorized_submit_users =
+
+# ---- SMTP submission from allowed networks ----
+smtpd_client_restrictions = permit_mynetworks, reject
+smtpd_relay_restrictions = permit_mynetworks, reject
+smtpd_data_restrictions = reject_unauth_pipelining
+smtpd_helo_required = yes
+smtpd_sasl_auth_enable = no
+disable_vrfy_command = yes
+message_size_limit = 26214400
+# Sender domains match exactly; subdomains must be listed separately.
+parent_domain_matches_subdomains =
+# Clients are trusted LAN services; a self-signed certificate would make
+# Nodemailer and similar clients fail STARTTLS verification by default.
+smtpd_tls_security_level = none
+
+# ---- Outbound delivery ----
+relayhost =
+smtputf8_enable = no
+smtp_tls_security_level = may
+smtp_tls_CApath = /etc/ssl/certs
+smtp_tls_loglevel = 1
+smtp_destination_concurrency_limit = 5
+# Hides internal client addresses and hostnames from recipients.
+smtp_header_checks = regexp:/etc/postfix/smtp_header_checks
+
+# ---- Queue ----
+maximal_queue_lifetime = 1d
+bounce_queue_lifetime = 1h
+delay_warning_time = 0
+
+# ---- DKIM milter ----
+# Keep mail queued instead of sending it unsigned when OpenDKIM is down.
+milter_default_action = tempfail
