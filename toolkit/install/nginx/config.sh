@@ -6,7 +6,7 @@
 # Versions, sources, paths and packages for the nginx build.
 
 # Constants/Variables
-readonly DEFAULT_NGINX_VERSION='1.31.9'
+readonly DEFAULT_NGINX_VERSION='1.31.10'
 readonly DEFAULT_OPENSSL_VERSION='4.1.0'
 readonly BROTLI_REF='v1.2.1'
 readonly MIN_CLANG_MAJOR=14
@@ -21,7 +21,7 @@ readonly OPENSSL_SIGNING_KEYS="${REPO_ROOT}/toolkit/conf/keys/openssl-source-sig
 
 # Format: <directory>|<repository>|<tag or commit>|<static or dynamic>
 readonly -a NGINX_MODULES=(
-    'headers-more-nginx-module|https://github.com/openresty/headers-more-nginx-module.git|v0.41|static'
+    'headers-more-nginx-module|https://github.com/openresty/headers-more-nginx-module.git|v0.42|static'
     'ngx_brotli|https://github.com/google/ngx_brotli.git|53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1|static'
     'ngx_http_geoip2_module|https://github.com/leev/ngx_http_geoip2_module.git|3.4|dynamic'
     'ngx_http_zstd_module|https://github.com/HanadaLee/ngx_http_zstd_module.git|0.2.0|static'
