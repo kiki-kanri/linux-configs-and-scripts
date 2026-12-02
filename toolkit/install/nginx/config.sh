@@ -7,7 +7,7 @@
 
 # Constants/Variables
 readonly DEFAULT_NGINX_VERSION='1.31.10'
-readonly DEFAULT_OPENSSL_VERSION='4.1.0'
+readonly DEFAULT_OPENSSL_VERSION='4.1.1'
 readonly BROTLI_REF='v1.2.1'
 readonly MIN_CLANG_MAJOR=14
 
