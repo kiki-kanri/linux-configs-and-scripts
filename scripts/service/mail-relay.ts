@@ -46,7 +46,7 @@ import type {
     DnsRecordSet,
 } from '../libs/cloudflare';
 import {
-    findCloudflareZoneId,
+    findCloudflareZone,
     findCloudflareZoneName,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
@@ -304,7 +304,9 @@ async function connectCloudflare(name: string): Promise<CloudflareZone | undefin
     });
 
     if (!token) return;
-    const id = await findCloudflareZoneId(token, zoneName) || await input({ message: `Zone ID of ${zoneName}; the token cannot list zones (Enter to skip)` });
+    const zone = await findCloudflareZone(token, name);
+    if (zone) return zone;
+    const id = await input({ message: `Zone ID for ${name}; the token cannot list zones (Enter to skip)` });
     if (!id) return;
     return {
         id,

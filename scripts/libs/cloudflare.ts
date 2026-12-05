@@ -23,13 +23,30 @@ export interface DnsRecordSet {
     type: 'A' | 'TXT';
 }
 
-/** Undefined when the token cannot list zones, which needs Zone Read in addition to DNS Edit. */
-export async function findCloudflareZoneId(token: string, name: string) {
-    const zones = await requestCloudflare<Array<{ id: string }>>(token, 'GET', '/zones', { params: { name } }).catch(() => []);
-    return zones[0]?.id;
+/**
+ * The zone holding `name`, looked up by each enclosing name from the longest. Undefined when the token cannot list
+ * zones, which needs Zone Read in addition to DNS Edit.
+ */
+export async function findCloudflareZone(token: string, name: string): Promise<CloudflareZone | undefined> {
+    const labels = name.split('.');
+    for (let index = 0; index < labels.length - 1; index++) {
+        const zoneName = labels.slice(index).join('.');
+        const zones = await requestCloudflare<Array<{ id: string }>>(token, 'GET', '/zones', { params: { name: zoneName } }).catch(() => []);
+        if (zones[0]) {
+            return {
+                id: zones[0].id,
+                name: zoneName,
+                token,
+            };
+        }
+    }
 }
 
-/** The zone holding `name` when Cloudflare serves its DNS, found through the closest enclosing NS records. */
+/**
+ * The closest enclosing name with NS records when Cloudflare serves them. A CNAME, including one from a wildcard, can
+ * make a name below the zone apex answer with its target's NS records, so the result only tells whether Cloudflare is
+ * involved.
+ */
 export async function findCloudflareZoneName(name: string) {
     const labels = name.split('.');
     for (let index = 0; index < labels.length - 1; index++) {
