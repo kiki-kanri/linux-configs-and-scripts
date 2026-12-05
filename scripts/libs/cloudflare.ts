@@ -78,8 +78,8 @@ export async function listCloudflareRecords(zone: CloudflareZone, name: string, 
     return await requestCloudflare<CloudflareRecord[]>(zone.token, 'GET', `/zones/${zone.id}/dns_records`, { params });
 }
 
-// Records added elsewhere may be unquoted or split differently.
-function readTxtContent(content: string) {
+/** TXT content as resolvers see it; records added elsewhere may be unquoted or split differently. */
+export function readTxtContent(content: string) {
     if (!content.startsWith('"')) return content;
     return [...content.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]!.replaceAll(/\\(.)/g, '$1')).join('');
 }

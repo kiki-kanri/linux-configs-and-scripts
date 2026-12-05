@@ -26,6 +26,7 @@ import {
 import { parseArgs } from 'node:util';
 
 import {
+    confirm,
     input,
     password,
 } from '@inquirer/prompts';
@@ -43,6 +44,7 @@ import {
 } from 'ts-extras';
 
 import type {
+    CloudflareRecord,
     CloudflareZone,
     DnsRecordSet,
 } from '../libs/cloudflare';
@@ -50,6 +52,7 @@ import {
     findCloudflareZone,
     findCloudflareZoneName,
     listCloudflareRecords,
+    readTxtContent,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
@@ -87,6 +90,7 @@ const relayConfPath = opendkimDir.join('relay.conf');
 const keysDir = opendkimDir.join('keys');
 const milterPort = 8891;
 const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
+const noMailSpfRecord = 'v=spf1 -all';
 const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 const run = execa({ stdio: 'inherit' });
@@ -120,7 +124,13 @@ async function addDomain(domain: string) {
     const zone = await connectCloudflare(domain);
     if (!zone) return;
     await publishOnCloudflare(zone, records);
-    // A wildcard stops matching a name once it has the TXT records above, so only the name's own records count.
+    await addSenderAddress(zone, domain, hostname);
+    if (domain !== zone.name) await offerApexBlock(zone);
+}
+
+async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: string) {
+    // A wildcard stops matching a name once it has records of its own, such as the TXT records just published, so only
+    // the name's own records count.
     const addressTypes = [
         'A',
         'AAAA',
@@ -605,6 +615,50 @@ function logDnsRecords(records: DnsRecord[]) {
         name,
         value,
     ] of records) logger.info(`${type.padEnd(4)} ${name.padEnd(nameWidth)}  ${value}`);
+}
+
+/**
+ * Offers to publish a no-mail SPF record and the DMARC policy for the zone apex, so mail spoofing it is rejected while
+ * the senders use subdomains. Nothing is removed; an apex that handles its own mail is left alone.
+ */
+async function offerApexBlock(zone: CloudflareZone) {
+    // The zone's current records, not a resolver's possibly cached or failed answer, decide what may be replaced.
+    const apex = zone.name;
+    const apexRecords = await listCloudflareRecords(zone, apex);
+    const spf = apexRecords.filter((record) => record.type === 'TXT' && /^v=spf1/i.test(readTxtContent(record.content)));
+    const dmarc = (await listCloudflareRecords(zone, `_dmarc.${apex}`, 'TXT')).filter((record) => /^v=DMARC1/i.test(readTxtContent(record.content)));
+    const isBlocked = (records: CloudflareRecord[], value: string) => records.length === 1 && readTxtContent(records[0]!.content) === value;
+    if (isBlocked(spf, noMailSpfRecord) && isBlocked(dmarc, dmarcRecord)) return;
+    if (apexRecords.some((record) => record.type === 'MX' && record.content !== '.') || spf.some((record) => readTxtContent(record.content) !== noMailSpfRecord)) {
+        logger.info(`${apex} has MX or SPF records of its own mail, so blocking mail sent as it is not offered.`);
+        return;
+    }
+
+    const block = await confirm({
+        default: false,
+        message: `Block mail sent as @${apex}? Publishes "${noMailSpfRecord}" and, at _dmarc.${apex}, "${dmarcRecord}", which subdomains without their own DMARC record inherit`,
+    });
+
+    if (!block) return;
+    await replaceCloudflareRecords(
+        zone,
+        [
+            {
+                contentPrefix: 'v=spf1',
+                contents: [noMailSpfRecord],
+                name: apex,
+                type: 'TXT',
+            },
+            {
+                contentPrefix: 'v=DMARC1',
+                contents: [dmarcRecord],
+                name: `_dmarc.${apex}`,
+                type: 'TXT',
+            },
+        ],
+    );
+
+    logger.success(`${apex} publishes "${noMailSpfRecord}" and _dmarc.${apex} publishes "${dmarcRecord}".`);
 }
 
 function parseTags(record: string) {
