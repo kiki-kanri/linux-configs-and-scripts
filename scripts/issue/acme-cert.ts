@@ -1,5 +1,5 @@
-// Usage: sudo [CF_Token=...] scripts/kit/run.sh scripts/issue/acme-cert.ts [--domain <domain>] [--cf-account-id <id>]
-//            [--cf-zone-id <id>] [--cert-dir <dir>] [--reload-cmd <command>] [--force]
+// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts
+//            [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
 // Issues an ECC-384 certificate for <domain> and *.<domain> through Cloudflare DNS with root's acme.sh, then installs it
 // for nginx. Missing values are prompted for on a TTY; the token is only read from CF_Token or the prompt.
 
@@ -19,10 +19,6 @@ const renewSkippedExitCode = 2;
 
 const { values } = parseArgs({
     options: {
-        'cert-dir': {
-            default: '/etc/nginx/certs',
-            type: 'string',
-        },
         'cf-account-id': { type: 'string' },
         'cf-zone-id': { type: 'string' },
         'domain': {
@@ -73,7 +69,7 @@ const cloudflareEnv = {
     }),
 };
 
-const certDir = new Path(values['cert-dir'], domain, 'ecc');
+const certDir = new Path('/etc/nginx/certs', domain, 'ecc');
 await certDir.mkdir({ recursive: true });
 await certDir.chmod(0o700);
 
@@ -107,6 +103,17 @@ if (exitCode === renewSkippedExitCode) {
     throw new Error('Certificate issuance failed; check the zone, and that the token can edit its DNS records.');
 }
 
+// acme.sh runs the reload command inside --install-cert. nginx needs the domain include by then.
+const sslTemplate = new Path('/etc/nginx/public/ssls/example.conf');
+if (await sslTemplate.exists()) {
+    const sslConfig = sslTemplate.withName(`${domain}.conf`);
+    const template = await sslTemplate.readFile('utf8');
+    await replaceFile(sslConfig, template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
+    logger.info(`Installed the nginx SSL config: ${sslConfig.value}`);
+} else {
+    logger.info(`Skipped the nginx SSL config; template not found: ${sslTemplate.value}`);
+}
+
 logger.info(`Installing the certificate to ${certDir.value}...`);
 const files = {
     'ca-file': certDir.join('chain.pem'),
@@ -138,16 +145,5 @@ for (const file of [
     files['cert-file'],
     files['fullchain-file'],
 ]) await file.chmod(0o644);
-
-// Site configs include public/ssls/<domain>.conf, generated from the template that points at certs/domain/.
-const sslTemplate = new Path('/etc/nginx/public/ssls/example.conf');
-if (await sslTemplate.exists()) {
-    const sslConfig = sslTemplate.withName(`${domain}.conf`);
-    const template = await sslTemplate.readFile('utf8');
-    await replaceFile(sslConfig, template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
-    logger.info(`Installed the nginx SSL config: ${sslConfig.value}`);
-} else {
-    logger.info(`Skipped the nginx SSL config; template not found: ${sslTemplate.value}`);
-}
 
 logger.success(`Certificate installed for ${domain}: ${files['fullchain-file'].value}, ${files['key-file'].value}; acme.sh renews it.`);
