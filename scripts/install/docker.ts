@@ -9,6 +9,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { configureAptRepository } from '../libs/apt';
+import { installConf } from '../libs/conf';
 import { replaceFile } from '../libs/fs';
 import {
     assertRoot,
@@ -105,6 +106,17 @@ if (daemonConfigChanged) {
     const mode = configStat ? configStat.mode & 0o777 : 0o644;
     await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, mode);
 }
+
+logger.info('Keeping IPv4 forwarding enabled for Docker...');
+const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
+await execa(
+    '/usr/lib/systemd/systemd-sysctl',
+    [
+        '--strict',
+        forwardingConfig.value,
+    ],
+    { stdio: 'inherit' },
+);
 
 logger.info('Enabling and starting the Docker service...');
 const systemctl = execa({ stdio: 'inherit' });
