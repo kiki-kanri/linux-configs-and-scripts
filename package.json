@@ -11,14 +11,16 @@
     }
   },
   "scripts": {
-    "lint": "eslint --cache --max-warnings 0",
-    "lint:fix": "eslint --cache --fix --max-warnings 0",
+    "lint": "eslint --cache --max-warnings 0 && bun run lint:shell",
+    "lint:fix": "eslint --cache --fix --max-warnings 0 && git ls-files -z --cached --others --exclude-standard -- '*.sh' ':!olds' | xargs -0 shfmt -w && bun run lint:shell",
+    "lint:shell": "git ls-files -z --cached --others --exclude-standard -- '*.sh' ':!olds' | xargs -0 shellcheck && git ls-files -z --cached --others --exclude-standard -- '*.sh' ':!olds' | xargs -0 shfmt -d",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
     "@kikiutils/eslint-config": "^12.1.0",
     "@kikiutils/scripts-kit": "workspace:*",
+    "@kikiutils/shared": "^24.0.2",
     "@kikiutils/tsconfigs": "^8.0.0",
     "@types/bun": "^1.4.5",
     "eslint": "^10.16.0",
