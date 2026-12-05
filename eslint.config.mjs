@@ -12,7 +12,14 @@ export default antfu(
         typescript: true,
     },
     createBaseConfigs('bun', { tsconfigRootDir: import.meta.dirname }),
-    createScriptsConfigs(),
+    createScriptsConfigs(
+        ['scripts/**/*.ts'],
+        [
+            // Cleanup items are imported by scripts/cleanup.ts.
+            'scripts/cleanup/**/*.ts',
+            'scripts/libs/**/*.ts',
+        ],
+    ),
     {
         rules: {
             // Keeps the shared config's axios exception. tinyexec does not document Windows PATHEXT, shebang or .cmd handling; execa does.

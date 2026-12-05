@@ -3,6 +3,7 @@
 ## 從 olds/ 改寫
 
 - [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/setup/workflow.sh` 優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
+- [ ] `scripts/install/base-packages.ts` 確保安裝並啟用 `unattended-upgrades`（只裝安全更新）：最小安裝與自建 VM 不一定預設啟用；kernel 更新要重開機才生效，重開機策略另定（預設不自動重開）。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
