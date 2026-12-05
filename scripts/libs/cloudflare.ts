@@ -3,10 +3,11 @@ import { resolveNs } from 'node:dns/promises';
 import axios from 'axios';
 import type { AxiosRequestConfig } from 'axios';
 
-interface CloudflareRecord {
+export interface CloudflareRecord {
     content: string;
     id: string;
     proxied?: boolean;
+    type: string;
 }
 
 export interface CloudflareZone {
@@ -67,11 +68,14 @@ function formatContent(type: DnsRecordSet['type'], value: string) {
     return (escaped.match(/(?:\\.|[^\\]){1,255}/g) ?? ['']).map((chunk) => `"${chunk}"`).join(' ');
 }
 
-/** Whether `name` has its own records of any of `types`; a wildcard match does not count. */
-export async function hasCloudflareRecords(zone: CloudflareZone, name: string, types: string[]) {
-    const params = { 'name.exact': name };
-    const records = await requestCloudflare<Array<{ type: string }>>(zone.token, 'GET', `/zones/${zone.id}/dns_records`, { params });
-    return records.some((record) => types.includes(record.type));
+/** The records `name` has of its own; a wildcard match is not included. */
+export async function listCloudflareRecords(zone: CloudflareZone, name: string, type?: DnsRecordSet['type']) {
+    const params = {
+        'name.exact': name,
+        ...type ? { type } : {},
+    };
+
+    return await requestCloudflare<CloudflareRecord[]>(zone.token, 'GET', `/zones/${zone.id}/dns_records`, { params });
 }
 
 // Records added elsewhere may be unquoted or split differently.
@@ -85,12 +89,8 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
     const recordsPath = `/zones/${zone.id}/dns_records`;
     for (const set of sets) {
         const prefix = set.contentPrefix?.toLowerCase();
-        const params = {
-            'name.exact': set.name,
-            'type': set.type,
-        };
-
-        const existing = (await requestCloudflare<CloudflareRecord[]>(zone.token, 'GET', recordsPath, { params }))
+        // Matching records are taken out as they are kept; the rest are edited, then deleted if left over.
+        const spare = (await listCloudflareRecords(zone, set.name, set.type))
             .filter((record) => !prefix || readTxtContent(record.content).toLowerCase().startsWith(prefix));
 
         const write = async (value: string, record?: CloudflareRecord) => {
@@ -106,7 +106,6 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
             else await requestCloudflare(zone.token, 'POST', recordsPath, { data });
         };
 
-        const spare = [...existing];
         const missing: string[] = [];
         for (const content of set.contents) {
             const index = spare.findIndex((record) => readTxtContent(record.content) === content);

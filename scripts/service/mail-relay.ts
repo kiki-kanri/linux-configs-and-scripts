@@ -49,7 +49,7 @@ import type {
 import {
     findCloudflareZone,
     findCloudflareZoneName,
-    hasCloudflareRecords,
+    listCloudflareRecords,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
@@ -94,6 +94,9 @@ const run = execa({ stdio: 'inherit' });
 async function addDomain(domain: string) {
     const hostname = await getRelayHostname();
     assertSenderDomain(domain, hostname);
+    // Validate both lists first, so a typo fails before the domain is allowed or its key replaced.
+    await readNetworks();
+    await readSenderDomains(hostname);
     if ((await readList(domainsPath)).includes(domain)) {
         logger.info(`${domain} is already allowed.`);
     } else {
@@ -102,9 +105,6 @@ async function addDomain(domain: string) {
         logger.info(`Allowed ${domain}.`);
     }
 
-    // Validate both lists first, so a typo does not leave the domain without a key.
-    await readNetworks();
-    await readSenderDomains(hostname);
     if (values['new-key']) {
         await keysDir.join(domain).rm({
             force: true,
@@ -128,7 +128,7 @@ async function addDomain(domain: string) {
         'MX',
     ];
 
-    if (await hasCloudflareRecords(zone, domain, addressTypes)) return;
+    if ((await listCloudflareRecords(zone, domain)).some((record) => addressTypes.includes(record.type))) return;
     const [address] = await resolve4(hostname).catch(() => []);
     if (!address) return;
     // It only has to resolve; unlike the relay hostname, nothing connects to it for mail.
@@ -210,16 +210,12 @@ function assertNetwork(value: string) {
         ...rest
     ] = value.split('/');
 
-    const parts = address.split('.');
     const prefix = Number(prefixText);
-    const valid = rest.length === 0
-      && parts.length === 4
-      && parts.every((part) => /^\d{1,3}$/.test(part) && String(Number(part)) === part && Number(part) <= 255)
-      && /^\d{1,2}$/.test(prefixText)
-      && prefix <= 32;
+    if (rest.length > 0 || !isIPv4(address) || !/^\d{1,2}$/.test(prefixText) || prefix > 32) {
+        throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
+    }
 
-    if (!valid) throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
-    const number = parts.reduce((total, part) => total * 256 + Number(part), 0);
+    const number = address.split('.').reduce((total, part) => total * 256 + Number(part), 0);
     if (number % 2 ** (32 - prefix) !== 0) throw new Error(`${value} in ${networksPath.value} has host bits set; use the network address.`);
 }
 
@@ -255,20 +251,9 @@ async function check() {
         logger.error(message);
     };
 
-    const probe = execa({ reject: false });
-    if (
-        (await probe(
-            'systemctl',
-            [
-                'is-active',
-                '--quiet',
-                'opendkim',
-            ],
-        )).failed
-    ) fail('opendkim is not running.');
-
+    if (!await canConnect('127.0.0.1', milterPort, 1000)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
     // On Debian the top-level postfix.service can remain active after the mail instance stops.
-    if ((await probe('postfix', ['status'])).failed) fail('postfix is not running.');
+    if ((await execa('postfix', ['status'], { reject: false })).failed) fail('postfix is not running.');
 
     const hostname = await getRelayHostname();
     const addresses = await resolve4(hostname).catch(() => []);
@@ -290,16 +275,16 @@ async function check() {
         const resolvable = await Promise.all([
             resolve4(domain),
             resolve6(domain),
-            resolveMx(domain),
+            // A null MX (RFC 7505) declares that the domain sends no mail.
+            resolveMx(domain).then((records) => records.filter((record) => record.exchange !== '')),
         ].map(async (lookup) => (await lookup.catch(() => [])).length > 0));
 
         if (!resolvable.includes(true)) fail(`${domain} needs an A, AAAA or MX record; receivers commonly reject sender domains without one.`);
         if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf![2]}`);
-        const publicKey = await readDkimPublicKey(key);
         // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds
         // one record, so its strings are joined back.
         const published = parseTags((await getTxtRecords(dkim![1])).join('').replaceAll(/\s+/g, ''));
-        if (published.get('p') !== publicKey || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
+        if (published.get('p') !== parseTags(dkim![2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
 
         const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter((record) => record.startsWith('v=DMARC1'));
         const tags = parseTags(dmarc[0] ?? '');
@@ -595,14 +580,14 @@ async function install() {
         ],
     );
 
-    const addresses = await resolve4(hostname).catch(() => []);
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
-    logDnsRecords(getRelayRecords(hostname, addresses));
+    logDnsRecords(getRelayRecords(hostname, await resolve4(hostname).catch(() => [])));
     const zone = await connectCloudflare(hostname);
     if (zone) {
-        // A proxied record would resolve to Cloudflare, so the address is confirmed instead of taken from DNS.
+        // DNS may answer through a proxied record or a wildcard, so the default only comes from the name's own DNS-only
+        // A record, and the operator confirms it.
         const address = await input({
-            default: addresses[0],
+            default: (await listCloudflareRecords(zone, hostname, 'A')).find((record) => !record.proxied)?.content,
             message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',
             validate: (value) => !value || isIPv4(value) || 'Expected an IPv4 address',
         });
