@@ -1,4 +1,4 @@
-import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
+import { downloadVerified } from './download';
 
 interface GithubRelease {
     assets: Array<{
@@ -16,11 +16,7 @@ export async function downloadGithubReleaseAsset(release: GithubRelease, name: s
     const asset = release.assets.find((asset) => asset.name === name);
     const checksum = /^sha256:([\da-f]{64})$/.exec(asset?.digest ?? '')?.[1];
     if (!asset || !checksum) throw new Error(`Release ${release.tag_name} has no asset ${name} with a SHA-256 digest.`);
-    const response = await fetch(asset.browser_download_url);
-    if (!response.ok) throw new Error(`Failed to download ${name}: HTTP ${response.status}.`);
-    const data = new Uint8Array(await response.arrayBuffer());
-    if (cryptoSha256(data) !== checksum) throw new Error(`SHA-256 mismatch for ${name}.`);
-    return data;
+    return await downloadVerified(asset.browser_download_url, checksum, name);
 }
 
 export async function fetchLatestGithubRelease(repository: string, tagPattern: RegExp) {

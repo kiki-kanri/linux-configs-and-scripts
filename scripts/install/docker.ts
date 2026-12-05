@@ -1,13 +1,16 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/docker.ts [--reinstall]
 // Installs Docker Engine and the Compose and Buildx plugins from Docker's apt repository; an installed Docker is kept
-// unless --reinstall.
+// unless --reinstall. Ports published without a host address bind to 127.0.0.1; publish on 0.0.0.0 explicitly.
 
 import { parseArgs } from 'node:util';
 
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
+import type { UnknownRecord } from 'type-fest';
 
 import { configureAptRepository } from '../libs/apt';
+import { replaceFile } from '../libs/fs';
 import {
     assertRoot,
     getLinuxArch,
@@ -72,16 +75,38 @@ if (installed && !values.reinstall) {
     );
 }
 
+// Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
+const daemonConfigPath = new Path('/etc/docker/daemon.json');
+const daemonConfig = await daemonConfigPath.exists() ? JSON.parse(await daemonConfigPath.readFile('utf8')) as UnknownRecord : {};
+const daemonConfigChanged = daemonConfig.ip !== '127.0.0.1';
+if (daemonConfigChanged) {
+    logger.info(`Binding published ports to 127.0.0.1 by default in ${daemonConfigPath.value}...`);
+    daemonConfig.ip = '127.0.0.1';
+    await daemonConfigPath.parent.mkdir({ recursive: true });
+    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, 0o644);
+}
+
 logger.info('Enabling and starting the Docker service...');
-await execa(
+const systemctl = execa({ stdio: 'inherit' });
+await systemctl(
     'systemctl',
     [
         'enable',
         '--now',
         'docker',
     ],
-    { stdio: 'inherit' },
 );
+
+// Existing containers keep their bindings until they are recreated.
+if (daemonConfigChanged) {
+    await systemctl(
+        'systemctl',
+        [
+            'restart',
+            'docker',
+        ],
+    );
+}
 
 const { stdout: dockerVersion } = await execa('docker', ['--version']);
 const { stdout: composeVersion } = await execa(

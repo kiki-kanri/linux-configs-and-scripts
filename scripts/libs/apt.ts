@@ -1,6 +1,6 @@
 import { Path } from '@kikiutils/shared/classes/path';
-import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 
+import { downloadVerified } from './download';
 import { replaceFile } from './fs';
 
 export interface AptRepository {
@@ -20,12 +20,8 @@ export interface AptRepository {
  * left by vendor setup scripts, which would duplicate the source.
  */
 export async function configureAptRepository(repository: AptRepository) {
-    const response = await fetch(repository.keyUrl);
-    if (!response.ok) throw new Error(`Failed to download the ${repository.name} key: HTTP ${response.status}.`);
-    const key = new Uint8Array(await response.arrayBuffer());
-    if (cryptoSha256(key) !== repository.keyChecksum) {
-        throw new Error(`${repository.name} key SHA-256 mismatch; verify the new key with the vendor and update keyChecksum.`);
-    }
+    // A mismatch means the vendor rotated the key; verify the new key with the vendor before updating keyChecksum.
+    const key = await downloadVerified(repository.keyUrl, repository.keyChecksum, `the ${repository.name} key`);
 
     const keyPath = new Path('/etc/apt/keyrings', `${repository.name}.asc`);
     await keyPath.parent.mkdir({ recursive: true });
