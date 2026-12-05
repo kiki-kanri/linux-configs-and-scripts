@@ -37,6 +37,6 @@ cd "${SCRIPT_DIR}"
 ## 安全
 
 - secret 不放命令列參數、不輸出到 log。
-- 下載固定版本並驗證 SHA-256。
+- 下載後驗證 SHA-256：固定版本在程式內寫死 hash；安裝最新版時先解析出具體版本，再驗該版本由上游提供的 checksum。
 - 系統檔先寫暫存檔再 rename，明確指定權限。
 - 腳本內不自行提權；需要 root 時直接報錯並說明。例外：`kit/run.sh` 以 `sudo apt-get` 安裝缺少的 curl、unzip。
