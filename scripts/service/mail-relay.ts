@@ -317,8 +317,9 @@ async function check() {
     }
 
     // Many providers block outbound port 25; without it, mail stays queued.
-    const mx = minBy(await resolveMx('gmail.com'), (record) => record.priority)!;
-    if (!await canConnect(mx.exchange, 25, 5000)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
+    const mx = minBy(await resolveMx('gmail.com').catch(() => []), (record) => record.priority);
+    if (!mx) fail('Cannot resolve the MX records of gmail.com, so outbound port 25 was not tested; check DNS resolution.');
+    else if (!await canConnect(mx.exchange, 25, 5000)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
 
     const managed = new Set([
         'myhostname',
