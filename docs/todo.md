@@ -21,7 +21,6 @@
 ## 審查發現（待修）
 
 - [ ] `scripts/install/ufw-docker.ts` 的 `trustedSubnets`：主機在 `192.168.x` 區網或 `172.16/12` 的 VPC（AWS 預設 VPC 是 `172.31.0.0/16`）時，同網段機器連到明確發佈的 port 不需要 UFW route 規則，移除 `10/8` 的顧慮同樣適用這兩段；容器網路若用 `10.x` 則不在 deny 範圍。先決定信任來源與容器目的網段要不要分開設定。
-- [ ] `scripts/service/mail-relay.ts add-domain --new-key`：舊 selector 的 TXT 永遠留在 DNS，腳本不刪也不提示；因私鑰外洩而換 key 時舊簽章仍可驗證。換 key 後列出舊 selector，走 Cloudflare 時提議刪除。
 - [ ] 設定寫入後、重啟前失敗再重跑，只做 reload／start 卻回報成功：`mail-relay.ts` 的 `applyRelay`（`postfix check` 失敗後重跑，Postfix 仍聽舊的介面／IPv6）、`install/docker.ts`（`daemon.json` 已寫入，Docker 沿用舊的預設綁定）、`install/ufw-docker.ts`（`after.rules` 已寫入，UFW 未重啟）。重跑時不能只靠檔案前後比對判斷要不要 restart。
 - [ ] `scripts/issue/acme-cert.ts`：換 Cloudflare token 後重跑但憑證未到期（沒加 `--force`）時簽發被跳過，acme.sh 不會存新 token，之後 cron 續期用舊 token 失敗。
 - [ ] `scripts/issue/acme-cert.ts`：每次都從 `example.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋。

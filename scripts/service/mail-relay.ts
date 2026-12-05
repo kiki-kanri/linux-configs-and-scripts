@@ -110,7 +110,12 @@ async function addDomain(domain: string) {
         logger.info(`Allowed ${domain}.`);
     }
 
+    let oldRecords: string[] = [];
     if (values['new-key']) {
+        // A signature made with the old key verifies for as long as its record is published. Named before the key is
+        // removed, so a run that fails later has still shown them.
+        oldRecords = (await listDkimKeyFiles(domain)).map((file) => `${new Path(file).stem}._domainkey.${domain}`);
+        if (oldRecords.length > 0) logger.warn(`Delete the old DKIM records once queued mail is delivered, or now if the key leaked: ${oldRecords.join(', ')}`);
         await keysDir.join(domain).rm({
             force: true,
             recursive: true,
@@ -125,6 +130,28 @@ async function addDomain(domain: string) {
     const zone = await connectCloudflare(domain);
     if (!zone) return;
     await publishOnCloudflare(zone, await mergeDomainRecords(zone, records, hostname));
+    for (const name of oldRecords) {
+        if ((await listCloudflareRecords(zone, name, 'TXT')).length === 0) continue;
+        const remove = await confirm({
+            default: false,
+            message: `Delete the old DKIM record ${name} now? Mail still queued with its signature then fails DKIM`,
+        });
+
+        if (!remove) continue;
+        await replaceCloudflareRecords(
+            zone,
+            [
+                {
+                    contents: [],
+                    name,
+                    type: 'TXT',
+                },
+            ],
+        );
+
+        logger.info(`Deleted ${name}.`);
+    }
+
     await addSenderAddress(zone, domain, hostname);
     if (domain !== zone.name) await offerApexBlock(zone);
 }
@@ -369,7 +396,7 @@ async function ensureDkimKey(domain: string): Promise<DkimKey> {
 
 async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
     const dir = keysDir.join(domain);
-    const keys = await dir.exists() ? (await dir.readdir()).filter((name) => name.endsWith('.private')) : [];
+    const keys = await listDkimKeyFiles(domain);
     if (keys.length > 1) throw new Error(`${dir.value} holds several DKIM keys (${keys.join(', ')}); keep only the one published in DNS.`);
     if (!keys[0]) return;
     return {
@@ -549,6 +576,11 @@ async function install() {
     }
 
     logger.info(`Allow clients in ${networksPath.value}, then add sender domains with add-domain.`);
+}
+
+async function listDkimKeyFiles(domain: string) {
+    const dir = keysDir.join(domain);
+    return await dir.exists() ? (await dir.readdir()).filter((name) => name.endsWith('.private')) : [];
 }
 
 function logDnsRecords(records: DnsRecord[]) {
