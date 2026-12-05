@@ -4,14 +4,12 @@ import {
 } from '@inquirer/prompts';
 
 export interface ResolveValueOptions {
-    /** Environment variable checked after the argument. */
     env?: string;
     message: string;
 
     /** Masks the prompt; secrets must come from the environment or the prompt, never from argv. */
     secret?: boolean;
 
-    /** Returns an error message for an invalid value. */
     validate?: (value: string) => string | undefined;
     value?: string;
 }

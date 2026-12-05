@@ -1,14 +1,24 @@
 import { Path } from '@kikiutils/shared/classes/path';
+import { arrayIncludes } from 'ts-extras';
+import type { ArrayValues } from 'type-fest';
 
-export interface OsRelease {
-    id: string;
-    prettyName: string;
-    versionCodename: string;
-    versionId: string;
-}
+export type SupportedRelease = ArrayValues<typeof supportedReleases>;
+
+const supportedReleases = [
+    'debian:12',
+    'debian:13',
+    'ubuntu:24.04',
+    'ubuntu:26.04',
+    'ubuntu:26.10',
+] as const;
 
 export function assertRoot() {
     if (process.getuid?.() !== 0) throw new Error('Root is required; rerun with sudo.');
+}
+
+/** The architecture as named by Debian and Go: amd64 or arm64. */
+export function getDebianArch() {
+    return getLinuxArch() === 'x64' ? 'amd64' : 'arm64';
 }
 
 export function getLinuxArch() {
@@ -17,17 +27,19 @@ export function getLinuxArch() {
     return process.arch;
 }
 
-export async function readOsRelease(): Promise<OsRelease> {
+export async function readSupportedOsRelease() {
     const fields = new Map<string, string>();
     for (const line of (await new Path('/etc/os-release').readFile('utf8')).split('\n')) {
         const match = /^([A-Z_]+)=(.*)$/.exec(line);
         if (match) fields.set(match[1]!, match[2]!.replace(/^(["'])(.*)\1$/, '$2'));
     }
 
+    const id = fields.get('ID') ?? '';
+    const release = `${id}:${fields.get('VERSION_ID') ?? ''}`;
+    if (!arrayIncludes(supportedReleases, release)) throw new Error(`Unsupported operating system release: ${fields.get('PRETTY_NAME') ?? release}.`);
     return {
-        id: fields.get('ID') ?? '',
-        prettyName: fields.get('PRETTY_NAME') ?? '',
+        id,
+        release,
         versionCodename: fields.get('VERSION_CODENAME') ?? '',
-        versionId: fields.get('VERSION_ID') ?? '',
     };
 }

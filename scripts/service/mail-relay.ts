@@ -24,6 +24,10 @@ import { parseArgs } from 'node:util';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
+import {
+    minBy,
+    uniq,
+} from 'es-toolkit';
 import { execa } from 'execa';
 import {
     objectEntries,
@@ -73,7 +77,7 @@ async function addDomain(domain: string) {
         logger.info(`${domain} is already allowed.`);
     } else {
         const config = await domainsPath.readFile('utf8');
-        await replaceFile(domainsPath, `${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`, (await domainsPath.stat()).mode & 0o777);
+        await replaceFile(domainsPath, `${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`);
         logger.info(`Allowed ${domain}.`);
     }
 
@@ -244,8 +248,8 @@ async function check() {
     }
 
     // Many providers block outbound port 25; without it, mail stays queued.
-    const [mx] = (await resolveMx('gmail.com')).sort((a, b) => a.priority - b.priority);
-    if (!await canConnect(mx!.exchange, 25, 5000)) fail(`Cannot connect to ${mx!.exchange}:25; outbound port 25 may be blocked.`);
+    const mx = minBy(await resolveMx('gmail.com'), (record) => record.priority)!;
+    if (!await canConnect(mx.exchange, 25, 5000)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
 
     const managed = new Set([
         'myhostname',
@@ -309,7 +313,6 @@ async function ensureDkimKey(domain: string): Promise<DkimKey> {
     };
 }
 
-/** The domain's only key, if it has one. */
 async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
     const dir = keysDir.join(domain);
     const keys = await dir.exists() ? (await dir.readdir()).filter((name) => name.endsWith('.private')) : [];
@@ -318,7 +321,7 @@ async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
     return {
         domain,
         path: dir.join(keys[0]),
-        selector: keys[0].slice(0, -'.private'.length),
+        selector: new Path(keys[0]).stem,
     };
 }
 
@@ -552,14 +555,13 @@ async function readDkimPublicKey(key: DkimKey) {
     }).toString('base64');
 }
 
-/** Non-comment entries, lowercased and deduplicated in file order. */
 async function readList(path: Path) {
     const entries = (await path.readFile('utf8'))
         .split('\n')
         .map((line) => line.replace(/#.*/, '').trim().toLowerCase())
         .filter(Boolean);
 
-    return [...new Set(entries)];
+    return uniq(entries);
 }
 
 async function readNetworks() {

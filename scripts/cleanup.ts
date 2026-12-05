@@ -16,7 +16,7 @@ const { positionals, values } = parseArgs({
 });
 
 const itemsDir = new Path(import.meta.dir, 'cleanup');
-const available = (await itemsDir.readdir()).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3)).sort();
+const available = (await itemsDir.readdir()).filter((file) => file.endsWith('.ts')).map((file) => new Path(file).stem).sort();
 const unknown = positionals.filter((name) => !available.includes(name));
 if (unknown.length > 0) throw new Error(`Unknown cleanup items: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
 

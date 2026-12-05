@@ -12,13 +12,13 @@ import {
 } from '../libs/github-release';
 import {
     assertRoot,
-    getLinuxArch,
+    getDebianArch,
 } from '../libs/system';
 
 const binPath = new Path('/usr/local/bin/shfmt');
 
 assertRoot();
-const arch = getLinuxArch() === 'x64' ? 'amd64' : 'arm64';
+const arch = getDebianArch();
 logger.info('Resolving the latest shfmt release...');
 const release = await fetchLatestGithubRelease('mvdan/sh', /^v\d+\.\d+\.\d+$/);
 logger.info(`Downloading shfmt ${release.tag_name} for Linux ${arch}...`);

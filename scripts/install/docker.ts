@@ -13,8 +13,8 @@ import { installConf } from '../libs/conf';
 import { replaceFile } from '../libs/fs';
 import {
     assertRoot,
-    getLinuxArch,
-    readOsRelease,
+    getDebianArch,
+    readSupportedOsRelease,
 } from '../libs/system';
 
 interface DockerDaemonConfig {
@@ -22,21 +22,10 @@ interface DockerDaemonConfig {
     'ip'?: string;
 }
 
-const supportedReleases = new Set([
-    'debian:12',
-    'debian:13',
-    'ubuntu:24.04',
-    'ubuntu:26.04',
-    'ubuntu:26.10',
-]);
-
 const { values } = parseArgs({ options: { reinstall: { type: 'boolean' } } });
 assertRoot();
-const arch = getLinuxArch() === 'x64' ? 'amd64' : 'arm64';
-const osRelease = await readOsRelease();
-if (!supportedReleases.has(`${osRelease.id}:${osRelease.versionId}`)) {
-    throw new Error(`Unsupported operating system release: ${osRelease.prettyName}.`);
-}
+const arch = getDebianArch();
+const osRelease = await readSupportedOsRelease();
 
 const installed = Bun.which('docker');
 if (installed && !values.reinstall) {

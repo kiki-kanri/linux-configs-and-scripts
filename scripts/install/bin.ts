@@ -10,7 +10,7 @@ import { assertRoot } from '../libs/system';
 const sourceDir = new Path(import.meta.dir, '..', '..', 'bin');
 const targetDir = new Path('/usr/local/bin');
 
-const available = (await sourceDir.readdir()).filter((file) => file.endsWith('.sh')).map((file) => file.slice(0, -3));
+const available = (await sourceDir.readdir()).filter((file) => file.endsWith('.sh')).map((file) => new Path(file).stem);
 const names = process.argv.slice(2);
 const unknown = names.filter((name) => !available.includes(name));
 if (unknown.length > 0) throw new Error(`Unknown commands: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);

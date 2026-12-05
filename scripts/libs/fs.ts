@@ -5,7 +5,9 @@ function getTemporaryPath(path: Path) {
     return path.withName(`${path.basename()}.tmp-${process.pid}`);
 }
 
-export async function replaceFile(path: Path, data: string | Uint8Array, mode: number) {
+/** Without `mode`, the existing file's mode is kept. */
+export async function replaceFile(path: Path, data: string | Uint8Array, mode?: number) {
+    mode ??= (await path.stat()).mode & 0o7777;
     const temporaryPath = getTemporaryPath(path);
     try {
         await temporaryPath.writeFile(data, { mode });

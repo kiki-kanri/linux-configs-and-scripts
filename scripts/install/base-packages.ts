@@ -6,9 +6,10 @@ import { parseArgs } from 'node:util';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { execa } from 'execa';
 
+import type { SupportedRelease } from '../libs/system';
 import {
     assertRoot,
-    readOsRelease,
+    readSupportedOsRelease,
 } from '../libs/system';
 
 const basePackages = [
@@ -52,7 +53,7 @@ const basePackages = [
 ];
 
 // Debian 13 replaced dnsutils and dropped software-properties-common.
-const releasePackages: Record<string, string[]> = {
+const releasePackages: Record<SupportedRelease, string[]> = {
     'debian:12': [
         'dnsutils',
         'software-properties-common',
@@ -74,9 +75,7 @@ const releasePackages: Record<string, string[]> = {
 
 const { values } = parseArgs({ options: { 'initial-setup': { type: 'boolean' } } });
 assertRoot();
-const osRelease = await readOsRelease();
-const packages = releasePackages[`${osRelease.id}:${osRelease.versionId}`];
-if (!packages) throw new Error(`Unsupported operating system release: ${osRelease.prettyName}.`);
+const packages = releasePackages[(await readSupportedOsRelease()).release];
 const apt = execa({ stdio: 'inherit' });
 logger.info('Updating the package index...');
 await apt(

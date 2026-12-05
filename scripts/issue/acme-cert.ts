@@ -14,7 +14,6 @@ import { replaceFile } from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
 import { assertRoot } from '../libs/system';
 
-// acme.sh --issue returns this when the certificate is not due for renewal.
 const renewSkippedExitCode = 2;
 
 const { values } = parseArgs({

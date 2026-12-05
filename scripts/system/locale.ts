@@ -30,7 +30,7 @@ else lines[index] = entry;
 
 // Debian's locale-gen reads newline-terminated records.
 const updated = `${lines.join('\n')}\n`;
-if (updated !== config) await replaceFile(localeGenPath, updated, (await localeGenPath.stat()).mode & 0o777);
+if (updated !== config) await replaceFile(localeGenPath, updated);
 
 // locale -a prints normalized names such as en_US.utf8.
 const { stdout: available } = await execa('locale', ['-a']);
