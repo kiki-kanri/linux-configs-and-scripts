@@ -1,0 +1,13 @@
+{
+  "name": "@kikiutils/scripts-kit",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./eslint": "./eslint.mjs"
+  },
+  "dependencies": {
+    "@kikiutils/shared": "^24.0.2",
+    "execa": "^10.2.1"
+  }
+}
