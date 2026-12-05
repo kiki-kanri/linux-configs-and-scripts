@@ -30,6 +30,7 @@ cd "${SCRIPT_DIR}"
 
 - 入口檔放 `scripts/<name>.ts`，頂層直接執行；共用程式碼放 `scripts/libs/`，只放定義，不被當成入口執行。
 - 可重跑：重複執行結果不變；破壞性操作前先確認狀態。
+- 輸出用 `@kikiutils/scripts-kit/logger` 的 `logger`。
 - 失敗時 `throw new Error`，訊息寫出原因與下一步。
 - lint：在 `eslint.config.mjs` 加入 `@kikiutils/scripts-kit/eslint` 的 `createScriptsConfigs()`。
 

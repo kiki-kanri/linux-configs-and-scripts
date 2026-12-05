@@ -28,6 +28,10 @@ const restrictions = [
         selector: `Program > ExpressionStatement > ${topLevelFunctionCall}, Program > ExpressionStatement > :matches(AwaitExpression, UnaryExpression) > ${topLevelFunctionCall}`,
     },
     {
+        message: 'Log through the logger from @kikiutils/scripts-kit/logger, so every script shares one output format.',
+        selector: 'MemberExpression[object.name="console"]',
+    },
+    {
         message: 'Keep entry files out of imports instead of checking import.meta.main; move shared code to a library file.',
         selector: 'MemberExpression[object.type="MetaProperty"][property.name="main"]',
     },
