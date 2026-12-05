@@ -80,7 +80,8 @@ const { exitCode } = await run({
 })`${acmeBin.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${values.force ? ['--force'] : []}`;
 
 if (exitCode === renewSkippedExitCode) {
-    logger.info('The certificate is not due for renewal; installing the existing one. Pass --force to reissue.');
+    // acme.sh saves the Cloudflare credentials only while issuing.
+    logger.info('The certificate is not due for renewal; installing the existing one. The Cloudflare credentials given now were not saved; pass --force to reissue, which also stores them for renewals.');
 } else if (exitCode !== 0) {
     throw new Error('Certificate issuance failed; check the zone, and that the token can edit its DNS records.');
 }
