@@ -1,5 +1,5 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/node.ts [--reinstall]
-// Installs Node.js from the NodeSource apt repository and updates npm; an installed Node.js is kept unless --reinstall.
+// Keeps an installed Node.js at or above the configured major unless --reinstall, then updates npm.
 
 import { parseArgs } from 'node:util';
 
@@ -15,7 +15,7 @@ import {
     readOsRelease,
 } from '../libs/system';
 
-const nodeMajor = '26.x';
+const nodeMajor = 26;
 const supportedReleases = new Set([
     'debian:12',
     'debian:13',
@@ -32,12 +32,11 @@ if (!supportedReleases.has(`${osRelease.id}:${osRelease.versionId}`)) {
     throw new Error(`Unsupported operating system release: ${osRelease.prettyName}.`);
 }
 
-const installed = Bun.which('node');
-if (installed && !values.reinstall) {
-    const { stdout } = await execa('node', ['--version']);
-    logger.info(`Node.js is already installed: ${stdout} at ${installed}; use --reinstall to install ${nodeMajor}.`);
+const installedVersion = !values.reinstall && Bun.which('node') ? (await execa('node', ['--version'])).stdout : undefined;
+if (installedVersion && Number.parseInt(installedVersion.slice(1), 10) >= nodeMajor) {
+    logger.info(`Node.js ${installedVersion} is already installed; use --reinstall to reinstall it.`);
 } else {
-    logger.info(`Configuring the NodeSource repository for Node.js ${nodeMajor}...`);
+    logger.info(`Configuring the NodeSource repository for Node.js ${nodeMajor}.x...`);
     await configureAptRepository({
         architecture: arch,
         components: 'main',
@@ -45,7 +44,7 @@ if (installed && !values.reinstall) {
         keyUrl: 'https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key',
         name: 'nodesource',
         suite: 'nodistro',
-        uri: `https://deb.nodesource.com/node_${nodeMajor}`,
+        uri: `https://deb.nodesource.com/node_${nodeMajor}.x`,
     });
 
     // Prefers NodeSource over the distribution's nodejs package.

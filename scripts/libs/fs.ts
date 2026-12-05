@@ -8,7 +8,7 @@ function getTemporaryPath(path: Path) {
 export async function replaceFile(path: Path, data: string | Uint8Array, mode: number) {
     const temporaryPath = getTemporaryPath(path);
     try {
-        await temporaryPath.writeFile(data);
+        await temporaryPath.writeFile(data, { mode });
         // writeFile's mode is masked by umask.
         await temporaryPath.chmod(mode);
         await temporaryPath.rename(path);
