@@ -1,13 +1,13 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/ufw-docker.ts
-// Installs ufw-docker so UFW also filters ports Docker publishes, which otherwise bypass UFW. New connections to
-// containers are dropped unless allowed with `ufw route allow` (`ufw-docker allow` writes such rules), except from
-// 172.16.0.0/12 and 192.168.0.0/16. UFW must be active and Docker installed.
+// Installs ufw-docker for Docker's iptables backend on a host with active UFW. The subnet list controls both the
+// trusted sources and the container destinations filtered by UFW. Use `ufw-docker allow` to add route exceptions.
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { downloadVerified } from '../libs/download';
+import { execaParsed } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { assertRoot } from '../libs/system';
 
@@ -31,7 +31,7 @@ const rulesFiles = [
 
 assertRoot();
 if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');
-const { stdout: ufwStatus } = await execa('ufw', ['status']);
+const { stdout: ufwStatus } = await execaParsed('ufw', ['status']);
 if (!ufwStatus.startsWith('Status: active')) throw new Error('UFW is not active; allow SSH, run `ufw enable`, then rerun.');
 
 logger.info(`Downloading ufw-docker ${commit.slice(0, 7)}...`);
