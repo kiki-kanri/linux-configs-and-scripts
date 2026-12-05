@@ -32,7 +32,7 @@ cd "${SCRIPT_DIR}"
 - 可重跑：重複執行結果不變；破壞性操作前先確認狀態。
 - 輸出用 `@kikiutils/scripts-kit/logger` 的 `logger`。
 - 失敗時 `throw new Error`，訊息寫出原因與下一步。
-- lint：在 `eslint.config.mjs` 加入 `@kikiutils/scripts-kit/eslint` 的 `createScriptsConfigs()`。
+- lint：在 `eslint.config.mjs` 加入 `@kikiutils/scripts-kit/eslint` 的 `createScriptsConfigs(腳本 glob, lib glob)`，lib 只能放宣告與 export；`package.json` 的 `lint` 串接 `lint:shell`（`shellcheck` 與 `shfmt -d` 檢查未被 ignore 的 `*.sh`，寫法照 kit repo 的 `package.json`）。
 
 ## 安全
 
