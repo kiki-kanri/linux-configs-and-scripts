@@ -7,7 +7,7 @@
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/7zip.ts` 改用，移除 `node:fs/promises` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
-- [ ] `scripts/install/{acme,base-packages,docker,node}.ts`、`scripts/issue/acme-cert.ts` 以 root 在 Debian／Ubuntu VM 實測（apt、acme.sh 與 Docker 安裝部分尚未執行過；Docker 另驗證從 get.docker.com 裝的主機改用新設定後 `apt-get update` 正常）。
+- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：`install/*` 與 `bin/` 已在 Debian 12、Ubuntu 26.04 通過（含重跑與 `--reinstall`；Debian 12 另測 node 22→26、get.docker.com 改用 `docker.sources`），`base-packages.ts` 另在 Debian 13、Ubuntu 24.04、Ubuntu 26.10 通過。待測：`issue/acme-cert.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
 - [ ] nginx 改寫時：TLS 金鑰交換加入 `X25519MLKEM768`（需 OpenSSL 3.5+），防止流量被截存後日後解密。
 - [ ] `bin/` 下有邏輯的指令（`git-deep-gc.sh`）目前維持 Bash：TS 版需編譯成單一執行檔才能單獨安裝，而 `bun build --compile` 每個約 60–100MB，Perry（v0.5）與 scriptc（實驗性）尚未說明 `child_process` 支援。等其中一個成熟或 Bun 執行檔明顯變小再評估。
