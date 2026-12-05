@@ -40,7 +40,15 @@ export async function findCloudflareZoneName(name: string) {
     }
 }
 
-// The dashboard stores TXT content quoted, split into 255-byte strings when long; the API stores what it is given.
+// The dashboard warns about unquoted TXT content. A DNS string holds at most 255 bytes, so longer values such as DKIM
+// keys are split into several quoted strings, which resolvers join back together.
+function formatContent(type: DnsRecordSet['type'], value: string) {
+    if (type !== 'TXT') return value;
+    const escaped = value.replaceAll(/["\\]/g, '\\$&');
+    return (escaped.match(/(?:\\.|[^\\]){1,255}/g) ?? ['']).map((chunk) => `"${chunk}"`).join(' ');
+}
+
+// Records added elsewhere may be unquoted or split differently.
 function readTxtContent(content: string) {
     if (!content.startsWith('"')) return content;
     return [...content.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]!.replaceAll(/\\(.)/g, '$1')).join('');
@@ -59,9 +67,9 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
         const existing = (await requestCloudflare<CloudflareRecord[]>(zone.token, 'GET', recordsPath, { params }))
             .filter((record) => !prefix || readTxtContent(record.content).toLowerCase().startsWith(prefix));
 
-        const write = async (content: string, record?: CloudflareRecord) => {
+        const write = async (value: string, record?: CloudflareRecord) => {
             const data = {
-                content,
+                content: formatContent(set.type, value),
                 name: set.name,
                 // Mail servers must reach the relay's own address, not Cloudflare's proxy.
                 ...set.type === 'A' ? { proxied: false } : {},
@@ -83,7 +91,7 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
             }
 
             const [record] = spare.splice(index, 1);
-            if (record!.proxied) await write(content, record);
+            if (record!.proxied || record!.content !== formatContent(set.type, content)) await write(content, record);
         }
 
         for (const [index, content] of missing.entries()) await write(content, spare[index]);
