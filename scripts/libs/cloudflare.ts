@@ -20,6 +20,8 @@ export interface DnsRecordSet {
     contentPrefix?: string;
     contents: string[];
     name: string;
+    /** Whether A records go through Cloudflare's proxy; defaults to false. */
+    proxied?: boolean;
     type: 'A' | 'TXT';
 }
 
@@ -65,6 +67,13 @@ function formatContent(type: DnsRecordSet['type'], value: string) {
     return (escaped.match(/(?:\\.|[^\\]){1,255}/g) ?? ['']).map((chunk) => `"${chunk}"`).join(' ');
 }
 
+/** Whether `name` has its own records of any of `types`; a wildcard match does not count. */
+export async function hasCloudflareRecords(zone: CloudflareZone, name: string, types: string[]) {
+    const params = { 'name.exact': name };
+    const records = await requestCloudflare<Array<{ type: string }>>(zone.token, 'GET', `/zones/${zone.id}/dns_records`, { params });
+    return records.some((record) => types.includes(record.type));
+}
+
 // Records added elsewhere may be unquoted or split differently.
 function readTxtContent(content: string) {
     if (!content.startsWith('"')) return content;
@@ -88,8 +97,7 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
             const data = {
                 content: formatContent(set.type, value),
                 name: set.name,
-                // Mail servers must reach the relay's own address, not Cloudflare's proxy.
-                ...set.type === 'A' ? { proxied: false } : {},
+                ...set.type === 'A' ? { proxied: set.proxied ?? false } : {},
                 ttl: 1,
                 type: set.type,
             };
@@ -108,7 +116,7 @@ export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRe
             }
 
             const [record] = spare.splice(index, 1);
-            if (record!.proxied || record!.content !== formatContent(set.type, content)) await write(content, record);
+            if ((set.type === 'A' && record!.proxied !== (set.proxied ?? false)) || record!.content !== formatContent(set.type, content)) await write(content, record);
         }
 
         for (const [index, content] of missing.entries()) await write(content, spare[index]);

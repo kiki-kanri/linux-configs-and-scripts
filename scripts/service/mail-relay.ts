@@ -15,6 +15,7 @@ import {
 } from 'node:crypto';
 import {
     resolve4,
+    resolve6,
     resolveMx,
     resolveTxt,
 } from 'node:dns/promises';
@@ -48,6 +49,7 @@ import type {
 import {
     findCloudflareZone,
     findCloudflareZoneName,
+    hasCloudflareRecords,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
@@ -116,7 +118,33 @@ async function addDomain(domain: string) {
     logger.success(`${domain} is ready. Publish these records:`);
     logDnsRecords(records);
     const zone = await connectCloudflare(domain);
-    if (zone) await publishOnCloudflare(zone, records);
+    if (!zone) return;
+    await publishOnCloudflare(zone, records);
+    // A wildcard stops matching a name once it has the TXT records above, so only the name's own records count.
+    const addressTypes = [
+        'A',
+        'AAAA',
+        'CNAME',
+        'MX',
+    ];
+
+    if (await hasCloudflareRecords(zone, domain, addressTypes)) return;
+    const [address] = await resolve4(hostname).catch(() => []);
+    if (!address) return;
+    // It only has to resolve; unlike the relay hostname, nothing connects to it for mail.
+    await replaceCloudflareRecords(
+        zone,
+        [
+            {
+                contents: [address],
+                name: domain,
+                proxied: true,
+                type: 'A',
+            },
+        ],
+    );
+
+    logger.info(`${domain} had no address or MX record, which receivers commonly reject; added a proxied A record to ${address}.`);
 }
 
 /** Regenerates the sender map, the OpenDKIM tables and the managed main.cf settings from the two lists. */
@@ -259,6 +287,13 @@ async function check() {
         }
 
         const [spf, dkim] = await getDomainRecords(key, hostname);
+        const resolvable = await Promise.all([
+            resolve4(domain),
+            resolve6(domain),
+            resolveMx(domain),
+        ].map(async (lookup) => (await lookup.catch(() => [])).length > 0));
+
+        if (!resolvable.includes(true)) fail(`${domain} needs an A, AAAA or MX record; receivers commonly reject sender domains without one.`);
         if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf![2]}`);
         const publicKey = await readDkimPublicKey(key);
         // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds
