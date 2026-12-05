@@ -2,10 +2,10 @@
 
 ## 從 olds/ 改寫
 
-- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/setup/workflow.sh` 優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）放根目錄 `conf/`，不放 `scripts/`。
+- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/setup/workflow.sh` 優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
-- [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/7zip.ts` 改用，移除 `node:fs/promises` 匯入。
+- [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
 - [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：`install/*` 與 `bin/` 已在 Debian 12、Ubuntu 26.04 通過（含重跑與 `--reinstall`；Debian 12 另測 node 22→26、get.docker.com 改用 `docker.sources`），`base-packages.ts` 另在 Debian 13、Ubuntu 24.04、Ubuntu 26.10 通過。待測：`issue/acme-cert.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
