@@ -1,4 +1,13 @@
-# linux-configs-and-scripts 待辦
+# TODO
+
+## 從 olds/ 改寫
+
+- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/setup/workflow.sh` 優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）放根目錄 `conf/`，不放 `scripts/`。
+- [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
+- [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
+- [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/7zip.ts` 改用，移除 `node:fs/promises` 匯入。
+- [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
+- [ ] `scripts/install/{base-packages,node}.ts` 以 root 在 Debian／Ubuntu VM 實測（apt 部分尚未執行過）。
 
 ## 建置速度、編譯快取與旗標整理
 
@@ -6,9 +15,9 @@
 
 本 repo 相關位置：
 
-- `toolkit/install/nginx/flags.sh`、`run.sh`（nginx ThinLTO；OpenSSL 走非 LTO 的 `BASE_CFLAGS`，`-ffunction-sections -fdata-sections` 只對它有用）
-- `toolkit/install/build-nginx.d-for-armu2204/`（Ubuntu 22.04，glibc 2.35：不能加 `pack-relative-relocs`）
-- `toolkit/install/install-rust-recommend-tools.sh` 安裝 kache；`kache init` 裝的全域 `cc`／`clang` shim 影響本機所有 C 建置，決定是否保留 C shim
+- `olds/toolkit/install/nginx/flags.sh`、`run.sh`（nginx ThinLTO；OpenSSL 走非 LTO 的 `BASE_CFLAGS`，`-ffunction-sections -fdata-sections` 只對它有用）
+- `olds/toolkit/install/build-nginx.d-for-armu2204/`（Ubuntu 22.04，glibc 2.35：不能加 `pack-relative-relocs`）
+- `olds/toolkit/install/install-rust-recommend-tools.sh` 安裝 kache；`kache init` 裝的全域 `cc`／`clang` shim 影響本機所有 C 建置，決定是否保留 C shim
 
 - [ ] 實測基準：冷、熱建置各跑一次，記錄各步驟時間與快取命中率（kache 用 `kache explain`，ccache 用 `ccache -z` 後 `ccache -s`，Docker 用 `--progress=plain` 看每步 `DONE` 秒數）；只看設定不算數。
 - [ ] C/C++ 編譯快取：kache 2.5 遇到未分類旗標整條 passthrough（不快取、不報錯），已確認 `-flto=thin`、`-fno-plt`、`-mtune=*`、`-mno-mwaitx`、`-mno-rdpru`；`kache explain` 最後的 Not cached 區塊會列出 `unsupported: cc unsupported flag(s)`。本機 PATH 有 kache 的 `cc`／`gcc`／`clang` shim（`~/.local/lib/kache/shims`），以這些名稱呼叫的 C 建置都會經過它。命中率低就改 ccache（以完整參數算 key，不挑旗標）：CMake 用 `CMAKE_<LANG>_COMPILER_LAUNCHER=ccache`，autotools／make 用 `CC="ccache /usr/bin/clang"`，編譯器寫絕對路徑以免再經過 kache shim。OME 實測 Release 重建 86s→10.9s，ccache 冷建置多約 8%。
