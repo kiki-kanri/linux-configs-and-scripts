@@ -7,7 +7,7 @@
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/7zip.ts` 改用，移除 `node:fs/promises` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
-- [ ] `scripts/install/{acme,base-packages,node}.ts` 以 root 在 Debian／Ubuntu VM 實測（apt 與 acme.sh 安裝部分尚未執行過）。
+- [ ] `scripts/install/{acme,base-packages,docker,node}.ts` 以 root 在 Debian／Ubuntu VM 實測（apt、acme.sh 與 Docker 安裝部分尚未執行過；Docker 另驗證從 get.docker.com 裝的主機改用新設定後 `apt-get update` 正常）。
 
 ## 建置速度、編譯快取與旗標整理
 

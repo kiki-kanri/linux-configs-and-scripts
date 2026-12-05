@@ -3,6 +3,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 export interface OsRelease {
     id: string;
     prettyName: string;
+    versionCodename: string;
     versionId: string;
 }
 
@@ -26,6 +27,7 @@ export async function readOsRelease(): Promise<OsRelease> {
     return {
         id: fields.get('ID') ?? '',
         prettyName: fields.get('PRETTY_NAME') ?? '',
+        versionCodename: fields.get('VERSION_CODENAME') ?? '',
         versionId: fields.get('VERSION_ID') ?? '',
     };
 }
