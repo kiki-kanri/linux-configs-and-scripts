@@ -1,0 +1,143 @@
+" System-wide Vim settings, loaded by the distribution's /etc/vim/vimrc. A user ~/.vimrc loads later and can override them.
+
+set encoding=utf-8
+
+" Build on defaults.vim (last-position jump, ttimeout, filetype plugins). Without a ~/.vimrc, Vim would load it again
+" after this file and undo the settings below.
+unlet! g:skip_defaults_vim
+source $VIMRUNTIME/defaults.vim
+let g:skip_defaults_vim = 1
+
+let mapleader = ' '
+
+" 256 colors work over any SSH terminal; true color only when the terminal reports it (sudo drops COLORTERM).
+set background=dark
+if $COLORTERM =~? 'truecolor\|24bit' || &term =~# '-direct$'
+    set termguicolors
+endif
+colorscheme habamax
+
+" Read CRLF files, but always write LF.
+set fileformats=unix,dos
+
+set expandtab tabstop=4 shiftwidth=4 softtabstop=4 autoindent
+
+set cursorline laststatus=2 showmatch
+set nowrap linebreak breakindent sidescroll=1 sidescrolloff=8
+set splitbelow splitright
+set listchars=tab:>-,trail:.,nbsp:+
+let &statusline = ' %<%f %h%m%r%= %y %{&fileencoding ==# "" ? &encoding : &fileencoding} [%{&fileformat}] %l:%c %p%%  F1:keys '
+
+set ignorecase smartcase hlsearch
+set wildmode=longest:full,full wildoptions=pum
+
+" Switching files keeps unsaved edits in memory and asks before discarding them; nothing is saved implicitly.
+set hidden confirm
+" Leave selection and copying to the terminal; defaults.vim enables the mouse.
+set mouse=
+
+let g:netrw_banner = 0
+let g:netrw_liststyle = 3
+let g:netrw_winsize = 25
+
+if executable('rg')
+    set grepprg=rg\ --vimgrep\ --smart-case\ --hidden\ --glob=!.git grepformat=%f:%l:%c:%m
+else
+    set grepprg=grep\ -rnIH\ --exclude-dir=.git
+endif
+
+augroup lcas_vim
+    autocmd!
+    autocmd BufWritePre,FileWritePre,FileAppendPre * if &buftype ==# '' && !&binary | setlocal fileformat=unix | endif
+    " Filetype plugins run first; keep four spaces everywhere except these. Make recipes need real tabs.
+    autocmd FileType * setlocal expandtab tabstop=4 shiftwidth=4 softtabstop=4
+    autocmd FileType json,json5,jsonc,toml,yaml setlocal tabstop=2 shiftwidth=2 softtabstop=2
+    autocmd FileType make setlocal noexpandtab
+    " Warn when another process changed the file; autoread is off, so nothing reloads silently.
+    autocmd FocusGained,BufEnter * if getcmdwintype() ==# '' | checktime | endif
+    autocmd QuickFixCmdPost grep botright cwindow
+augroup END
+
+function s:ToggleExplorer() abort
+    if empty(filter(getwininfo(), {_, win -> win.tabnr == tabpagenr() && getbufvar(win.bufnr, '&filetype') ==# 'netrw'}))
+        execute 'Lexplore' fnameescape(expand('%:p:h'))
+    else
+        Lexplore
+    endif
+endfunction
+
+" Diff the buffer against the file on disk; toggling again closes the read-only snapshot.
+function s:ToggleDiskDiff() abort
+    let windows = gettabinfo(tabpagenr())[0].windows
+    let snapshots = filter(copy(windows), {_, id -> getbufvar(winbufnr(id), 'lcas_diff_source', 0)})
+    if !empty(snapshots)
+        call win_execute(getbufvar(winbufnr(snapshots[0]), 'lcas_diff_source'), 'diffoff')
+        call win_execute(snapshots[0], winnr('$') == 1 ? 'enew' : 'close')
+        return
+    endif
+
+    if !empty(filter(windows, {_, id -> getwinvar(id, '&diff')}))
+        echoerr 'Leave the current tab diff session before comparing with disk'
+        return
+    endif
+    if &buftype !=# '' || !filereadable(expand('%'))
+        echoerr 'Open a saved file before comparing it with disk'
+        return
+    endif
+
+    let source = win_getid()
+    let filetype = &filetype
+    vertical new
+    setlocal buftype=nofile bufhidden=wipe noswapfile nobuflisted
+    let b:lcas_diff_source = source
+    " With a nonempty placeholder, :read keeps the first line in both interactive and Ex mode.
+    call setline(1, '[disk snapshot]')
+    silent read ++edit #
+    silent 1delete _
+    let &l:filetype = filetype
+    setlocal nomodifiable
+    diffthis
+    call win_gotoid(source)
+    diffthis
+endfunction
+
+function s:ShowKeys() abort
+    call popup_menu([
+        \ '一般模式：先按空白鍵（Space），再按下一個鍵。',
+        \ '',
+        \ 'Space e        開關目前檔案旁的檔案樹',
+        \ 'Space b        列出緩衝區，再輸入編號切換',
+        \ '[b / ]b        上一個／下一個緩衝區',
+        \ 'Space d        開關與磁碟已存檔版本的差異比較',
+        \ 'Space f        搜尋文字：輸入關鍵字（可加目錄）後 Enter',
+        \ 'Space c        開啟搜尋結果；Enter 跳到該處',
+        \ '[q / ]q        上一筆／下一筆搜尋結果',
+        \ 'Space v / s    左右／上下分割視窗',
+        \ 'Ctrl-w h/j/k/l 切換至左／下／上／右視窗',
+        \ 'Space /        清除搜尋反白',
+        \ 'Space n / r    開關行號／相對行號',
+        \ 'Space l / z    開關空白字元標記／自動折行',
+        \ '複製           用終端選取複製；顯示行號時會一起複製',
+        \ ], #{title: ' Vim 快捷鍵：j/k 捲動，Esc 關閉 ', padding: [0, 1, 0, 1], maxheight: 18, maxwidth: 72})
+endfunction
+
+nnoremap <silent> <F1> <Cmd>call <SID>ShowKeys()<CR>
+nnoremap <silent> <Leader>? <Cmd>call <SID>ShowKeys()<CR>
+nnoremap <silent> <Leader>e <Cmd>call <SID>ToggleExplorer()<CR>
+nnoremap <silent> <Leader>d <Cmd>call <SID>ToggleDiskDiff()<CR>
+nnoremap <Leader>f :silent grep!<Space>
+nnoremap <silent> <Leader>c <Cmd>botright copen<CR>
+nnoremap <silent> [q <Cmd>cprevious<CR>
+nnoremap <silent> ]q <Cmd>cnext<CR>
+nnoremap <Leader>b :ls<CR>:buffer<Space>
+nnoremap <silent> [b <Cmd>bprevious<CR>
+nnoremap <silent> ]b <Cmd>bnext<CR>
+nnoremap <silent> <Leader>v <Cmd>vsplit<CR>
+nnoremap <silent> <Leader>s <Cmd>split<CR>
+nnoremap <silent> <Leader>/ <Cmd>nohlsearch<CR>
+nnoremap <silent> <Leader>n <Cmd>setlocal number!<CR>
+nnoremap <silent> <Leader>r <Cmd>setlocal relativenumber!<CR>
+nnoremap <silent> <Leader>l <Cmd>setlocal list!<CR>
+nnoremap <silent> <Leader>z <Cmd>setlocal wrap!<CR>
+xnoremap < <gv
+xnoremap > >gv
