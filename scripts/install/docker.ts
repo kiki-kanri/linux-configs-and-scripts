@@ -1,13 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/docker.ts [--reinstall]
 // Installs Docker Engine and the Compose and Buildx plugins from Docker's apt repository; an installed Docker is kept
-// unless --reinstall. Ports published without a host address bind to 127.0.0.1; publish on 0.0.0.0 explicitly.
+// unless --reinstall. The default port binding for bridge networks is loopback; publish on 0.0.0.0 explicitly.
 
 import { parseArgs } from 'node:util';
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
-import type { UnknownRecord } from 'type-fest';
 
 import { configureAptRepository } from '../libs/apt';
 import { replaceFile } from '../libs/fs';
@@ -16,6 +15,11 @@ import {
     getLinuxArch,
     readOsRelease,
 } from '../libs/system';
+
+interface DockerDaemonConfig {
+    'default-network-opts'?: { bridge?: Record<string, string> };
+    'ip'?: string;
+}
 
 const supportedReleases = new Set([
     'debian:12',
@@ -76,14 +80,30 @@ if (installed && !values.reinstall) {
 }
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
+// Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
 const daemonConfigPath = new Path('/etc/docker/daemon.json');
-const daemonConfig = await daemonConfigPath.exists() ? JSON.parse(await daemonConfigPath.readFile('utf8')) as UnknownRecord : {};
-const daemonConfigChanged = daemonConfig.ip !== '127.0.0.1';
+const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
+const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('utf8')) as DockerDaemonConfig : {};
+const loopback = '127.0.0.1';
+const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
+// ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
+const { stdout: daemonHelp } = await execa('dockerd', ['--help']);
+const supportsNetworkDefaults = daemonHelp.includes('--default-network-opt ');
+const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
+if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; use --reinstall to update it.');
+const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault;
 if (daemonConfigChanged) {
-    logger.info(`Binding published ports to 127.0.0.1 by default in ${daemonConfigPath.value}...`);
-    daemonConfig.ip = '127.0.0.1';
+    logger.info(`Binding published ports to ${loopback} by default in ${daemonConfigPath.value}...`);
+    daemonConfig.ip = loopback;
+    if (changeBridgeDefault) {
+        const networkDefaults = daemonConfig['default-network-opts'] ??= {};
+        const bridgeDefaults = networkDefaults.bridge ??= {};
+        bridgeDefaults[bindingOption] = loopback;
+    }
+
     await daemonConfigPath.parent.mkdir({ recursive: true });
-    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, 0o644);
+    const mode = configStat ? configStat.mode & 0o777 : 0o644;
+    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, mode);
 }
 
 logger.info('Enabling and starting the Docker service...');
@@ -92,21 +112,17 @@ await systemctl(
     'systemctl',
     [
         'enable',
-        '--now',
         'docker',
     ],
 );
 
-// Existing containers keep their bindings until they are recreated.
-if (daemonConfigChanged) {
-    await systemctl(
-        'systemctl',
-        [
-            'restart',
-            'docker',
-        ],
-    );
-}
+await systemctl(
+    'systemctl',
+    [
+        daemonConfigChanged ? 'restart' : 'start',
+        'docker',
+    ],
+);
 
 const { stdout: dockerVersion } = await execa('docker', ['--version']);
 const { stdout: composeVersion } = await execa(
