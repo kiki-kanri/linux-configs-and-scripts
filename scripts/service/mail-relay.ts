@@ -51,7 +51,10 @@ import {
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
-import { replaceFile } from '../libs/fs';
+import {
+    makeDirectory,
+    replaceFile,
+} from '../libs/fs';
 import { assertRoot } from '../libs/system';
 
 type DnsRecord = [type: DnsRecordSet['type'], name: string, value: string];
@@ -258,8 +261,10 @@ async function check() {
         const [spf, dkim] = await getDomainRecords(key, hostname);
         if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf![2]}`);
         const publicKey = await readDkimPublicKey(key);
-        const published = (await getTxtRecords(dkim![1])).map((record) => parseTags(record.replaceAll(/\s+/g, '')));
-        if (!published.some((tags) => tags.get('p') === publicKey && (tags.get('k') ?? 'rsa') === 'rsa')) fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
+        // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds
+        // one record, so its strings are joined back.
+        const published = parseTags((await getTxtRecords(dkim![1])).join('').replaceAll(/\s+/g, ''));
+        if (published.get('p') !== publicKey || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
 
         const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter((record) => record.startsWith('v=DMARC1'));
         const tags = parseTags(dmarc[0] ?? '');
@@ -340,10 +345,7 @@ async function ensureDkimKey(domain: string): Promise<DkimKey> {
     const selector = `k${cryptoSha256(publicKey).slice(0, 8)}`;
     const dir = keysDir.join(domain);
     const path = dir.join(`${selector}.private`);
-    await dir.mkdir({
-        mode: 0o750,
-        recursive: true,
-    });
+    await makeDirectory(dir, 0o750);
 
     // Root keeps the directories, so OpenDKIM cannot redirect a path that root later changes ownership through.
     await chown('root:opendkim', keysDir, dir);

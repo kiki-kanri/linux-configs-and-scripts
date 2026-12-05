@@ -10,7 +10,10 @@ import { execa } from 'execa';
 
 import { configureAptRepository } from '../libs/apt';
 import { installConf } from '../libs/conf';
-import { replaceFile } from '../libs/fs';
+import {
+    makeDirectory,
+    replaceFile,
+} from '../libs/fs';
 import {
     assertRoot,
     getDebianArch,
@@ -91,7 +94,7 @@ if (daemonConfigChanged) {
         bridgeDefaults[bindingOption] = loopback;
     }
 
-    await daemonConfigPath.parent.mkdir({ recursive: true });
+    await makeDirectory(daemonConfigPath.parent, 0o755);
     const mode = configStat ? configStat.mode & 0o777 : 0o644;
     await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, mode);
 }

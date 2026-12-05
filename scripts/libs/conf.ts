@@ -1,6 +1,9 @@
 import { Path } from '@kikiutils/shared/classes/path';
 
-import { replaceFile } from './fs';
+import {
+    makeDirectory,
+    replaceFile,
+} from './fs';
 
 // conf/ mirrors the root file system: conf/<path> is installed as /<path>. The mode is passed in because
 // modify-files-permissions.sh resets repository files to 0600.
@@ -16,7 +19,7 @@ export async function installConf(path: string, mode: number) {
     const stat = await target.lstat({ throwIfNoEntry: false });
     if (stat?.isFile() && stat.uid === 0 && stat.gid === 0 && (stat.mode & 0o7777) === mode && (await target.readFile()).equals(data)) return target;
 
-    await target.parent.mkdir({ recursive: true });
+    await makeDirectory(target.parent, 0o755);
     await replaceFile(target, data, mode);
     return target;
 }

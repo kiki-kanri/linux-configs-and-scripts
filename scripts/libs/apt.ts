@@ -1,7 +1,10 @@
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { downloadVerified } from './download';
-import { replaceFile } from './fs';
+import {
+    makeDirectory,
+    replaceFile,
+} from './fs';
 
 export interface AptRepository {
     architecture: string;
@@ -24,7 +27,7 @@ export async function configureAptRepository(repository: AptRepository) {
     const key = await downloadVerified(repository.keyUrl, repository.keyChecksum, `the ${repository.name} key`);
 
     const keyPath = new Path('/etc/apt/keyrings', `${repository.name}.asc`);
-    await keyPath.parent.mkdir({ recursive: true });
+    await makeDirectory(keyPath.parent, 0o755);
     await replaceFile(keyPath, key, 0o644);
     await new Path('/etc/apt/sources.list.d', `${repository.name}.list`).rm({ force: true });
     await replaceFile(
