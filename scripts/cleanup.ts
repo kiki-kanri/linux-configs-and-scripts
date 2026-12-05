@@ -21,7 +21,6 @@ const unknown = positionals.filter((name) => !available.includes(name));
 if (unknown.length > 0) throw new Error(`Unknown cleanup items: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
 
 assertRoot();
-// Items are independent, so one failure does not stop the rest.
 const failed: string[] = [];
 for (const name of positionals.length > 0 ? positionals : available) {
     try {

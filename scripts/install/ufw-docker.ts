@@ -4,10 +4,12 @@
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
-import { execa } from 'execa';
 
 import { downloadVerified } from '../libs/download';
-import { execaParsed } from '../libs/exec';
+import {
+    execaParsed,
+    run,
+} from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { assertRoot } from '../libs/system';
 
@@ -29,39 +31,26 @@ const rulesFiles = [
     new Path('/etc/ufw/after6.rules'),
 ];
 
+async function readRules() {
+    return await Promise.all(rulesFiles.map(async (file) => await file.readFile('utf8')));
+}
+
 assertRoot();
 if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');
-const { stdout: ufwStatus } = await execaParsed('ufw', ['status']);
+const { stdout: ufwStatus } = await execaParsed`ufw status`;
 if (!ufwStatus.startsWith('Status: active')) throw new Error('UFW is not active; allow SSH, run `ufw enable`, then rerun.');
 
 logger.info(`Downloading ufw-docker ${commit.slice(0, 7)}...`);
 const script = await downloadVerified(`https://raw.githubusercontent.com/chaifeng/ufw-docker/${commit}/ufw-docker`, checksum, 'ufw-docker');
 await replaceFile(binPath, script, 0o755);
 
-const readRules = async () => await Promise.all(rulesFiles.map(async (file) => await file.readFile('utf8')));
 const before = await readRules();
 logger.info('Writing the UFW rules for Docker...');
-await execa(
-    binPath.value,
-    [
-        'install',
-        '--docker-subnets',
-        ...trustedSubnets,
-    ],
-    { stdio: 'inherit' },
-);
-
+await run`${binPath.value} install --docker-subnets ${trustedSubnets}`;
 const after = await readRules();
 if (after.some((rules, index) => rules !== before[index])) {
     logger.info('Restarting UFW to load the new rules...');
-    await execa(
-        'systemctl',
-        [
-            'restart',
-            'ufw',
-        ],
-        { stdio: 'inherit' },
-    );
+    await run`systemctl restart ufw`;
 } else {
     logger.info('The UFW rules for Docker are up to date.');
 }

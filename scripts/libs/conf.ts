@@ -9,10 +9,7 @@ import {
 // modify-files-permissions.sh resets repository files to 0600.
 const confDir = new Path(import.meta.dir, '..', '..', 'conf');
 
-/**
- * Installs conf/<path> as /<path>, owned by the current user (root). An identical file is left untouched, so its mtime
- * still tells when the content last changed.
- */
+/** An identical file is left untouched, so its mtime still tells when the content last changed. */
 export async function installConf(path: string, mode: number) {
     const target = new Path('/', path);
     const data = await confDir.join(path).readFile();

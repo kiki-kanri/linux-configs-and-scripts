@@ -1,5 +1,4 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/shfmt.ts
-// Installs the latest shfmt release to /usr/local/bin.
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -24,5 +23,5 @@ const release = await fetchLatestGithubRelease('mvdan/sh', /^v\d+\.\d+\.\d+$/);
 logger.info(`Downloading shfmt ${release.tag_name} for Linux ${arch}...`);
 const binary = await downloadGithubReleaseAsset(release, `shfmt_${release.tag_name}_linux_${arch}`);
 await replaceFile(binPath, binary, 0o755);
-const { stdout: version } = await execa(binPath.value, ['--version']);
+const { stdout: version } = await execa`${binPath.value} --version`;
 logger.success(`shfmt installed: ${version}`);

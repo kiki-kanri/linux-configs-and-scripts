@@ -1,6 +1,5 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/docker.ts [--reinstall]
-// Installs Docker Engine and the Compose and Buildx plugins from Docker's apt repository; an installed Docker is kept
-// unless --reinstall. The default port binding for bridge networks is loopback; publish on 0.0.0.0 explicitly.
+// Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one.
 
 import { parseArgs } from 'node:util';
 
@@ -8,8 +7,12 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
-import { configureAptRepository } from '../libs/apt';
+import {
+    configureAptRepository,
+    updateAptIndex,
+} from '../libs/apt';
 import { installConf } from '../libs/conf';
+import { run } from '../libs/exec';
 import {
     makeDirectory,
     replaceFile,
@@ -26,13 +29,15 @@ interface DockerDaemonConfig {
 }
 
 const { values } = parseArgs({ options: { reinstall: { type: 'boolean' } } });
+const daemonConfigPath = new Path('/etc/docker/daemon.json');
+const loopback = '127.0.0.1';
+const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
+
 assertRoot();
 const arch = getDebianArch();
 const osRelease = await readSupportedOsRelease();
-
-const installed = Bun.which('docker');
-if (installed && !values.reinstall) {
-    const { stdout } = await execa('docker', ['--version']);
+if (Bun.which('docker') && !values.reinstall) {
+    const { stdout } = await execa`docker --version`;
     logger.info(`Docker is already installed: ${stdout}; use --reinstall to install the latest release.`);
 } else {
     // get.docker.com, which hosts set up by the previous script used, is documented as unsuitable for production.
@@ -47,40 +52,18 @@ if (installed && !values.reinstall) {
         uri: `https://download.docker.com/linux/${osRelease.id}`,
     });
 
-    const apt = execa({ stdio: 'inherit' });
     logger.info('Installing Docker...');
-    await apt(
-        'apt-get',
-        [
-            'update',
-            '--error-on=any',
-        ],
-    );
-
-    await apt(
-        'apt-get',
-        [
-            'install',
-            '-y',
-            ...values.reinstall ? ['--reinstall'] : [],
-            'containerd.io',
-            'docker-buildx-plugin',
-            'docker-ce',
-            'docker-ce-cli',
-            'docker-compose-plugin',
-        ],
-    );
+    await updateAptIndex();
+    await run`apt-get install -y ${values.reinstall ? ['--reinstall'] : []}
+        containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin`;
 }
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 // Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
-const daemonConfigPath = new Path('/etc/docker/daemon.json');
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
 const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('utf8')) as DockerDaemonConfig : {};
-const loopback = '127.0.0.1';
-const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
 // ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
-const { stdout: daemonHelp } = await execa('dockerd', ['--help']);
+const { stdout: daemonHelp } = await execa`dockerd --help`;
 const supportsNetworkDefaults = daemonHelp.includes('--default-network-opt ');
 const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
 if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; use --reinstall to update it.');
@@ -101,40 +84,10 @@ if (daemonConfigChanged) {
 
 logger.info('Keeping IPv4 forwarding enabled for Docker...');
 const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
-await execa(
-    '/usr/lib/systemd/systemd-sysctl',
-    [
-        '--strict',
-        forwardingConfig.value,
-    ],
-    { stdio: 'inherit' },
-);
-
+await run`/usr/lib/systemd/systemd-sysctl --strict ${forwardingConfig.value}`;
 logger.info('Enabling and starting the Docker service...');
-const systemctl = execa({ stdio: 'inherit' });
-await systemctl(
-    'systemctl',
-    [
-        'enable',
-        'docker',
-    ],
-);
-
-await systemctl(
-    'systemctl',
-    [
-        daemonConfigChanged ? 'restart' : 'start',
-        'docker',
-    ],
-);
-
-const { stdout: dockerVersion } = await execa('docker', ['--version']);
-const { stdout: composeVersion } = await execa(
-    'docker',
-    [
-        'compose',
-        'version',
-    ],
-);
-
+await run`systemctl enable docker`;
+await run`systemctl ${daemonConfigChanged ? 'restart' : 'start'} docker`;
+const { stdout: dockerVersion } = await execa`docker --version`;
+const { stdout: composeVersion } = await execa`docker compose version`;
 logger.success(`Docker setup complete: ${dockerVersion}; ${composeVersion}`);

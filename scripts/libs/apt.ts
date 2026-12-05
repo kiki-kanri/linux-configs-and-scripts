@@ -1,6 +1,7 @@
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { downloadVerified } from './download';
+import { run } from './exec';
 import {
     makeDirectory,
     replaceFile,
@@ -12,16 +13,11 @@ export interface AptRepository {
 
     keyChecksum: string;
     keyUrl: string;
-    /** File name under /etc/apt/keyrings and /etc/apt/sources.list.d, without extension. */
     name: string;
     suite: string;
     uri: string;
 }
 
-/**
- * Writes the signing key, verified against a pinned SHA-256, and a deb822 source. Removes the one-line `<name>.list`
- * left by vendor setup scripts, which would duplicate the source.
- */
 export async function configureAptRepository(repository: AptRepository) {
     // A mismatch means the vendor rotated the key; verify the new key with the vendor before updating keyChecksum.
     const key = await downloadVerified(repository.keyUrl, repository.keyChecksum, `the ${repository.name} key`);
@@ -29,6 +25,7 @@ export async function configureAptRepository(repository: AptRepository) {
     const keyPath = new Path('/etc/apt/keyrings', `${repository.name}.asc`);
     await makeDirectory(keyPath.parent, 0o755);
     await replaceFile(keyPath, key, 0o644);
+    // Vendor setup scripts leave a one-line .list, which would duplicate the source.
     await new Path('/etc/apt/sources.list.d', `${repository.name}.list`).rm({ force: true });
     await replaceFile(
         new Path('/etc/apt/sources.list.d', `${repository.name}.sources`),
@@ -43,4 +40,9 @@ export async function configureAptRepository(repository: AptRepository) {
         ].join('\n'),
         0o644,
     );
+}
+
+/** A failed source fails here; otherwise the next install would silently use stale or distribution packages. */
+export async function updateAptIndex() {
+    await run`apt-get update --error-on=any`;
 }

@@ -1,5 +1,4 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/7zip.ts
-// Installs the latest 7-Zip release to /opt/7zip and links 7zz and 7zzs into /usr/local/bin.
 
 import {
     constants,
@@ -42,17 +41,7 @@ const stagingDir = new Path(await mkdtemp(`${installDir.value}.tmp-`));
 try {
     const archivePath = stagingDir.join(filename);
     await archivePath.writeFile(archive);
-    await execa(
-        'tar',
-        [
-            '-xf',
-            archivePath.value,
-            '-C',
-            stagingDir.value,
-            '--no-same-owner',
-        ],
-    );
-
+    await execa`tar -xf ${archivePath.value} -C ${stagingDir.value} --no-same-owner`;
     await archivePath.rm();
     for (const binary of binaries) {
         await stagingDir.join(binary).access(constants.X_OK).catch(() => {
@@ -60,15 +49,7 @@ try {
         });
     }
 
-    await execa(
-        'chmod',
-        [
-            '-R',
-            'u=rwX,go=rX',
-            stagingDir.value,
-        ],
-    );
-
+    await execa`chmod -R u=rwX,go=rX ${stagingDir.value}`;
     await installDir.rm({
         force: true,
         recursive: true,

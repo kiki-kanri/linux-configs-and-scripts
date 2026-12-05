@@ -1,6 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/vim.ts
-// Installs the system-wide Vim settings as /etc/vim/vimrc.local, which the distribution's /etc/vim/vimrc loads. The
-// package's vimrc stays untouched so upgrades never prompt about it.
+// The distribution's /etc/vim/vimrc loads vimrc.local; the package's vimrc stays untouched so upgrades never prompt
+// about it.
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 

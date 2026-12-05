@@ -1,5 +1,4 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/bin.ts [name...]
-// Installs bin/<name>.sh as /usr/local/bin/<name>; without names, installs every command in bin/.
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';

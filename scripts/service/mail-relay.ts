@@ -43,6 +43,7 @@ import {
     objectKeys,
 } from 'ts-extras';
 
+import { updateAptIndex } from '../libs/apt';
 import type {
     CloudflareRecord,
     CloudflareZone,
@@ -56,6 +57,7 @@ import {
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
+import { run } from '../libs/exec';
 import {
     makeDirectory,
     replaceFile,
@@ -92,8 +94,6 @@ const milterPort = 8891;
 const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
 const noMailSpfRecord = 'v=spf1 -all';
 const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-
-const run = execa({ stdio: 'inherit' });
 
 async function addDomain(domain: string) {
     const hostname = await getRelayHostname();
@@ -157,7 +157,6 @@ async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: 
     logger.info(`${domain} had no address or MX record, which receivers commonly reject; added a proxied A record to ${address}.`);
 }
 
-/** Regenerates the sender map, the OpenDKIM tables and the managed main.cf settings from the two lists. */
 async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' | 'restart' = 'reload-or-restart') {
     const networks = await readNetworks();
     const domains = await readSenderDomains(hostname);
@@ -178,14 +177,7 @@ async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' 
     await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, 'root:opendkim');
     await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
 
-    await run(
-        'systemctl',
-        [
-            opendkimAction,
-            'opendkim',
-        ],
-    );
-
+    await run`systemctl ${opendkimAction} opendkim`;
     for (let attempt = 0; !await canConnect('127.0.0.1', milterPort, 500); attempt++) {
         if (attempt === 20) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
         await Bun.sleep(500);
@@ -194,17 +186,10 @@ async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' 
     // main.cf goes last: new smtpd processes read it without a reload, so the sender map and the milter must be ready.
     const listenersBefore = await postconf('-h', 'inet_interfaces', 'inet_protocols');
     await postconf('-e', ...objectEntries(getPostfixSettings(networks)).map(([name, value]) => `${name}=${value}`));
-    await run('postfix', ['check']);
+    await run`postfix check`;
     // Listener changes take effect only on a restart.
     const postfixAction = await postconf('-h', 'inet_interfaces', 'inet_protocols') === listenersBefore ? 'reload-or-restart' : 'restart';
-    await run(
-        'systemctl',
-        [
-            postfixAction,
-            'postfix',
-        ],
-    );
-
+    await run`systemctl ${postfixAction} postfix`;
     return keys;
 }
 
@@ -263,7 +248,7 @@ async function check() {
 
     if (!await canConnect('127.0.0.1', milterPort, 1000)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
     // On Debian the top-level postfix.service can remain active after the mail instance stops.
-    if ((await execa('postfix', ['status'], { reject: false })).failed) fail('postfix is not running.');
+    if ((await execa({ reject: false })`postfix status`).failed) fail('postfix is not running.');
 
     const hostname = await getRelayHostname();
     const addresses = await resolve4(hostname).catch(() => []);
@@ -319,16 +304,9 @@ async function check() {
 }
 
 async function chown(owner: string, ...paths: Path[]) {
-    await execa(
-        'chown',
-        [
-            owner,
-            ...paths.map((path) => path.value),
-        ],
-    );
+    await execa`chown ${owner} ${paths.map((path) => path.value)}`;
 }
 
-/** Asks for a token when Cloudflare serves the name's zone; an empty answer skips. */
 async function connectCloudflare(name: string): Promise<CloudflareZone | undefined> {
     if (!process.stdin.isTTY) return;
     const zoneName = await findCloudflareZoneName(name);
@@ -399,29 +377,23 @@ async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
     };
 }
 
-async function getDomainRecords(key: DkimKey, hostname: string) {
-    const spf: DnsRecord = [
-        'TXT',
-        key.domain,
-        `v=spf1 include:${hostname} -all`,
-    ];
-
-    const dkim: DnsRecord = [
-        'TXT',
-        `${key.selector}._domainkey.${key.domain}`,
-        `v=DKIM1; k=rsa; p=${await readDkimPublicKey(key)}`,
-    ];
-
-    const dmarc: DnsRecord = [
-        'TXT',
-        `_dmarc.${key.domain}`,
-        dmarcRecord,
-    ];
-
+async function getDomainRecords(key: DkimKey, hostname: string): Promise<DnsRecord[]> {
     return [
-        spf,
-        dkim,
-        dmarc,
+        [
+            'TXT',
+            key.domain,
+            `v=spf1 include:${hostname} -all`,
+        ],
+        [
+            'TXT',
+            `${key.selector}._domainkey.${key.domain}`,
+            `v=DKIM1; k=rsa; p=${await readDkimPublicKey(key)}`,
+        ],
+        [
+            'TXT',
+            `_dmarc.${key.domain}`,
+            dmarcRecord,
+        ],
     ];
 }
 
@@ -478,10 +450,9 @@ async function getRelayHostname() {
     return (await postconf('-h', 'myhostname')).toLowerCase();
 }
 
-/** The relay's A records and the SPF record that every sender domain includes. */
-function getRelayRecords(hostname: string, addresses: string[]) {
+function getRelayRecords(hostname: string, addresses: string[]): DnsRecord[] {
     const shown = addresses.length > 0 ? addresses : ['<public IPv4>'];
-    const records: DnsRecord[] = [
+    return [
         ...shown.map((address): DnsRecord => [
             'A',
             hostname,
@@ -493,8 +464,6 @@ function getRelayRecords(hostname: string, addresses: string[]) {
             `v=spf1 ${shown.map((address) => `ip4:${address}`).join(' ')} -all`,
         ],
     ];
-
-    return records;
 }
 
 /** The terms of the name's only SPF record before its all mechanism, or undefined without exactly one record. */
@@ -525,30 +494,9 @@ async function install() {
 
     logger.info('Installing Postfix and OpenDKIM...');
     // Without this, the package would write its own main.cf for a mail type chosen interactively.
-    await execa('debconf-set-selections', { input: 'postfix postfix/main_mailer_type select No configuration\n' });
-    const apt = execa({
-        env: { DEBIAN_FRONTEND: 'noninteractive' },
-        stdio: 'inherit',
-    });
-
-    await apt(
-        'apt-get',
-        [
-            'update',
-            '--error-on=any',
-        ],
-    );
-
-    await apt(
-        'apt-get',
-        [
-            'install',
-            '-y',
-            '--no-install-recommends',
-            'opendkim',
-            'postfix',
-        ],
-    );
+    await execa({ input: 'postfix postfix/main_mailer_type select No configuration\n' })`debconf-set-selections`;
+    await updateAptIndex();
+    await run({ env: { DEBIAN_FRONTEND: 'noninteractive' } })`apt-get install -y --no-install-recommends opendkim postfix`;
 
     // With "No configuration", unset settings keep Postfix's built-in defaults.
     if (!await mainCfPath.exists()) await replaceFile(mainCfPath, '', 0o644);
@@ -577,18 +525,11 @@ async function install() {
         );
     }
 
-    await run('systemctl', ['daemon-reload']);
+    await run`systemctl daemon-reload`;
     // Restart with the new socket once apply has written the tables the relay configuration opens.
     await applyRelay(hostname, 'restart');
     // Enabled only now: after a failed first install, Postfix would boot with its defaults and no sender restriction.
-    await run(
-        'systemctl',
-        [
-            'enable',
-            'opendkim',
-            'postfix',
-        ],
-    );
+    await run`systemctl enable opendkim postfix`;
 
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
     logDnsRecords(getRelayRecords(hostname, await resolve4(hostname).catch(() => [])));
@@ -672,7 +613,7 @@ function parseTags(record: string) {
 }
 
 async function postconf(...args: string[]) {
-    return (await execa('postconf', args)).stdout;
+    return (await execa`postconf ${args}`).stdout;
 }
 
 async function publishOnCloudflare(zone: CloudflareZone, records: DnsRecord[]) {

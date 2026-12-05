@@ -1,6 +1,5 @@
 // Usage: sudo scripts/kit/run.sh scripts/tuning/database.ts
-// Installs the database host memory tuning (transparent huge pages and overcommit) from conf/; it takes effect at the
-// next boot. Not for MongoDB 7.0 or earlier, which needs transparent huge pages off.
+// Not for MongoDB 7.0 or earlier, which needs transparent huge pages off.
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 

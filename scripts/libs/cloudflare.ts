@@ -21,15 +21,11 @@ export interface DnsRecordSet {
     contentPrefix?: string;
     contents: string[];
     name: string;
-    /** Whether A records go through Cloudflare's proxy; defaults to false. */
     proxied?: boolean;
     type: 'A' | 'TXT';
 }
 
-/**
- * The zone holding `name`, looked up by each enclosing name from the longest. Undefined when the token cannot list
- * zones, which needs Zone Read in addition to DNS Edit.
- */
+/** Undefined when the token cannot list zones, which needs Zone Read in addition to DNS Edit. */
 export async function findCloudflareZone(token: string, name: string): Promise<CloudflareZone | undefined> {
     const labels = name.split('.');
     for (let index = 0; index < labels.length - 1; index++) {
@@ -68,7 +64,6 @@ function formatContent(type: DnsRecordSet['type'], value: string) {
     return (escaped.match(/(?:\\.|[^\\]){1,255}/g) ?? ['']).map((chunk) => `"${chunk}"`).join(' ');
 }
 
-/** The records `name` has of its own; a wildcard match is not included. */
 export async function listCloudflareRecords(zone: CloudflareZone, name: string, type?: DnsRecordSet['type']) {
     const params = {
         'name.exact': name,

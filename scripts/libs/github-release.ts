@@ -11,9 +11,6 @@ interface GithubRelease {
     tag_name: string;
 }
 
-/**
- * Downloads an asset and verifies it against the SHA-256 digest GitHub records on upload.
- */
 export async function downloadGithubReleaseAsset(release: GithubRelease, name: string) {
     const asset = release.assets.find((asset) => asset.name === name);
     const checksum = /^sha256:([\da-f]{64})$/.exec(asset?.digest ?? '')?.[1];
