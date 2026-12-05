@@ -2,10 +2,7 @@
 // Rerunning updates acme.sh and keeps existing certificates and the account.
 
 import { mkdtemp } from 'node:fs/promises';
-import {
-    homedir,
-    tmpdir,
-} from 'node:os';
+import { tmpdir } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { logger } from '@kikiutils/scripts-kit/logger';
@@ -15,6 +12,7 @@ import { updateAptIndex } from '../libs/apt';
 import { run } from '../libs/exec';
 import { assertRoot } from '../libs/system';
 
+const acmeBin = new Path('/root/.acme.sh/acme.sh');
 const { values } = parseArgs({
     options: {
         email: {
@@ -23,8 +21,6 @@ const { values } = parseArgs({
         },
     },
 });
-
-const acmeBin = new Path(homedir(), '.acme.sh', 'acme.sh');
 
 if (!values.email || !/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(values.email)) {
     throw new Error('Pass the ACME account email with --email <address>.');

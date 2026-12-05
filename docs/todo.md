@@ -24,7 +24,6 @@
 - [ ] 設定寫入後、重啟前失敗再重跑，只做 reload／start 卻回報成功：`mail-relay.ts` 的 `applyRelay`（`postfix check` 失敗後重跑，Postfix 仍聽舊的介面／IPv6）、`install/docker.ts`（`daemon.json` 已寫入，Docker 沿用舊的預設綁定）、`install/ufw-docker.ts`（`after.rules` 已寫入，UFW 未重啟）。重跑時不能只靠檔案前後比對判斷要不要 restart。
 - [ ] `scripts/issue/acme-cert.ts`：換 Cloudflare token 後重跑但憑證未到期（沒加 `--force`）時簽發被跳過，acme.sh 不會存新 token，之後 cron 續期用舊 token 失敗。
 - [ ] `scripts/issue/acme-cert.ts`：每次都從 `example.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋。
-- [ ] `scripts/install/acme.ts` 用 `homedir()`、`scripts/issue/acme-cert.ts` 寫死 `/root/.acme.sh`：以 `sudo -E` 或保留 `HOME` 執行 `acme.ts` 時，acme.sh 裝到使用者家目錄並寫進 root 的 crontab，`acme-cert.ts` 找不到。兩邊統一成 root 的家目錄。
 - [ ] `scripts/service/mail-relay.ts check`：`gmail.com` 的 MX 查詢失敗時整個 `check` 以原始錯誤中止，應記為一項失敗。
 
 ## 建置速度、編譯快取與旗標整理
