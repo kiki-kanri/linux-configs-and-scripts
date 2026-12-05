@@ -1,4 +1,4 @@
-cargo install --locked --all-features sccache
+cargo install --locked kache
 cargo install --locked \
     cargo-llvm-cov \
     cargo-edit \
