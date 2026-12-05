@@ -1,3 +1,0 @@
-# Envelope sender (MAIL FROM) domains allowed to send mail, matched exactly.
-# Each listed domain gets a DKIM key; an empty list allows any sender without
-# DKIM signing. One entry per line; run /etc/postfix/reconfigure.sh after editing.

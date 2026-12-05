@@ -1,0 +1,602 @@
+// Usage: sudo scripts/kit/run.sh scripts/service/mail-relay.ts <command>
+//   install [--hostname <name>]  Install Postfix and OpenDKIM as the relay, then apply. The hostname is the HELO name;
+//                                it is required on the first install.
+//   apply                        Regenerate the configuration from /etc/postfix/allowed_{networks,sender_domains}.
+//   add-domain <domain> [--new-key]
+//                                Allow a sender domain, create its DKIM key and print its DNS records. --new-key
+//                                replaces the existing key at once; mail fails DKIM until the new record is published.
+//   check                        Verify the services, the DNS records and outbound port 25.
+// A send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient's MX, and
+// every allowed sender domain is signed with its own DKIM key. Each domain's SPF includes the relay hostname's record.
+
+import {
+    createPublicKey,
+    generateKeyPairSync,
+} from 'node:crypto';
+import {
+    resolve4,
+    resolveMx,
+    resolveTxt,
+} from 'node:dns/promises';
+import { createConnection } from 'node:net';
+import { parseArgs } from 'node:util';
+
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { Path } from '@kikiutils/shared/classes/path';
+import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
+import { execa } from 'execa';
+import {
+    objectEntries,
+    objectKeys,
+} from 'ts-extras';
+
+import { installConf } from '../libs/conf';
+import { replaceFile } from '../libs/fs';
+import { assertRoot } from '../libs/system';
+
+type DnsRecord = [type: string, name: string, value: string];
+
+interface DkimKey {
+    domain: string;
+    path: Path;
+    selector: string;
+}
+
+const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+        'hostname': { type: 'string' },
+        'new-key': { type: 'boolean' },
+    },
+});
+
+const [command, argument] = positionals;
+
+const postfixDir = new Path('/etc/postfix');
+const mainCfPath = postfixDir.join('main.cf');
+const networksPath = postfixDir.join('allowed_networks');
+const domainsPath = postfixDir.join('allowed_sender_domains');
+const senderAccessPath = postfixDir.join('sender_access');
+const opendkimDir = new Path('/etc/opendkim');
+const relayConfPath = opendkimDir.join('relay.conf');
+const keysDir = opendkimDir.join('keys');
+const milterPort = 8891;
+const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
+const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+const run = execa({ stdio: 'inherit' });
+
+async function addDomain(domain: string) {
+    const hostname = await getRelayHostname();
+    assertSenderDomain(domain, hostname);
+    if ((await readList(domainsPath)).includes(domain)) {
+        logger.info(`${domain} is already allowed.`);
+    } else {
+        const config = await domainsPath.readFile('utf8');
+        await replaceFile(domainsPath, `${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`, (await domainsPath.stat()).mode & 0o777);
+        logger.info(`Allowed ${domain}.`);
+    }
+
+    // Validate both lists first, so a typo does not leave the domain without a key.
+    await readNetworks();
+    await readSenderDomains(hostname);
+    if (values['new-key']) {
+        await keysDir.join(domain).rm({
+            force: true,
+            recursive: true,
+        });
+    }
+
+    // Also runs for an allowed domain, so a failed earlier run still gets its key.
+    const key = (await applyRelay(hostname)).find((entry) => entry.domain === domain)!;
+    logger.success(`${domain} is ready. Publish these records:`);
+    logDnsRecords(await getDomainRecords(key, hostname));
+}
+
+/** Regenerates the sender map, the OpenDKIM tables and the managed main.cf settings from the two lists. */
+async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' | 'restart' = 'reload-or-restart') {
+    const networks = await readNetworks();
+    const domains = await readSenderDomains(hostname);
+    if (domains.length === 0) logger.warn('No sender domains are allowed, so the relay rejects all mail; add one with add-domain.');
+
+    const keys: DkimKey[] = [];
+    for (const domain of domains) keys.push(await ensureDkimKey(domain));
+    // Also repairs a key left root-owned by an interrupted run.
+    if (keys.length > 0) await chown('opendkim:opendkim', ...keys.map((key) => key.path));
+    await writeTable(senderAccessPath, domains.map((domain) => `${domain} OK`), 0o644, 'root:root');
+    await writeTable(
+        opendkimDir.join('KeyTable'),
+        keys.map((key) => `${key.selector}._domainkey.${key.domain} ${key.domain}:${key.selector}:${key.path.value}`),
+        0o640,
+        'root:opendkim',
+    );
+
+    await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, 'root:opendkim');
+    await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
+
+    await run(
+        'systemctl',
+        [
+            opendkimAction,
+            'opendkim',
+        ],
+    );
+
+    for (let attempt = 0; !await canConnect('127.0.0.1', milterPort, 500); attempt++) {
+        if (attempt === 20) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
+        await Bun.sleep(500);
+    }
+
+    // main.cf goes last: new smtpd processes read it without a reload, so the sender map and the milter must be ready.
+    const listenersBefore = await postconf('-h', 'inet_interfaces', 'inet_protocols');
+    await postconf('-e', ...objectEntries(getPostfixSettings(networks)).map(([name, value]) => `${name}=${value}`));
+    await run('postfix', ['check']);
+    // Listener changes take effect only on a restart.
+    const postfixAction = await postconf('-h', 'inet_interfaces', 'inet_protocols') === listenersBefore ? 'reload-or-restart' : 'restart';
+    await run(
+        'systemctl',
+        [
+            postfixAction,
+            'postfix',
+        ],
+    );
+
+    return keys;
+}
+
+function assertDomain(value: string) {
+    if (value.length > 253 || !domainPattern.test(value)) throw new Error(`Invalid domain: ${value}.`);
+}
+
+// Postfix parses addresses with inet_pton, so leading zeros are rejected, and refuses CIDR entries with host bits set.
+function assertNetwork(value: string) {
+    const [
+        address = '',
+        prefixText = '32',
+        ...rest
+    ] = value.split('/');
+
+    const parts = address.split('.');
+    const prefix = Number(prefixText);
+    const valid = rest.length === 0
+      && parts.length === 4
+      && parts.every((part) => /^\d{1,3}$/.test(part) && String(Number(part)) === part && Number(part) <= 255)
+      && /^\d{1,2}$/.test(prefixText)
+      && prefix <= 32;
+
+    if (!valid) throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
+    const number = parts.reduce((total, part) => total * 256 + Number(part), 0);
+    if (number % 2 ** (32 - prefix) !== 0) throw new Error(`${value} in ${networksPath.value} has host bits set; use the network address.`);
+}
+
+function assertSenderDomain(domain: string, hostname: string) {
+    assertDomain(domain);
+    if (domain === hostname) throw new Error(`The relay hostname ${hostname} cannot be used as a sender domain.`);
+}
+
+async function canConnect(host: string, port: number, timeout: number) {
+    return await new Promise<boolean>((resolve) => {
+        const socket = createConnection({
+            family: 4,
+            host,
+            port,
+            timeout,
+        });
+
+        const finish = (connected: boolean) => {
+            socket.destroy();
+            resolve(connected);
+        };
+
+        socket.once('connect', () => finish(true));
+        socket.once('error', () => finish(false));
+        socket.once('timeout', () => finish(false));
+    });
+}
+
+async function check() {
+    let failures = 0;
+    const fail = (message: string) => {
+        failures++;
+        logger.error(message);
+    };
+
+    const probe = execa({ reject: false });
+    if (
+        (await probe(
+            'systemctl',
+            [
+                'is-active',
+                '--quiet',
+                'opendkim',
+            ],
+        )).failed
+    ) fail('opendkim is not running.');
+
+    // On Debian the top-level postfix.service can remain active after the mail instance stops.
+    if ((await probe('postfix', ['status'])).failed) fail('postfix is not running.');
+
+    const hostname = await getRelayHostname();
+    const { addresses, records: relayRecords } = await getRelayRecords(hostname);
+    if (addresses.length === 0) fail(`${hostname} has no A record.`);
+    const relayTerms = await getSpfTerms(hostname);
+    if (!relayTerms || !addresses.every((address) => relayTerms.includes(`ip4:${address}`) || relayTerms.includes(`ip4:${address}/32`))) {
+        fail(`${hostname} needs one SPF record covering its A record, such as: ${relayRecords.at(-1)![2]}`);
+    }
+
+    for (const domain of await readSenderDomains(hostname)) {
+        const key = await findDkimKey(domain);
+        if (!key) {
+            fail(`${domain} has no DKIM key; run apply.`);
+            continue;
+        }
+
+        const [spf, dkim] = await getDomainRecords(key, hostname);
+        if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf![2]}`);
+        const publicKey = await readDkimPublicKey(key);
+        const published = (await getTxtRecords(dkim![1])).map((record) => parseTags(record.replaceAll(/\s+/g, '')));
+        if (!published.some((tags) => tags.get('p') === publicKey && (tags.get('k') ?? 'rsa') === 'rsa')) fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
+
+        const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter((record) => record.startsWith('v=DMARC1'));
+        const tags = parseTags(dmarc[0] ?? '');
+        if (dmarc.length !== 1) fail(`_dmarc.${domain} needs one DMARC record: ${dmarcRecord}`);
+        else if (tags.get('p') !== 'reject' || tags.get('adkim') !== 's' || tags.get('aspf') !== 's') fail(`_dmarc.${domain} must be: ${dmarcRecord}`);
+    }
+
+    // Many providers block outbound port 25; without it, mail stays queued.
+    const [mx] = (await resolveMx('gmail.com')).sort((a, b) => a.priority - b.priority);
+    if (!await canConnect(mx!.exchange, 25, 5000)) fail(`Cannot connect to ${mx!.exchange}:25; outbound port 25 may be blocked.`);
+
+    const managed = new Set([
+        'myhostname',
+        ...objectKeys(getPostfixSettings([])),
+    ]);
+
+    const unmanaged = (await postconf('-n')).split('\n').map((line) => /^\S+/.exec(line)![0]).filter((name) => !managed.has(name));
+    if (unmanaged.length > 0) logger.info(`main.cf settings not managed by this script: ${unmanaged.join(', ')}.`);
+
+    if (failures > 0) throw new Error(`${failures} checks failed.`);
+    logger.success('All checks passed.');
+}
+
+async function chown(owner: string, ...paths: Path[]) {
+    await execa(
+        'chown',
+        [
+            owner,
+            ...paths.map((path) => path.value),
+        ],
+    );
+}
+
+async function ensureDkimKey(domain: string): Promise<DkimKey> {
+    const existing = await findDkimKey(domain);
+    if (existing) return existing;
+
+    logger.info(`Generating the DKIM key for ${domain}...`);
+    const { privateKey, publicKey } = generateKeyPairSync(
+        'rsa',
+        {
+            modulusLength: 2048,
+            privateKeyEncoding: {
+                format: 'pem',
+                type: 'pkcs8',
+            },
+            publicKeyEncoding: {
+                format: 'der',
+                type: 'spki',
+            },
+        },
+    );
+
+    // A selector derived from the key gives a replacement key a new DNS name, so no resolver serves the old key cached
+    // under it.
+    const selector = `k${cryptoSha256(publicKey).slice(0, 8)}`;
+    const dir = keysDir.join(domain);
+    const path = dir.join(`${selector}.private`);
+    await dir.mkdir({
+        mode: 0o750,
+        recursive: true,
+    });
+
+    // Root keeps the directories, so OpenDKIM cannot redirect a path that root later changes ownership through.
+    await chown('root:opendkim', keysDir, dir);
+    await replaceFile(path, privateKey, 0o600);
+    return {
+        domain,
+        path,
+        selector,
+    };
+}
+
+/** The domain's only key, if it has one. */
+async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
+    const dir = keysDir.join(domain);
+    const keys = await dir.exists() ? (await dir.readdir()).filter((name) => name.endsWith('.private')) : [];
+    if (keys.length > 1) throw new Error(`${dir.value} holds several DKIM keys (${keys.join(', ')}); keep only the one published in DNS.`);
+    if (!keys[0]) return;
+    return {
+        domain,
+        path: dir.join(keys[0]),
+        selector: keys[0].slice(0, -'.private'.length),
+    };
+}
+
+async function getDomainRecords(key: DkimKey, hostname: string) {
+    const spf: DnsRecord = [
+        'TXT',
+        key.domain,
+        `v=spf1 include:${hostname} -all`,
+    ];
+
+    const dkim: DnsRecord = [
+        'TXT',
+        `${key.selector}._domainkey.${key.domain}`,
+        `v=DKIM1; k=rsa; p=${await readDkimPublicKey(key)}`,
+    ];
+
+    const dmarc: DnsRecord = [
+        'TXT',
+        `_dmarc.${key.domain}`,
+        dmarcRecord,
+    ];
+
+    return [
+        spf,
+        dkim,
+        dmarc,
+    ];
+}
+
+function getPostfixSettings(networks: string[]): Record<string, string> {
+    return {
+        compatibility_level: '3.6',
+        myorigin: '$myhostname',
+        smtpd_banner: '$myhostname ESMTP',
+        // Who may connect is up to the firewall; mynetworks decides who may send.
+        inet_interfaces: 'all',
+        // Mail sent over IPv6 would leave from an address outside the relay's SPF record.
+        inet_protocols: 'ipv4',
+        relayhost: '',
+        // No inbound or local delivery.
+        mydestination: '$myhostname, localhost',
+        local_transport: 'discard:',
+        local_recipient_maps: '',
+        alias_maps: '',
+        alias_database: '',
+        relay_domains: '',
+        // Local sendmail(1) submissions (cron, system notifications) are refused.
+        authorized_submit_users: '',
+        mynetworks: networks.join(' '),
+        smtpd_client_restrictions: 'permit_mynetworks, reject',
+        smtpd_relay_restrictions: 'permit_mynetworks, reject',
+        smtpd_sender_restrictions: `check_sender_access texthash:${senderAccessPath.value}, reject`,
+        // Sender domains match exactly; subdomains must be listed separately.
+        parent_domain_matches_subdomains: '',
+        smtpd_data_restrictions: 'reject_unauth_pipelining',
+        smtpd_helo_required: 'yes',
+        disable_vrfy_command: 'yes',
+        message_size_limit: '26214400',
+        // Clients are LAN services; a self-signed certificate would make clients such as Nodemailer fail STARTTLS
+        // verification by default.
+        smtpd_tls_security_level: 'none',
+        smtputf8_enable: 'no',
+        smtp_tls_security_level: 'may',
+        smtp_tls_CApath: '/etc/ssl/certs',
+        smtp_tls_loglevel: '1',
+        smtp_destination_concurrency_limit: '5',
+        smtp_header_checks: 'regexp:/etc/postfix/smtp_header_checks',
+        maximal_queue_lifetime: '1d',
+        bounce_queue_lifetime: '1h',
+        delay_warning_time: '0',
+        smtpd_milters: `inet:127.0.0.1:${milterPort}`,
+        // Ask the SMTP client to retry if OpenDKIM is down.
+        milter_default_action: 'tempfail',
+        // Converting 8-bit bodies for a server without 8BITMIME would break the DKIM body hash.
+        disable_mime_output_conversion: 'yes',
+    };
+}
+
+async function getRelayHostname() {
+    return (await postconf('-h', 'myhostname')).toLowerCase();
+}
+
+/** The relay's A records and the SPF record that every sender domain includes. */
+async function getRelayRecords(hostname: string) {
+    const addresses = await resolve4(hostname).catch(() => []);
+    const shown = addresses.length > 0 ? addresses : ['<public IPv4>'];
+    const records: DnsRecord[] = [
+        ...shown.map((address): DnsRecord => [
+            'A',
+            hostname,
+            address,
+        ]),
+        [
+            'TXT',
+            hostname,
+            `v=spf1 ${shown.map((address) => `ip4:${address}`).join(' ')} -all`,
+        ],
+    ];
+
+    return {
+        addresses,
+        records,
+    };
+}
+
+/** The terms of the name's only SPF record before its all mechanism, or undefined without exactly one record. */
+async function getSpfTerms(name: string) {
+    const records = (await getTxtRecords(name)).filter((record) => /^v=spf1(?: |$)/i.test(record));
+    if (records.length !== 1) return;
+    const terms: string[] = [];
+    for (const term of records[0]!.toLowerCase().split(/\s+/).slice(1)) {
+        if (/^[+?~-]?all$/.test(term)) break;
+        terms.push(term.replace(/^\+/, ''));
+    }
+
+    return terms;
+}
+
+async function getTxtRecords(name: string) {
+    const records = await resolveTxt(name).catch(() => []);
+    return records.map((chunks) => chunks.join(''));
+}
+
+async function install() {
+    const configuredHostname = await mainCfPath.exists() ? await postconf('-nh', 'myhostname') : '';
+    const hostname = (values.hostname ?? configuredHostname).toLowerCase();
+    if (!hostname) throw new Error('Pass --hostname with the relay hostname on the first install.');
+    assertDomain(hostname);
+    if (await networksPath.exists()) await readNetworks();
+    if (await domainsPath.exists()) await readSenderDomains(hostname);
+
+    logger.info('Installing Postfix and OpenDKIM...');
+    // Without this, the package would write its own main.cf for a mail type chosen interactively.
+    await execa('debconf-set-selections', { input: 'postfix postfix/main_mailer_type select No configuration\n' });
+    const apt = execa({
+        env: { DEBIAN_FRONTEND: 'noninteractive' },
+        stdio: 'inherit',
+    });
+
+    await apt(
+        'apt-get',
+        [
+            'update',
+            '--error-on=any',
+        ],
+    );
+
+    await apt(
+        'apt-get',
+        [
+            'install',
+            '-y',
+            '--no-install-recommends',
+            'opendkim',
+            'postfix',
+        ],
+    );
+
+    // With "No configuration", unset settings keep Postfix's built-in defaults.
+    if (!await mainCfPath.exists()) await replaceFile(mainCfPath, '', 0o644);
+    await postconf('-e', `myhostname=${hostname}`);
+    await installConf('etc/postfix/smtp_header_checks', 0o644);
+    await installConf(relayConfPath.value.slice(1), 0o644);
+    await installConf('etc/systemd/system/opendkim.service.d/zz-postfix-relay.conf', 0o644);
+    if (!await networksPath.exists()) {
+        await replaceFile(
+            networksPath,
+            `# IPv4 addresses or CIDR ranges allowed to send through this relay, one per line.
+# Run scripts/service/mail-relay.ts apply after editing.
+127.0.0.0/8
+`,
+            0o644,
+        );
+    }
+
+    if (!await domainsPath.exists()) {
+        await replaceFile(
+            domainsPath,
+            `# Envelope sender (MAIL FROM) domains allowed to send, matched exactly, one per line. Each gets a DKIM key; with no
+# domains the relay rejects all mail. Add with scripts/service/mail-relay.ts add-domain, or run apply after editing.
+`,
+            0o644,
+        );
+    }
+
+    await run('systemctl', ['daemon-reload']);
+    // Restart with the new socket once apply has written the tables the relay configuration opens.
+    await applyRelay(hostname, 'restart');
+    // Enabled only now: after a failed first install, Postfix would boot with its defaults and no sender restriction.
+    await run(
+        'systemctl',
+        [
+            'enable',
+            'opendkim',
+            'postfix',
+        ],
+    );
+
+    logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
+    logDnsRecords((await getRelayRecords(hostname)).records);
+    logger.info(`Allow clients in ${networksPath.value}, then add sender domains with add-domain.`);
+}
+
+function logDnsRecords(records: DnsRecord[]) {
+    const nameWidth = Math.max(...records.map(([, name]) => name.length));
+    for (const [
+        type,
+        name,
+        value,
+    ] of records) logger.info(`${type.padEnd(4)} ${name.padEnd(nameWidth)}  ${value}`);
+}
+
+function parseTags(record: string) {
+    const tags = new Map<string, string>();
+    for (const tag of record.split(';')) {
+        const equals = tag.indexOf('=');
+        if (equals !== -1) tags.set(tag.slice(0, equals).trim(), tag.slice(equals + 1).trim());
+    }
+
+    return tags;
+}
+
+async function postconf(...args: string[]) {
+    return (await execa('postconf', args)).stdout;
+}
+
+async function readDkimPublicKey(key: DkimKey) {
+    return createPublicKey(await key.path.readFile('utf8')).export({
+        format: 'der',
+        type: 'spki',
+    }).toString('base64');
+}
+
+/** Non-comment entries, lowercased and deduplicated in file order. */
+async function readList(path: Path) {
+    const entries = (await path.readFile('utf8'))
+        .split('\n')
+        .map((line) => line.replace(/#.*/, '').trim().toLowerCase())
+        .filter(Boolean);
+
+    return [...new Set(entries)];
+}
+
+async function readNetworks() {
+    const networks = await readList(networksPath);
+    if (networks.length === 0) throw new Error(`${networksPath.value} lists no networks; add the clients that send through this relay.`);
+    networks.forEach(assertNetwork);
+    return networks;
+}
+
+async function readSenderDomains(hostname: string) {
+    const domains = await readList(domainsPath);
+    for (const domain of domains) assertSenderDomain(domain, hostname);
+    return domains;
+}
+
+async function writeTable(path: Path, lines: string[], mode: number, owner: string) {
+    await replaceFile(path, lines.map((line) => `${line}\n`).join(''), mode);
+    await chown(owner, path);
+}
+
+assertRoot();
+if (command !== 'install' && !await relayConfPath.exists()) throw new Error('The relay is not installed; run the install command first.');
+switch (command) {
+    case 'add-domain':
+        if (!argument) throw new Error('Usage: mail-relay.ts add-domain <domain>.');
+        await addDomain(argument.toLowerCase());
+        break;
+    case 'apply':
+        await applyRelay(await getRelayHostname());
+        logger.success('Relay configuration applied.');
+        break;
+    case 'check':
+        await check();
+        break;
+    case 'install':
+        await install();
+        break;
+    default:
+        throw new Error('Usage: mail-relay.ts <install|apply|add-domain|check>; see the header of this script.');
+}

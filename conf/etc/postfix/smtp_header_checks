@@ -1,0 +1,2 @@
+# Hides internal client addresses and hostnames from recipients.
+/^Received:/ IGNORE

@@ -1,5 +1,0 @@
-# IPv4 addresses or CIDR ranges allowed to send mail through this relay.
-# One entry per line; run /etc/postfix/reconfigure.sh after editing.
-127.0.0.0/8
-172.16.0.0/12
-192.168.1.0/24

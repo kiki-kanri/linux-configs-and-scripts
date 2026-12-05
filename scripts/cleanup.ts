@@ -21,14 +21,23 @@ const unknown = positionals.filter((name) => !available.includes(name));
 if (unknown.length > 0) throw new Error(`Unknown cleanup items: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
 
 assertRoot();
+// Items are independent, so one failure does not stop the rest.
+const failed: string[] = [];
 for (const name of positionals.length > 0 ? positionals : available) {
-    const { task } = await import(itemsDir.join(`${name}.ts`).value) as { task: CleanupTask };
-    if (!await task.isPresent()) {
-        logger.info(`${name}: nothing to remove.`);
-        continue;
-    }
+    try {
+        const { task } = await import(itemsDir.join(`${name}.ts`).value) as { task: CleanupTask };
+        if (!await task.isPresent()) {
+            logger.info(`${name}: nothing to remove.`);
+            continue;
+        }
 
-    logger.info(`${name}: removing ${task.description}...`);
-    await task.remove({ force: values.force ?? false });
-    logger.success(`${name}: removed.`);
+        logger.info(`${name}: removing ${task.description}...`);
+        await task.remove({ force: values.force ?? false });
+        logger.success(`${name}: removed.`);
+    } catch (error) {
+        failed.push(name);
+        logger.error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
 }
+
+if (failed.length > 0) throw new Error(`Cleanup failed for: ${failed.join(', ')}. Fix the errors above and rerun with those names.`);
