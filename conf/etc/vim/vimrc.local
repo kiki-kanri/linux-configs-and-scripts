@@ -59,10 +59,15 @@ augroup lcas_vim
 augroup END
 
 function s:ToggleExplorer() abort
-    if empty(filter(getwininfo(), {_, win -> win.tabnr == tabpagenr() && getbufvar(win.bufnr, '&filetype') ==# 'netrw'}))
-        execute 'Lexplore' fnameescape(expand('%:p:h'))
-    else
+    if exists('t:netrw_lexbufnr') && bufwinnr(t:netrw_lexbufnr) > 0
         Lexplore
+    " :Lexplore <dir> would reuse a leftmost netrw window (from `vim <dir>` or :Explore) without tracking it, so close
+    " that window instead.
+    elseif winnr('$') > 1 && getbufvar(winbufnr(1), '&filetype') ==# 'netrw'
+        call win_execute(win_getid(1), 'close')
+    else
+        " Tree-style netrw buffers are named NetrwTreeListing, not after their directory.
+        execute 'Lexplore' fnameescape(&filetype ==# 'netrw' ? b:netrw_curdir : expand('%:p:h'))
     endif
 endfunction
 

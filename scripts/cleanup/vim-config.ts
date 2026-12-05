@@ -43,14 +43,23 @@ async function restorePackagedVimrc() {
         );
 
         const [, version] = stdout.split('\t');
-        await execa(
+        const download = await execa(
             'apt-get',
             [
                 'download',
                 `vim-common=${version}`,
             ],
-            { cwd: dir.value },
+            {
+                cwd: dir.value,
+                reject: false,
+            },
         );
+
+        if (download.failed) {
+            throw new Error(
+                `Cannot download vim-common ${version}, likely because the mirrors only carry a newer version: ${download.stderr}. Run apt-get update and apt-get install --only-upgrade vim-common, then rerun this cleanup.`,
+            );
+        }
 
         const [archive] = await dir.readdir();
         await execa(
