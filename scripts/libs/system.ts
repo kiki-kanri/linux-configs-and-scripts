@@ -1,8 +1,5 @@
 import { Path } from '@kikiutils/shared/classes/path';
 import { arrayIncludes } from 'ts-extras';
-import type { ArrayValues } from 'type-fest';
-
-export type SupportedRelease = ArrayValues<typeof supportedReleases>;
 
 const supportedReleases = [
     'debian:12',
