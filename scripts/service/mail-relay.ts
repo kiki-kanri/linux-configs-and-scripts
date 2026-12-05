@@ -18,9 +18,16 @@ import {
     resolveMx,
     resolveTxt,
 } from 'node:dns/promises';
-import { createConnection } from 'node:net';
+import {
+    createConnection,
+    isIPv4,
+} from 'node:net';
 import { parseArgs } from 'node:util';
 
+import {
+    input,
+    password,
+} from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
@@ -34,11 +41,20 @@ import {
     objectKeys,
 } from 'ts-extras';
 
+import type {
+    CloudflareZone,
+    DnsRecordSet,
+} from '../libs/cloudflare';
+import {
+    findCloudflareZoneId,
+    findCloudflareZoneName,
+    replaceCloudflareRecords,
+} from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
 import { replaceFile } from '../libs/fs';
 import { assertRoot } from '../libs/system';
 
-type DnsRecord = [type: string, name: string, value: string];
+type DnsRecord = [type: DnsRecordSet['type'], name: string, value: string];
 
 interface DkimKey {
     domain: string;
@@ -93,8 +109,11 @@ async function addDomain(domain: string) {
 
     // Also runs for an allowed domain, so a failed earlier run still gets its key.
     const key = (await applyRelay(hostname)).find((entry) => entry.domain === domain)!;
+    const records = await getDomainRecords(key, hostname);
     logger.success(`${domain} is ready. Publish these records:`);
-    logDnsRecords(await getDomainRecords(key, hostname));
+    logDnsRecords(records);
+    const zone = await connectCloudflare(domain);
+    if (zone) await publishOnCloudflare(zone, records);
 }
 
 /** Regenerates the sender map, the OpenDKIM tables and the managed main.cf settings from the two lists. */
@@ -221,7 +240,8 @@ async function check() {
     if ((await probe('postfix', ['status'])).failed) fail('postfix is not running.');
 
     const hostname = await getRelayHostname();
-    const { addresses, records: relayRecords } = await getRelayRecords(hostname);
+    const addresses = await resolve4(hostname).catch(() => []);
+    const relayRecords = getRelayRecords(hostname, addresses);
     if (addresses.length === 0) fail(`${hostname} has no A record.`);
     const relayTerms = await getSpfTerms(hostname);
     if (!relayTerms || !addresses.every((address) => relayTerms.includes(`ip4:${address}`) || relayTerms.includes(`ip4:${address}/32`))) {
@@ -271,6 +291,26 @@ async function chown(owner: string, ...paths: Path[]) {
             ...paths.map((path) => path.value),
         ],
     );
+}
+
+/** Asks for a token when Cloudflare serves the name's zone; an empty answer skips. */
+async function connectCloudflare(name: string): Promise<CloudflareZone | undefined> {
+    if (!process.stdin.isTTY) return;
+    const zoneName = await findCloudflareZoneName(name);
+    if (!zoneName) return;
+    const token = process.env.CF_Token || await password({
+        mask: true,
+        message: `${zoneName} is on Cloudflare. API token with DNS Edit to publish the records (Enter to skip)`,
+    });
+
+    if (!token) return;
+    const id = await findCloudflareZoneId(token, zoneName) || await input({ message: `Zone ID of ${zoneName}; the token cannot list zones (Enter to skip)` });
+    if (!id) return;
+    return {
+        id,
+        name: zoneName,
+        token,
+    };
 }
 
 async function ensureDkimKey(domain: string): Promise<DkimKey> {
@@ -405,8 +445,7 @@ async function getRelayHostname() {
 }
 
 /** The relay's A records and the SPF record that every sender domain includes. */
-async function getRelayRecords(hostname: string) {
-    const addresses = await resolve4(hostname).catch(() => []);
+function getRelayRecords(hostname: string, addresses: string[]) {
     const shown = addresses.length > 0 ? addresses : ['<public IPv4>'];
     const records: DnsRecord[] = [
         ...shown.map((address): DnsRecord => [
@@ -421,10 +460,7 @@ async function getRelayRecords(hostname: string) {
         ],
     ];
 
-    return {
-        addresses,
-        records,
-    };
+    return records;
 }
 
 /** The terms of the name's only SPF record before its all mechanism, or undefined without exactly one record. */
@@ -520,8 +556,21 @@ async function install() {
         ],
     );
 
+    const addresses = await resolve4(hostname).catch(() => []);
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
-    logDnsRecords((await getRelayRecords(hostname)).records);
+    logDnsRecords(getRelayRecords(hostname, addresses));
+    const zone = await connectCloudflare(hostname);
+    if (zone) {
+        // A proxied record would resolve to Cloudflare, so the address is confirmed instead of taken from DNS.
+        const address = await input({
+            default: addresses[0],
+            message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',
+            validate: (value) => !value || isIPv4(value) || 'Expected an IPv4 address',
+        });
+
+        if (address) await publishOnCloudflare(zone, getRelayRecords(hostname, [address]));
+    }
+
     logger.info(`Allow clients in ${networksPath.value}, then add sender domains with add-domain.`);
 }
 
@@ -546,6 +595,30 @@ function parseTags(record: string) {
 
 async function postconf(...args: string[]) {
     return (await execa('postconf', args)).stdout;
+}
+
+async function publishOnCloudflare(zone: CloudflareZone, records: DnsRecord[]) {
+    const sets: DnsRecordSet[] = [];
+    for (const [
+        type,
+        name,
+        value,
+    ] of records) {
+        const set = sets.find((entry) => entry.type === type && entry.name === name);
+        if (set) set.contents.push(value);
+        else {
+            sets.push({
+                // Other TXT records on the same name, such as site verifications, are left alone.
+                contentPrefix: /^v=[^;\s]+/.exec(value)?.[0],
+                contents: [value],
+                name,
+                type,
+            });
+        }
+    }
+
+    await replaceCloudflareRecords(zone, sets);
+    logger.success(`Published the records on Cloudflare (${zone.name}); run check once they resolve.`);
 }
 
 async function readDkimPublicKey(key: DkimKey) {

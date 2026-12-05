@@ -1,0 +1,117 @@
+import { resolveNs } from 'node:dns/promises';
+
+import axios from 'axios';
+import type { AxiosRequestConfig } from 'axios';
+
+interface CloudflareRecord {
+    content: string;
+    id: string;
+    proxied?: boolean;
+}
+
+export interface CloudflareZone {
+    id: string;
+    name: string;
+    token: string;
+}
+
+export interface DnsRecordSet {
+    /** Existing records of the same type and name are replaced only when their content starts with this, case-insensitively. */
+    contentPrefix?: string;
+    contents: string[];
+    name: string;
+    type: 'A' | 'TXT';
+}
+
+/** Undefined when the token cannot list zones, which needs Zone Read in addition to DNS Edit. */
+export async function findCloudflareZoneId(token: string, name: string) {
+    const zones = await requestCloudflare<Array<{ id: string }>>(token, 'GET', '/zones', { params: { name } }).catch(() => []);
+    return zones[0]?.id;
+}
+
+/** The zone holding `name` when Cloudflare serves its DNS, found through the closest enclosing NS records. */
+export async function findCloudflareZoneName(name: string) {
+    const labels = name.split('.');
+    for (let index = 0; index < labels.length - 1; index++) {
+        const zone = labels.slice(index).join('.');
+        const nameservers = await resolveNs(zone).catch(() => []);
+        if (nameservers.length === 0) continue;
+        return nameservers.every((nameserver) => nameserver.endsWith('.ns.cloudflare.com')) ? zone : undefined;
+    }
+}
+
+// The dashboard stores TXT content quoted, split into 255-byte strings when long; the API stores what it is given.
+function readTxtContent(content: string) {
+    if (!content.startsWith('"')) return content;
+    return [...content.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]!.replaceAll(/\\(.)/g, '$1')).join('');
+}
+
+/** Makes the records of each set exactly its contents. Records that already match are left alone. */
+export async function replaceCloudflareRecords(zone: CloudflareZone, sets: DnsRecordSet[]) {
+    const recordsPath = `/zones/${zone.id}/dns_records`;
+    for (const set of sets) {
+        const prefix = set.contentPrefix?.toLowerCase();
+        const params = {
+            'name.exact': set.name,
+            'type': set.type,
+        };
+
+        const existing = (await requestCloudflare<CloudflareRecord[]>(zone.token, 'GET', recordsPath, { params }))
+            .filter((record) => !prefix || readTxtContent(record.content).toLowerCase().startsWith(prefix));
+
+        const write = async (content: string, record?: CloudflareRecord) => {
+            const data = {
+                content,
+                name: set.name,
+                // Mail servers must reach the relay's own address, not Cloudflare's proxy.
+                ...set.type === 'A' ? { proxied: false } : {},
+                ttl: 1,
+                type: set.type,
+            };
+
+            if (record) await requestCloudflare(zone.token, 'PATCH', `${recordsPath}/${record.id}`, { data });
+            else await requestCloudflare(zone.token, 'POST', recordsPath, { data });
+        };
+
+        const spare = [...existing];
+        const missing: string[] = [];
+        for (const content of set.contents) {
+            const index = spare.findIndex((record) => readTxtContent(record.content) === content);
+            if (index === -1) {
+                missing.push(content);
+                continue;
+            }
+
+            const [record] = spare.splice(index, 1);
+            if (record!.proxied) await write(content, record);
+        }
+
+        for (const [index, content] of missing.entries()) await write(content, spare[index]);
+        for (const record of spare.slice(missing.length)) await requestCloudflare(zone.token, 'DELETE', `${recordsPath}/${record.id}`);
+    }
+}
+
+async function requestCloudflare<T = unknown>(
+    token: string,
+    method: string,
+    path: string,
+    options: Pick<AxiosRequestConfig, 'data' | 'params'> = {},
+) {
+    // Failed requests usually carry Cloudflare's error list in the body; a proxy error page does not.
+    const { data, status } = await axios.request<string | {
+        errors?: Array<{ message: string }>;
+        result: T;
+        success: boolean;
+    }>({
+        ...options,
+        baseURL: 'https://api.cloudflare.com/client/v4',
+        headers: { authorization: `Bearer ${token}` },
+        method,
+        url: path,
+        validateStatus: null,
+    });
+
+    if (typeof data === 'object' && data.success) return data.result;
+    const errors = typeof data === 'object' ? data.errors?.map((error) => error.message).join('; ') : undefined;
+    throw new Error(`Cloudflare API ${method} ${path}: ${errors || `HTTP ${status}`}.`);
+}

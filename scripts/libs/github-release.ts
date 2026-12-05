@@ -1,3 +1,5 @@
+import axios from 'axios';
+
 import { downloadVerified } from './download';
 
 interface GithubRelease {
@@ -20,13 +22,15 @@ export async function downloadGithubReleaseAsset(release: GithubRelease, name: s
 }
 
 export async function fetchLatestGithubRelease(repository: string, tagPattern: RegExp) {
-    const response = await fetch(
+    const { data: release, status } = await axios.get<GithubRelease>(
         `https://api.github.com/repos/${repository}/releases/latest`,
-        { headers: { accept: 'application/vnd.github+json' } },
+        {
+            headers: { accept: 'application/vnd.github+json' },
+            validateStatus: null,
+        },
     );
 
-    if (!response.ok) throw new Error(`Failed to fetch the latest ${repository} release: HTTP ${response.status}.`);
-    const release = await response.json() as GithubRelease;
+    if (status < 200 || status >= 300) throw new Error(`Failed to fetch the latest ${repository} release: HTTP ${status}.`);
     if (!tagPattern.test(release.tag_name)) {
         throw new Error(`Unexpected ${repository} release tag ${release.tag_name}; check the release and update the pattern.`);
     }
