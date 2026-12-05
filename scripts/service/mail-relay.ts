@@ -65,6 +65,7 @@ import {
 import { assertRoot } from '../libs/system';
 
 type DnsRecord = [type: DnsRecordSet['type'], name: string, value: string];
+type DomainRecords = [spf: DnsRecord, dkim: DnsRecord, dmarc: DnsRecord];
 
 interface DkimKey {
     domain: string;
@@ -123,7 +124,7 @@ async function addDomain(domain: string) {
     logDnsRecords(records);
     const zone = await connectCloudflare(domain);
     if (!zone) return;
-    await publishOnCloudflare(zone, records);
+    await publishOnCloudflare(zone, await mergeDomainRecords(zone, records, hostname));
     await addSenderAddress(zone, domain, hostname);
     if (domain !== zone.name) await offerApexBlock(zone);
 }
@@ -275,16 +276,15 @@ async function check() {
         ].map(async (lookup) => (await lookup.catch(() => [])).length > 0));
 
         if (!resolvable.includes(true)) fail(`${domain} needs an A, AAAA or MX record; receivers commonly reject sender domains without one.`);
-        if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf![2]}`);
+        if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf[2]}`);
         // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds
         // one record, so its strings are joined back.
-        const published = parseTags((await getTxtRecords(dkim![1])).join('').replaceAll(/\s+/g, ''));
-        if (published.get('p') !== parseTags(dkim![2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim![1]} does not publish the signing key: ${dkim![2]}`);
+        const published = parseTags((await getTxtRecords(dkim[1])).join('').replaceAll(/\s+/g, ''));
+        if (published.get('p') !== parseTags(dkim[2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim[1]} does not publish the signing key: ${dkim[2]}`);
 
         const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter((record) => record.startsWith('v=DMARC1'));
-        const tags = parseTags(dmarc[0] ?? '');
         if (dmarc.length !== 1) fail(`_dmarc.${domain} needs one DMARC record: ${dmarcRecord}`);
-        else if (tags.get('p') !== 'reject' || tags.get('adkim') !== 's' || tags.get('aspf') !== 's') fail(`_dmarc.${domain} must be: ${dmarcRecord}`);
+        else if (mergeDmarcPolicy(dmarc[0]!) !== dmarc[0]) fail(`_dmarc.${domain} must be: ${dmarcRecord}`);
     }
 
     // Many providers block outbound port 25; without it, mail stays queued.
@@ -377,7 +377,7 @@ async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
     };
 }
 
-async function getDomainRecords(key: DkimKey, hostname: string): Promise<DnsRecord[]> {
+async function getDomainRecords(key: DkimKey, hostname: string): Promise<DomainRecords> {
     return [
         [
             'TXT',
@@ -558,6 +558,92 @@ function logDnsRecords(records: DnsRecord[]) {
     ] of records) logger.info(`${type.padEnd(4)} ${name.padEnd(nameWidth)}  ${value}`);
 }
 
+/** Keeps the record's other tags, such as the report addresses; a record that already has the policy is returned as is. */
+function mergeDmarcPolicy(record: string) {
+    const tags = parseTags(record);
+    if (tags.get('p') === 'reject' && tags.get('adkim') === 's' && tags.get('aspf') === 's') return record;
+    for (const tag of [
+        'v',
+        'p',
+        'adkim',
+        'aspf',
+    ]) tags.delete(tag);
+
+    return [
+        'v=DMARC1',
+        'p=reject',
+        ...[...tags].map(([tag, value]) => `${tag}=${value}`),
+        'adkim=s',
+        'aspf=s',
+    ].join('; ');
+}
+
+/**
+ * A sender domain's SPF and DMARC records may already serve other senders, so the relay is merged into them instead of
+ * replacing them. Changing or adding the DMARC policy of a domain with other senders is the operator's call.
+ */
+async function mergeDomainRecords(
+    zone: CloudflareZone,
+    [
+        spf,
+        dkim,
+        dmarc]:
+    DomainRecords,
+    hostname: string,
+) {
+    const domain = spf[1];
+    const records: DnsRecord[] = [dkim];
+    const domainRecords = await listCloudflareRecords(zone, domain);
+    const spfRecords = domainRecords.filter((record) => record.type === 'TXT').map((record) => readTxtContent(record.content)).filter((content) => /^v=spf1(?: |$)/i.test(content));
+    if (spfRecords.length > 1) logger.warn(`${domain} has several SPF records, which receivers reject; merge them into one that includes ${hostname}.`);
+    else {
+        const merged = spfRecords[0] ? mergeSpfInclude(spfRecords[0], hostname) : spf[2];
+        if (merged !== spfRecords[0]) {
+            records.push([
+                'TXT',
+                domain,
+                merged,
+            ]);
+        }
+    }
+
+    const dmarcRecords = (await listCloudflareRecords(zone, dmarc[1], 'TXT')).map((record) => readTxtContent(record.content)).filter((content) => /^v=DMARC1/i.test(content));
+    if (dmarcRecords.length > 1) {
+        logger.warn(`${dmarc[1]} has several DMARC records, which receivers ignore; keep one: ${dmarc[2]}`);
+        return records;
+    }
+
+    const [current] = dmarcRecords;
+    const merged = current ? mergeDmarcPolicy(current) : dmarc[2];
+    const hasOtherSenders = spfRecords.some((record) => record !== spf[2]) || domainRecords.some((record) => record.type === 'MX' && record.content !== '.');
+    if (merged === current) return records;
+    const publish = (!current && !hasOtherSenders) || await confirm({
+        default: false,
+        message: `${domain} ${current ? `publishes the DMARC record "${current}"` : 'has an MX record or other SPF senders, and no DMARC record'}. Publish "${merged}"? Mail from its other senders is then rejected unless it passes strict SPF or DKIM alignment`,
+    });
+
+    if (publish) {
+        records.push([
+            'TXT',
+            dmarc[1],
+            merged,
+        ]);
+    } else logger.warn(`Left ${dmarc[1]} unchanged; check fails until it publishes: ${merged}`);
+
+    return records;
+}
+
+// SPF's limit of 10 DNS lookups is not counted; an existing record close to it needs the operator's review.
+function mergeSpfInclude(record: string, hostname: string) {
+    const terms = record.split(/\s+/);
+    const allIndex = terms.findIndex((term) => /^(?:[+?~-]?all|redirect=.*)$/i.test(term));
+    const end = allIndex === -1 ? terms.length : allIndex;
+    // An include after the all mechanism is never evaluated.
+    if (terms.slice(0, end).some((term) => term.replace(/^\+/, '').toLowerCase() === `include:${hostname}`)) return record;
+    terms.splice(end, 0, `include:${hostname}`);
+    return terms.join(' ');
+}
+
 /**
  * Offers to publish a no-mail SPF record and the DMARC policy for the zone apex, so mail spoofing it is rejected while
  * the senders use subdomains. Nothing is removed; an apex that handles its own mail is left alone.
@@ -628,7 +714,7 @@ async function publishOnCloudflare(zone: CloudflareZone, records: DnsRecord[]) {
         else {
             sets.push({
                 // Other TXT records on the same name, such as site verifications, are left alone.
-                contentPrefix: /^v=[^;\s]+/.exec(value)?.[0],
+                contentPrefix: /^v=[^;\s]+/i.exec(value)?.[0],
                 contents: [value],
                 name,
                 type,
