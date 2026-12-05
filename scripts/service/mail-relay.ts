@@ -143,6 +143,8 @@ async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: 
     const [address] = await resolve4(hostname).catch(() => []);
     if (!address) return;
     // It only has to resolve; unlike the relay hostname, nothing connects to it for mail.
+    // TODO: a name that a wildcard A, CNAME or MX served before the TXT records were published now points at the relay
+    // instead; copy the wildcard's records once a sender domain also hosts a site or receives mail.
     await replaceCloudflareRecords(
         zone,
         [
