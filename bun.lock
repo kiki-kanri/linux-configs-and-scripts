@@ -26,7 +26,9 @@
     "scripts/kit": {
       "name": "@kikiutils/scripts-kit",
       "dependencies": {
+        "@commander-js/extra-typings": "^15.1.0",
         "@kikiutils/shared": "^24.0.2",
+        "commander": "^15.1.0",
         "execa": "^10.2.1",
       },
     },
