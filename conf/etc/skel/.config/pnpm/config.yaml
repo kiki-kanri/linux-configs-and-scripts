@@ -1,0 +1,16 @@
+# One-day cooldown, including locked dependencies; fail closed on missing dates.
+# Git and URL sources only for direct dependencies; an unapproved build script fails the install.
+blockExoticSubdeps: true
+minimumReleaseAge: 1440
+minimumReleaseAgeIgnoreMissingTime: false
+minimumReleaseAgeStrict: true
+minimumReleaseAgeExcludePrune: true
+trustLockfile: false
+trustPolicy: no-downgrade
+strictStorePkgContentCheck: true
+verifyStoreIntegrity: true
+preferFrozenLockfile: true
+shellEmulator: true
+sideEffectsCache: false
+strictDepBuilds: true
+updateNotifier: false

@@ -85,7 +85,7 @@ for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /
     /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
     /etc/systemd/system/thp-tuning.service /etc/systemd/system/setup-thp.service \
     /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d/indentation.vim /etc/vim/vimrc.d/options.vim \
-    /etc/vim/vimrc.d/workflow.vim; do
+    /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh; do
     [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
 done
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts'

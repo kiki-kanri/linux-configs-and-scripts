@@ -1,6 +1,0 @@
-telemetry = false
-
-[install]
-# One day, in seconds.
-minimumReleaseAge = 86400
-saveTextLockfile = true

@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/install/node.ts [--reinstall]
+// Usage: sudo scripts/kit/run.sh scripts/install/node.ts [--reinstall] [--yes]
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
@@ -19,12 +19,15 @@ import {
 
 const nodeMajor = 26;
 const options = new Command()
-    .description(`Installs Node.js ${nodeMajor} from NodeSource and updates npm.`)
+    .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm and runs security/js-package-managers.ts.`)
     .option('--reinstall', 'reinstall an existing installation')
+    .option('-y, --yes', 'passed on to security/js-package-managers.ts: replace every user\'s configuration without asking')
     .parse()
     .opts();
 
 assertRoot();
+// The last step asks about each user; without a terminal it would fail after everything else was installed.
+if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to replace every user\'s package manager configuration.');
 const arch = getDebianArch();
 await readSupportedOsRelease();
 
@@ -55,7 +58,10 @@ if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)
 }
 
 logger.info('Updating npm...');
-await run`npm install -g npm@latest`;
+// Root's ~/.npmrc, once security/js-package-managers.ts has run, points the prefix at its home directory.
+await run`npm install -g --prefix /usr npm@latest`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
 logger.success(`Node.js installed: Node.js ${nodeVersion}; npm ${npmVersion}`);
+
+await run`${process.execPath} ${new Path(import.meta.dir, '../security/js-package-managers.ts').value} ${options.yes ? ['--yes'] : []}`;
