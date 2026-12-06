@@ -6,6 +6,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import * as paths from '../constants/paths';
+import { isDomain } from '../libs/domain';
 import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
@@ -32,7 +33,7 @@ if (!await paths.acme.bin.exists()) throw new Error(`acme.sh is not installed at
 
 const domain = (await resolveValue({
     message: 'Domain',
-    validate: (value) => /^(?:[\da-z](?:[\da-z-]{0,61}[\da-z])?\.)+[\da-z-]{2,63}$/i.test(value) ? undefined : 'expected a domain such as example.com',
+    validate: (value) => isDomain(value) ? undefined : 'expected a domain such as example.com',
     value: options.domain,
 })).toLowerCase();
 

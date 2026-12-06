@@ -51,6 +51,7 @@ import {
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
+import { isDomain } from '../libs/domain';
 import { run } from '../libs/exec';
 import {
     makeDirectory,
@@ -78,7 +79,6 @@ const keysDir = opendkimDir.join('keys');
 const milterPort = 8891;
 const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
 const noMailSpfRecord = 'v=spf1 -all';
-const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 async function addDomain(domain: string, newKey = false) {
     const hostname = await getRelayHostname();
@@ -207,7 +207,7 @@ async function applyRelay(hostname: string, action: 'reload-or-restart' | 'resta
 }
 
 function assertDomain(value: string) {
-    if (value.length > 253 || !domainPattern.test(value)) throw new Error(`Invalid domain: ${value}.`);
+    if (!isDomain(value)) throw new Error(`Invalid domain: ${value}.`);
 }
 
 // Postfix parses addresses with inet_pton, so leading zeros are rejected, and refuses CIDR entries with host bits set.
