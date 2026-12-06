@@ -61,6 +61,10 @@ if (Bun.which('docker') && !values.reinstall) {
         containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin`;
 }
 
+logger.info('Keeping IPv4 forwarding enabled for Docker...');
+const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
+await run`/usr/lib/systemd/systemd-sysctl --strict ${forwardingConfig.value}`;
+
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 // Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
@@ -86,14 +90,13 @@ if (daemonConfigChanged) {
     await makeDirectory(daemonConfigPath.parent, 0o755);
     const mode = configStat ? configStat.mode & 0o777 : 0o644;
     await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, mode);
+    // Right after the write: a rerun only sees an unchanged file and would leave the daemon on the old settings.
+    await run`systemctl restart docker`;
 }
 
-logger.info('Keeping IPv4 forwarding enabled for Docker...');
-const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
-await run`/usr/lib/systemd/systemd-sysctl --strict ${forwardingConfig.value}`;
 logger.info('Enabling and starting the Docker service...');
 await run`systemctl enable docker`;
-await run`systemctl ${daemonConfigChanged ? 'restart' : 'start'} docker`;
+await run`systemctl start docker`;
 const { stdout: dockerVersion } = await execa`docker --version`;
 const { stdout: composeVersion } = await execa`docker compose version`;
 logger.success(`Docker setup complete: ${dockerVersion}; ${composeVersion}`);

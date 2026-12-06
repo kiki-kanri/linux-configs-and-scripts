@@ -20,10 +20,6 @@
 - [ ] nginx 改寫時：TLS 金鑰交換加入 `X25519MLKEM768`（需 OpenSSL 3.5+），防止流量被截存後日後解密。
 - [ ] `bin/` 下有邏輯的指令（`git-deep-gc.sh`）目前維持 Bash：TS 版需編譯成單一執行檔才能單獨安裝，而 `bun build --compile` 每個約 60–100MB，Perry（v0.5）與 scriptc（實驗性）尚未說明 `child_process` 支援。等其中一個成熟或 Bun 執行檔明顯變小再評估。
 
-## 審查發現（待修）
-
-- [ ] 設定寫入後、重啟前失敗再重跑，只做 reload／start 卻回報成功：`mail-relay.ts` 的 `applyRelay`（`postfix check` 失敗後重跑，Postfix 仍聽舊的介面／IPv6）、`install/docker.ts`（`daemon.json` 已寫入，Docker 沿用舊的預設綁定）、`install/ufw-docker.ts`（`after.rules` 已寫入，UFW 未重啟）。重跑時不能只靠檔案前後比對判斷要不要 restart。
-
 ## 建置速度、編譯快取與旗標整理
 
 來源：2026-12-05 在 OvenMediaEngine（`/data/undefined/gitlab/infrastructure/oven-media-engine`）的實測結論，批次寫入，尚未確認本 repo 的實際設定；逐項先實測再改，不適用就刪項。前提：不降低 runtime 效能與安全性，產物略大可接受。

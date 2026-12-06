@@ -187,7 +187,7 @@ async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: 
     logger.info(`${domain} had no address or MX record, which receivers commonly reject; added a proxied A record to ${address}.`);
 }
 
-async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' | 'restart' = 'reload-or-restart') {
+async function applyRelay(hostname: string, action: 'reload-or-restart' | 'restart' = 'reload-or-restart') {
     const networks = await readNetworks();
     const domains = await readSenderDomains(hostname);
     if (domains.length === 0) logger.warn('No sender domains are allowed, so the relay rejects all mail; add one with add-domain.');
@@ -207,7 +207,7 @@ async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' 
     await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, 'root:opendkim');
     await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
 
-    await run`systemctl ${opendkimAction} opendkim`;
+    await run`systemctl ${action} opendkim`;
     for (let attempt = 0; !await canConnect('127.0.0.1', milterPort, 500); attempt++) {
         if (attempt === 20) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
         await Bun.sleep(500);
@@ -218,7 +218,7 @@ async function applyRelay(hostname: string, opendkimAction: 'reload-or-restart' 
     await postconf('-e', ...objectEntries(getPostfixSettings(networks)).map(([name, value]) => `${name}=${value}`));
     await run`postfix check`;
     // Listener changes take effect only on a restart.
-    const postfixAction = await postconf('-h', 'inet_interfaces', 'inet_protocols') === listenersBefore ? 'reload-or-restart' : 'restart';
+    const postfixAction = await postconf('-h', 'inet_interfaces', 'inet_protocols') === listenersBefore ? action : 'restart';
     await run`systemctl ${postfixAction} postfix`;
     return keys;
 }
@@ -556,7 +556,8 @@ async function install() {
     }
 
     await run`systemctl daemon-reload`;
-    // Restart with the new socket once apply has written the tables the relay configuration opens.
+    // Restart OpenDKIM with the new socket once apply has written the tables the relay configuration opens, and
+    // Postfix because an earlier failed install can have left it on listeners that only a restart replaces.
     await applyRelay(hostname, 'restart');
     // Enabled only now: after a failed first install, Postfix would boot with its defaults and no sender restriction.
     await run`systemctl enable opendkim postfix`;
