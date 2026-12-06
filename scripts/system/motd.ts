@@ -21,6 +21,9 @@ const keep = new Set([
     '98-reboot-required',
 ]);
 
+// Minimized Ubuntu images create this one at build time, so no package owns it.
+const imageScripts = new Set(['60-unminimize']);
+
 new Command().description('Installs the MOTD and disables the package-provided update-motd.d scripts with dpkg-statoverride, which package upgrades respect, unlike chmod. Rerun after installing packages that add new scripts.').parse();
 
 assertRoot();
@@ -39,7 +42,8 @@ if (await isPackageInstalled('landscape-common')) {
 
 for (const name of (await motdDir.readdir()).sort()) {
     const script = motdDir.join(name);
-    if (keep.has(name) || !await isPackageOwnedPath(script.value)) continue;
+    // Other scripts no package owns are the administrator's.
+    if (keep.has(name) || (!imageScripts.has(name) && !await isPackageOwnedPath(script.value))) continue;
     if ((await execa({ reject: false })`dpkg-statoverride --list ${script.value}`).exitCode === 0) continue;
 
     logger.info(`Disabling ${script.value}...`);
