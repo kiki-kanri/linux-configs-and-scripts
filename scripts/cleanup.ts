@@ -1,28 +1,30 @@
 // Usage: sudo scripts/kit/run.sh scripts/cleanup.ts [--force] [name...]
-// Removes what earlier versions of these scripts installed and was later dropped. Each scripts/cleanup/<name>.ts is one
-// item; without names, every item still present is removed. --force skips each item's safety check, so pass a name.
 
-import { parseArgs } from 'node:util';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
+import { difference } from 'es-toolkit';
 
 import type { CleanupTask } from './libs/cleanup';
 import { assertRoot } from './libs/system';
 
-const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: { force: { type: 'boolean' } },
-});
-
 const itemsDir = new Path(import.meta.dir, 'cleanup');
+const program = new Command()
+    .description('Removes what earlier versions of these scripts installed and was later dropped. Each scripts/cleanup/<name>.ts is one item.')
+    .argument('[names...]', 'items to remove; without names, every item still present')
+    .option('--force', 'skip each item\'s safety check, so pass a name')
+    .parse();
+
+const [names] = program.processedArgs;
+const options = program.opts();
+
 const available = (await itemsDir.readdir()).filter((file) => file.endsWith('.ts')).map((file) => new Path(file).stem).sort();
-const unknown = positionals.filter((name) => !available.includes(name));
+const unknown = difference(names, available);
 if (unknown.length > 0) throw new Error(`Unknown cleanup items: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
 
 assertRoot();
 const failed: string[] = [];
-for (const name of positionals.length > 0 ? positionals : available) {
+for (const name of names.length > 0 ? names : available) {
     try {
         const { task } = await import(itemsDir.join(`${name}.ts`).value) as { task: CleanupTask };
         if (!await task.isPresent()) {
@@ -31,7 +33,7 @@ for (const name of positionals.length > 0 ? positionals : available) {
         }
 
         logger.info(`${name}: removing ${task.description}...`);
-        await task.remove({ force: values.force ?? false });
+        await task.remove({ force: options.force ?? false });
         logger.success(`${name}: removed.`);
     } catch (error) {
         failed.push(name);

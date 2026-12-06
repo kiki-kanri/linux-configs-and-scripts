@@ -1,5 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/tuning/network.ts
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -8,6 +9,8 @@ import { installConf } from '../libs/conf';
 import { isPackageInstalled } from '../libs/dpkg';
 import { run } from '../libs/exec';
 import { assertRoot } from '../libs/system';
+
+new Command().description('Installs the network tuning, which applies at the next boot.').parse();
 
 assertRoot();
 const sysctl = await installConf('etc/sysctl.d/99-zz-network.conf', 0o644);

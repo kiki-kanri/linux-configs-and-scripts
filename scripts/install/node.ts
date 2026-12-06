@@ -1,7 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/node.ts [--reinstall]
 
-import { parseArgs } from 'node:util';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -19,14 +18,18 @@ import {
 } from '../libs/system';
 
 const nodeMajor = 26;
-const { values } = parseArgs({ options: { reinstall: { type: 'boolean' } } });
+const options = new Command()
+    .description(`Installs Node.js ${nodeMajor} from NodeSource and updates npm.`)
+    .option('--reinstall', 'reinstall an existing installation')
+    .parse()
+    .opts();
 
 assertRoot();
 const arch = getDebianArch();
 await readSupportedOsRelease();
 
-const installedVersion = !values.reinstall && Bun.which('node') ? (await execa`node --version`).stdout : undefined;
-if (installedVersion && Number.parseInt(installedVersion.slice(1), 10) >= nodeMajor) {
+const installedVersion = !options.reinstall && Bun.which('node') ? (await execa`node --version`).stdout : undefined;
+if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)) {
     logger.info(`Node.js ${installedVersion} is already installed; use --reinstall to reinstall it.`);
 } else {
     logger.info(`Configuring the NodeSource repository for Node.js ${nodeMajor}.x...`);
@@ -48,11 +51,11 @@ if (installedVersion && Number.parseInt(installedVersion.slice(1), 10) >= nodeMa
 
     logger.info('Installing Node.js...');
     await updateAptIndex();
-    await run`apt-get install -y ${values.reinstall ? ['--reinstall'] : []} nodejs`;
+    await run`apt-get install -y ${options.reinstall ? ['--reinstall'] : []} nodejs`;
 }
 
 logger.info('Updating npm...');
 await run`npm install -g npm@latest`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
-logger.success(`Node.js setup complete: Node.js ${nodeVersion}; npm ${npmVersion}`);
+logger.success(`Node.js installed: Node.js ${nodeVersion}; npm ${npmVersion}`);

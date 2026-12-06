@@ -1,13 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/docker.ts [--reinstall]
-// Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one.
 
-import { parseArgs } from 'node:util';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { isEqual } from 'es-toolkit';
 import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import {
     configureAptRepository,
     updateAptIndex,
@@ -31,15 +30,19 @@ interface DockerDaemonConfig {
     'ip'?: string;
 }
 
-const { values } = parseArgs({ options: { reinstall: { type: 'boolean' } } });
 const daemonConfigPath = new Path('/etc/docker/daemon.json');
 const loopback = '127.0.0.1';
 const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
+const options = new Command()
+    .description('Installs Docker Engine. Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one.')
+    .option('--reinstall', 'install the latest release over an existing installation')
+    .parse()
+    .opts();
 
 assertRoot();
 const arch = getDebianArch();
 const osRelease = await readSupportedOsRelease();
-if (Bun.which('docker') && !values.reinstall) {
+if (Bun.which('docker') && !options.reinstall) {
     const { stdout } = await execa`docker --version`;
     logger.info(`Docker is already installed: ${stdout}; use --reinstall to install the latest release.`);
 } else {
@@ -57,13 +60,13 @@ if (Bun.which('docker') && !values.reinstall) {
 
     logger.info('Installing Docker...');
     await updateAptIndex();
-    await run`apt-get install -y ${values.reinstall ? ['--reinstall'] : []}
+    await run`apt-get install -y ${options.reinstall ? ['--reinstall'] : []}
         containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin`;
 }
 
 logger.info('Keeping IPv4 forwarding enabled for Docker...');
 const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
-await run`/usr/lib/systemd/systemd-sysctl --strict ${forwardingConfig.value}`;
+await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfig.value}`;
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 // Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
@@ -99,4 +102,4 @@ await run`systemctl enable docker`;
 await run`systemctl start docker`;
 const { stdout: dockerVersion } = await execa`docker --version`;
 const { stdout: composeVersion } = await execa`docker compose version`;
-logger.success(`Docker setup complete: ${dockerVersion}; ${composeVersion}`);
+logger.success(`Docker installed: ${dockerVersion}; ${composeVersion}`);

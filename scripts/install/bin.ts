@@ -1,22 +1,19 @@
-// Usage: sudo scripts/kit/run.sh scripts/install/bin.ts [name...]
+// Usage: sudo scripts/kit/run.sh scripts/install/bin.ts
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
+import * as paths from '../constants/paths';
 import { replaceFile } from '../libs/fs';
 import { assertRoot } from '../libs/system';
 
-const sourceDir = new Path(import.meta.dir, '..', '..', 'bin');
-const targetDir = new Path('/usr/local/bin');
-
-const available = (await sourceDir.readdir()).filter((file) => file.endsWith('.sh')).map((file) => new Path(file).stem);
-const names = process.argv.slice(2);
-const unknown = names.filter((name) => !available.includes(name));
-if (unknown.length > 0) throw new Error(`Unknown commands: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
+new Command().description('Installs every bin/*.sh to /usr/local/bin.').parse();
 
 assertRoot();
-for (const name of names.length > 0 ? names : available) {
-    const target = targetDir.join(name);
-    await replaceFile(target, await sourceDir.join(`${name}.sh`).readFile(), 0o755);
+for (const file of (await paths.repo.bin.readdir()).filter((file) => file.endsWith('.sh'))) {
+    const name = new Path(file).stem;
+    const target = paths.system.localBin.join(name);
+    await replaceFile(target, await paths.repo.bin.join(file).readFile(), 0o755);
     logger.success(`Installed ${name}: ${target.value}`);
 }

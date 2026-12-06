@@ -1,30 +1,24 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/acme.ts --email <address>
-// Rerunning updates acme.sh and keeps existing certificates and the account.
 
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { parseArgs } from 'node:util';
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
+import * as paths from '../constants/paths';
 import { updateAptIndex } from '../libs/apt';
 import { run } from '../libs/exec';
 import { assertRoot } from '../libs/system';
 
-const acmeBin = new Path('/root/.acme.sh/acme.sh');
-const { values } = parseArgs({
-    options: {
-        email: {
-            short: 'e',
-            type: 'string',
-        },
-    },
-});
+const options = new Command()
+    .description('Installs acme.sh. Rerunning updates acme.sh and keeps existing certificates and the account.')
+    .requiredOption('-e, --email <address>', 'ACME account email')
+    .parse()
+    .opts();
 
-if (!values.email || !/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(values.email)) {
-    throw new Error('Pass the ACME account email with --email <address>.');
-}
+if (!/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(options.email)) throw new Error(`Invalid ACME account email: ${options.email}.`);
 
 assertRoot();
 if (!Bun.which('crontab')) {
@@ -38,9 +32,9 @@ try {
     logger.info('Cloning acme.sh...');
     await run`git clone --depth=1 https://github.com/acmesh-official/acme.sh.git ${cloneDir.value}`;
 
-    logger.info(`Installing acme.sh for ${values.email}...`);
+    logger.info(`Installing acme.sh for ${options.email}...`);
     // The installer copies itself from its working directory.
-    await run({ cwd: cloneDir.value })`./acme.sh --install -m ${values.email}`;
+    await run({ cwd: cloneDir.value })`./acme.sh --install -m ${options.email}`;
 } finally {
     await cloneDir.rm({
         force: true,
@@ -49,7 +43,7 @@ try {
 }
 
 logger.info('Setting Let\'s Encrypt as the default CA...');
-await run`${acmeBin.value} --set-default-ca --server letsencrypt`;
+await run`${paths.acme.bin.value} --set-default-ca --server letsencrypt`;
 logger.info('Enabling acme.sh auto-upgrade...');
-await run`${acmeBin.value} --upgrade --auto-upgrade`;
-logger.success(`acme.sh installed: ${acmeBin.value}`);
+await run`${paths.acme.bin.value} --upgrade --auto-upgrade`;
+logger.success(`acme.sh installed: ${paths.acme.bin.value}`);

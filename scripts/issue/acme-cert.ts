@@ -1,52 +1,39 @@
-// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts
-//            [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
+// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts [options]
 
-import { parseArgs } from 'node:util';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
+import * as paths from '../constants/paths';
 import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
 import { assertRoot } from '../libs/system';
 
 const renewSkippedExitCode = 2;
-const acmeBin = new Path('/root/.acme.sh/acme.sh');
-const sslTemplate = new Path('/etc/nginx/public/ssls/example.conf');
-const { values } = parseArgs({
-    options: {
-        'cf-account-id': { type: 'string' },
-        'cf-zone-id': { type: 'string' },
-        'domain': {
-            short: 'd',
-            type: 'string',
-        },
-        'force': {
-            short: 'f',
-            type: 'boolean',
-        },
-        'reload-cmd': {
-            default: 'systemctl reload nginx',
-            type: 'string',
-        },
-    },
-});
+const sslTemplatePath = new Path('/etc/nginx/public/ssls/example.conf');
+const options = new Command()
+    .description('Issues a wildcard certificate through Cloudflare DNS. The account ID, zone ID and token fall back to CF_Account_ID, CF_Zone_ID and CF_Token; what is still missing is prompted.')
+    .option('-d, --domain <domain>', 'apex domain of the certificate')
+    .option('--cf-account-id <id>', 'Cloudflare account ID')
+    .option('--cf-zone-id <id>', 'Cloudflare zone ID of the domain')
+    .option('--reload-cmd <command>', 'command acme.sh runs after installing or renewing the certificate', 'systemctl reload nginx')
+    .option('-f, --force', 'issue even when the certificate is not due for renewal')
+    .parse()
+    .opts();
 
 function validateCloudflareId(value: string) {
     return /^[\da-f]{32}$/.test(value) ? undefined : 'expected 32 hexadecimal characters';
 }
 
 assertRoot();
-if (!await acmeBin.exists()) {
-    throw new Error(`acme.sh is not installed at ${acmeBin.value}; run scripts/install/acme.ts first.`);
-}
+if (!await paths.acme.bin.exists()) throw new Error(`acme.sh is not installed at ${paths.acme.bin.value}; run scripts/install/acme.ts first.`);
 
 const domain = (await resolveValue({
     message: 'Domain',
     validate: (value) => /^(?:[\da-z](?:[\da-z-]{0,61}[\da-z])?\.)+[\da-z-]{2,63}$/i.test(value) ? undefined : 'expected a domain such as example.com',
-    value: values.domain,
+    value: options.domain,
 })).toLowerCase();
 
 const cloudflareEnv = {
@@ -54,7 +41,7 @@ const cloudflareEnv = {
         env: 'CF_Account_ID',
         message: 'Cloudflare account ID',
         validate: validateCloudflareId,
-        value: values['cf-account-id'],
+        value: options.cfAccountId,
     }),
     CF_Token: await resolveValue({
         env: 'CF_Token',
@@ -65,7 +52,7 @@ const cloudflareEnv = {
         env: 'CF_Zone_ID',
         message: `Cloudflare zone ID of ${domain}`,
         validate: validateCloudflareId,
-        value: values['cf-zone-id'],
+        value: options.cfZoneId,
     }),
 };
 
@@ -77,7 +64,7 @@ logger.info(`Issuing an ECC-384 certificate for ${domain} and *.${domain}...`);
 const { exitCode } = await run({
     env: cloudflareEnv,
     reject: false,
-})`${acmeBin.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${values.force ? ['--force'] : []}`;
+})`${paths.acme.bin.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${options.force ? ['--force'] : []}`;
 
 if (exitCode === renewSkippedExitCode) {
     // acme.sh saves the Cloudflare credentials only while issuing.
@@ -87,13 +74,13 @@ if (exitCode === renewSkippedExitCode) {
 }
 
 // acme.sh runs the reload command inside --install-cert. nginx needs the domain include by then.
-if (await sslTemplate.exists()) {
-    const sslConfig = sslTemplate.withName(`${domain}.conf`);
-    const template = await sslTemplate.readFile('utf8');
+if (await sslTemplatePath.exists()) {
+    const sslConfig = sslTemplatePath.withName(`${domain}.conf`);
+    const template = await sslTemplatePath.readFile('utf8');
     await replaceFile(sslConfig, template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
     logger.info(`Installed the nginx SSL config: ${sslConfig.value}`);
 } else {
-    logger.info(`Skipped the nginx SSL config; template not found: ${sslTemplate.value}`);
+    logger.info(`Skipped the nginx SSL config; template not found: ${sslTemplatePath.value}`);
 }
 
 logger.info(`Installing the certificate to ${certDir.value}...`);
@@ -109,7 +96,7 @@ const fileOptions = objectEntries(files).flatMap(([option, path]) => [
     path.value,
 ]);
 
-await run`${acmeBin.value} --install-cert -d ${domain} --ecc ${fileOptions} --reloadcmd ${values['reload-cmd']}`;
+await run`${paths.acme.bin.value} --install-cert -d ${domain} --ecc ${fileOptions} --reloadcmd ${options.reloadCmd}`;
 await files['key-file'].chmod(0o600);
 for (const [option, path] of objectEntries(files)) if (option !== 'key-file') await path.chmod(0o644);
 

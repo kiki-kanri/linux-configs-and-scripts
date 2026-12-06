@@ -1,13 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/service/mail-relay.ts <command>
-//   install [--hostname <name>]  Install Postfix and OpenDKIM as the relay, then apply. The hostname is the HELO name;
-//                                it is required on the first install.
-//   apply                        Regenerate the configuration from /etc/postfix/allowed_{networks,sender_domains}.
-//   add-domain <domain> [--new-key]
-//                                Allow a sender domain, create its DKIM key and print its DNS records. --new-key
-//                                replaces the existing key at once; mail fails DKIM until the new record is published.
-//   check                        Verify the services, the DNS records and outbound port 25.
-// A send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient's MX, and
-// every allowed sender domain is signed with its own DKIM key. Each domain's SPF includes the relay hostname's record.
+// Usage: sudo scripts/kit/run.sh scripts/service/mail-relay.ts <install|apply|add-domain|check>
 
 import {
     createPublicKey,
@@ -19,12 +10,10 @@ import {
     resolveMx,
     resolveTxt,
 } from 'node:dns/promises';
-import {
-    createConnection,
-    isIPv4,
-} from 'node:net';
-import { parseArgs } from 'node:util';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 
+import { Command } from '@commander-js/extra-typings';
 import {
     confirm,
     input,
@@ -34,13 +23,18 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 import {
+    difference,
+    groupBy,
     minBy,
+    takeWhile,
     uniq,
 } from 'es-toolkit';
 import { execa } from 'execa';
+import ipaddr from 'ipaddr.js';
 import {
     objectEntries,
     objectKeys,
+    objectValues,
 } from 'ts-extras';
 
 import { updateAptIndex } from '../libs/apt';
@@ -73,16 +67,6 @@ interface DkimKey {
     selector: string;
 }
 
-const { positionals, values } = parseArgs({
-    allowPositionals: true,
-    options: {
-        'hostname': { type: 'string' },
-        'new-key': { type: 'boolean' },
-    },
-});
-
-const [command, argument] = positionals;
-
 const postfixDir = new Path('/etc/postfix');
 const mainCfPath = postfixDir.join('main.cf');
 const networksPath = postfixDir.join('allowed_networks');
@@ -96,7 +80,7 @@ const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
 const noMailSpfRecord = 'v=spf1 -all';
 const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-async function addDomain(domain: string) {
+async function addDomain(domain: string, newKey = false) {
     const hostname = await getRelayHostname();
     assertSenderDomain(domain, hostname);
     // Validate both lists first, so a typo fails before the domain is allowed or its key replaced.
@@ -111,7 +95,7 @@ async function addDomain(domain: string) {
     }
 
     let oldRecords: string[] = [];
-    if (values['new-key']) {
+    if (newKey) {
         // A signature made with the old key verifies for as long as its record is published. Named before the key is
         // removed, so a run that fails later has still shown them.
         oldRecords = (await listDkimKeyFiles(domain)).map((file) => `${new Path(file).stem}._domainkey.${domain}`);
@@ -192,8 +176,7 @@ async function applyRelay(hostname: string, action: 'reload-or-restart' | 'resta
     const domains = await readSenderDomains(hostname);
     if (domains.length === 0) logger.warn('No sender domains are allowed, so the relay rejects all mail; add one with add-domain.');
 
-    const keys: DkimKey[] = [];
-    for (const domain of domains) keys.push(await ensureDkimKey(domain));
+    const keys = await Array.fromAsync(domains, ensureDkimKey);
     // Also repairs a key left root-owned by an interrupted run.
     if (keys.length > 0) await chown('opendkim:opendkim', ...keys.map((key) => key.path));
     await writeTable(senderAccessPath, domains.map((domain) => `${domain} OK`), 0o644, 'root:root');
@@ -229,19 +212,9 @@ function assertDomain(value: string) {
 
 // Postfix parses addresses with inet_pton, so leading zeros are rejected, and refuses CIDR entries with host bits set.
 function assertNetwork(value: string) {
-    const [
-        address = '',
-        prefixText = '32',
-        ...rest
-    ] = value.split('/');
-
-    const prefix = Number(prefixText);
-    if (rest.length > 0 || !isIPv4(address) || !/^\d{1,2}$/.test(prefixText) || prefix > 32) {
-        throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
-    }
-
-    const number = address.split('.').reduce((total, part) => total * 256 + Number(part), 0);
-    if (number % 2 ** (32 - prefix) !== 0) throw new Error(`${value} in ${networksPath.value} has host bits set; use the network address.`);
+    const cidr = value.includes('/') ? value : `${value}/32`;
+    if (!ipaddr.IPv4.isValidCIDRFourPartDecimal(cidr)) throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
+    if (!cidr.startsWith(`${ipaddr.IPv4.networkAddressFromCIDR(cidr).toString()}/`)) throw new Error(`${value} in ${networksPath.value} has host bits set; use the network address.`);
 }
 
 function assertSenderDomain(domain: string, hostname: string) {
@@ -250,23 +223,20 @@ function assertSenderDomain(domain: string, hostname: string) {
 }
 
 async function canConnect(host: string, port: number, timeout: number) {
-    return await new Promise<boolean>((resolve) => {
-        const socket = createConnection({
-            family: 4,
-            host,
-            port,
-            timeout,
-        });
-
-        const finish = (connected: boolean) => {
-            socket.destroy();
-            resolve(connected);
-        };
-
-        socket.once('connect', () => finish(true));
-        socket.once('error', () => finish(false));
-        socket.once('timeout', () => finish(false));
+    const socket = createConnection({
+        family: 4,
+        host,
+        port,
     });
+
+    try {
+        await once(socket, 'connect', { signal: AbortSignal.timeout(timeout) });
+        return true;
+    } catch {
+        return false;
+    } finally {
+        socket.destroy();
+    }
 }
 
 async function check() {
@@ -321,12 +291,14 @@ async function check() {
     if (!mx) fail('Cannot resolve the MX records of gmail.com, so outbound port 25 was not tested; check DNS resolution.');
     else if (!await canConnect(mx.exchange, 25, 5000)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
 
-    const managed = new Set([
-        'myhostname',
-        ...objectKeys(getPostfixSettings([])),
-    ]);
+    const unmanaged = difference(
+        (await postconf('-n')).split('\n').map((line) => /^\S+/.exec(line)![0]),
+        [
+            'myhostname',
+            ...objectKeys(getPostfixSettings([])),
+        ],
+    );
 
-    const unmanaged = (await postconf('-n')).split('\n').map((line) => /^\S+/.exec(line)![0]).filter((name) => !managed.has(name));
     if (unmanaged.length > 0) logger.info(`main.cf settings not managed by this script: ${unmanaged.join(', ')}.`);
 
     if (failures > 0) throw new Error(`${failures} checks failed.`);
@@ -500,13 +472,8 @@ function getRelayRecords(hostname: string, addresses: string[]): DnsRecord[] {
 async function getSpfTerms(name: string) {
     const records = (await getTxtRecords(name)).filter((record) => /^v=spf1(?: |$)/i.test(record));
     if (records.length !== 1) return;
-    const terms: string[] = [];
-    for (const term of records[0]!.toLowerCase().split(/\s+/).slice(1)) {
-        if (/^[+?~-]?all$/.test(term)) break;
-        terms.push(term.replace(/^\+/, ''));
-    }
-
-    return terms;
+    const terms = records[0]!.toLowerCase().split(/\s+/).slice(1);
+    return takeWhile(terms, (term) => !/^[+?~-]?all$/.test(term)).map((term) => term.replace(/^\+/, ''));
 }
 
 async function getTxtRecords(name: string) {
@@ -514,9 +481,9 @@ async function getTxtRecords(name: string) {
     return records.map((chunks) => chunks.join(''));
 }
 
-async function install() {
+async function install(hostnameOption?: string) {
     const configuredHostname = await mainCfPath.exists() ? await postconf('-nh', 'myhostname') : '';
-    const hostname = (values.hostname ?? configuredHostname).toLowerCase();
+    const hostname = (hostnameOption ?? configuredHostname).toLowerCase();
     if (!hostname) throw new Error('Pass --hostname with the relay hostname on the first install.');
     assertDomain(hostname);
     if (await networksPath.exists()) await readNetworks();
@@ -571,7 +538,7 @@ async function install() {
         const address = await input({
             default: (await listCloudflareRecords(zone, hostname, 'A')).find((record) => !record.proxied)?.content,
             message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',
-            validate: (value) => !value || isIPv4(value) || 'Expected an IPv4 address',
+            validate: (value) => !value || ipaddr.IPv4.isValidFourPartDecimal(value) || 'Expected an IPv4 address',
         });
 
         if (address) await publishOnCloudflare(zone, getRelayRecords(hostname, [address]));
@@ -739,24 +706,21 @@ async function postconf(...args: string[]) {
 }
 
 async function publishOnCloudflare(zone: CloudflareZone, records: DnsRecord[]) {
-    const sets: DnsRecordSet[] = [];
-    for (const [
-        type,
-        name,
-        value,
-    ] of records) {
-        const set = sets.find((entry) => entry.type === type && entry.name === name);
-        if (set) set.contents.push(value);
-        else {
-            sets.push({
-                // Other TXT records on the same name, such as site verifications, are left alone.
-                contentPrefix: /^v=[^;\s]+/i.exec(value)?.[0],
-                contents: [value],
-                name,
-                type,
-            });
-        }
-    }
+    const sets = objectValues(groupBy(records, ([type, name]) => `${type} ${name}`)).map((group): DnsRecordSet => {
+        const [
+            type,
+            name,
+            value,
+        ] = group[0]!;
+
+        return {
+            // Other TXT records on the same name, such as site verifications, are left alone.
+            contentPrefix: /^v=[^;\s]+/i.exec(value)?.[0],
+            contents: group.map((record) => record[2]),
+            name,
+            type,
+        };
+    });
 
     await replaceCloudflareRecords(zone, sets);
     logger.success(`Published the records on Cloudflare (${zone.name}); run check once they resolve.`);
@@ -796,23 +760,36 @@ async function writeTable(path: Path, lines: string[], mode: number, owner: stri
     await chown(owner, path);
 }
 
-assertRoot();
-if (command !== 'install' && !await relayConfPath.exists()) throw new Error('The relay is not installed; run the install command first.');
-switch (command) {
-    case 'add-domain':
-        if (!argument) throw new Error('Usage: mail-relay.ts add-domain <domain>.');
-        await addDomain(argument.toLowerCase());
-        break;
-    case 'apply':
+const program = new Command()
+    .description('A send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient\'s MX, and every allowed sender domain is signed with its own DKIM key. Each domain\'s SPF includes the relay hostname\'s record.')
+    .hook(
+        'preAction',
+        async (_, actionCommand) => {
+            assertRoot();
+            if (actionCommand.name() !== 'install' && !await relayConfPath.exists()) throw new Error('The relay is not installed; run the install command first.');
+        },
+    );
+
+program
+    .command('install')
+    .description('Installs Postfix and OpenDKIM as the relay, then apply.')
+    .option('--hostname <name>', 'the HELO name; required on the first install')
+    .action(async ({ hostname }) => await install(hostname));
+
+program
+    .command('apply')
+    .description(`Regenerates the configuration from ${networksPath.value} and ${domainsPath.value}.`)
+    .action(async () => {
         await applyRelay(await getRelayHostname());
         logger.success('Relay configuration applied.');
-        break;
-    case 'check':
-        await check();
-        break;
-    case 'install':
-        await install();
-        break;
-    default:
-        throw new Error('Usage: mail-relay.ts <install|apply|add-domain|check>; see the header of this script.');
-}
+    });
+
+program
+    .command('add-domain')
+    .description('Allows a sender domain, creates its DKIM key and prints its DNS records.')
+    .argument('<domain>')
+    .option('--new-key', 'replace the existing key at once; mail fails DKIM until the new record is published')
+    .action(async (domain, { newKey }) => await addDomain(domain.toLowerCase(), newKey));
+
+program.command('check').description('Verifies the services, the DNS records and outbound port 25.').action(check);
+await program.parseAsync();

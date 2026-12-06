@@ -28,9 +28,7 @@ export async function fetchLatestGithubRelease(repository: string, tagPattern: R
     );
 
     if (status < 200 || status >= 300) throw new Error(`Failed to fetch the latest ${repository} release: HTTP ${status}.`);
-    if (!tagPattern.test(release.tag_name)) {
-        throw new Error(`Unexpected ${repository} release tag ${release.tag_name}; check the release and update the pattern.`);
-    }
+    if (!tagPattern.test(release.tag_name)) throw new Error(`Unexpected ${repository} release tag ${release.tag_name}; check the release and update the pattern.`);
 
     return release;
 }

@@ -1,7 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/base-packages.ts [--initial-setup]
 
-import { parseArgs } from 'node:util';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 
 import { updateAptIndex } from '../libs/apt';
@@ -52,22 +51,26 @@ const basePackages = [
     'xz-utils',
 ];
 
-const { values } = parseArgs({ options: { 'initial-setup': { type: 'boolean' } } });
+const options = new Command()
+    .description('Installs the base packages.')
+    .option('--initial-setup', 'also upgrade installed packages and remove open-vm-tools')
+    .parse()
+    .opts();
 
 assertRoot();
 const { release } = await readSupportedOsRelease();
 logger.info('Updating the package index...');
 await updateAptIndex();
-if (values['initial-setup']) {
+if (options.initialSetup) {
     logger.info('Upgrading installed packages...');
     await run`apt-get upgrade -y`;
 }
 
 logger.info('Installing base packages...');
 await run`apt-get install -y --no-install-recommends ${basePackages} ${release === 'debian:13' ? [] : ['software-properties-common']}`;
-if (values['initial-setup']) {
+if (options.initialSetup) {
     logger.info('Removing open-vm-tools and unused dependencies...');
     await run`apt-get remove -y --auto-remove --purge open-vm-tools`;
 }
 
-logger.success('Base packages installed');
+logger.success('Base packages installed.');

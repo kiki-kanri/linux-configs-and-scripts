@@ -10,7 +10,6 @@ import {
 export interface AptRepository {
     architecture: string;
     components: string;
-
     keyChecksum: string;
     keyUrl: string;
     name: string;

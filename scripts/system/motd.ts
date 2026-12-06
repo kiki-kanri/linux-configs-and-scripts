@@ -1,7 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/motd.ts
-// Package-provided update-motd.d scripts are disabled with dpkg-statoverride, which package upgrades respect, unlike
-// chmod. Rerun after installing packages that add new scripts.
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -22,6 +21,8 @@ const keep = new Set([
     '98-reboot-required',
 ]);
 
+new Command().description('Installs the MOTD and disables the package-provided update-motd.d scripts with dpkg-statoverride, which package upgrades respect, unlike chmod. Rerun after installing packages that add new scripts.').parse();
+
 assertRoot();
 await installConf('etc/update-motd.d/9999-cat', 0o755);
 
@@ -39,7 +40,6 @@ if (await isPackageInstalled('landscape-common')) {
 for (const name of (await motdDir.readdir()).sort()) {
     const script = motdDir.join(name);
     if (keep.has(name) || !await isPackageOwnedPath(script.value)) continue;
-
     if ((await execa({ reject: false })`dpkg-statoverride --list ${script.value}`).exitCode === 0) continue;
 
     logger.info(`Disabling ${script.value}...`);

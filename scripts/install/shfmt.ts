@@ -1,9 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/shfmt.ts
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import { replaceFile } from '../libs/fs';
 import {
     downloadGithubReleaseAsset,
@@ -14,7 +15,9 @@ import {
     getDebianArch,
 } from '../libs/system';
 
-const binPath = new Path('/usr/local/bin/shfmt');
+const binPath = paths.system.localBin.join('shfmt');
+
+new Command().description('Installs the latest shfmt release to /usr/local/bin.').parse();
 
 assertRoot();
 const arch = getDebianArch();

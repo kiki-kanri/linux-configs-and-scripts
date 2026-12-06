@@ -5,10 +5,12 @@ import {
     mkdtemp,
 } from 'node:fs/promises';
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import { replaceSymlink } from '../libs/fs';
 import {
     downloadGithubReleaseAsset,
@@ -24,8 +26,9 @@ const binaries = [
     '7zzs',
 ];
 
-const binDir = new Path('/usr/local/bin');
 const installDir = new Path('/opt/7zip');
+
+new Command().description('Installs the latest 7-Zip release to /opt/7zip.').parse();
 
 assertRoot();
 const arch = getLinuxArch();
@@ -63,6 +66,6 @@ try {
     });
 }
 
-await binDir.mkdir({ recursive: true });
-for (const binary of binaries) await replaceSymlink(binDir.join(binary), installDir.join(binary));
-logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => binDir.join(binary).value).join(', ')}`);
+await paths.system.localBin.mkdir({ recursive: true });
+for (const binary of binaries) await replaceSymlink(paths.system.localBin.join(binary), installDir.join(binary));
+logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);

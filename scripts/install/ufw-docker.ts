@@ -1,16 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/ufw-docker.ts
-// Installs ufw-docker for Docker's iptables backend on a host with active UFW. Use `ufw-docker allow` to add route
-// exceptions.
 
-import {
-    BlockList,
-    isIPv4,
-} from 'node:net';
-
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
+import ipaddr from 'ipaddr.js';
 
+import * as paths from '../constants/paths';
 import { dockerAddressPool } from '../libs/docker';
 import { downloadVerified } from '../libs/download';
 import {
@@ -31,27 +27,25 @@ const dockerSubnets = [
     'fd00::/8',
 ];
 
-const binPath = new Path('/usr/local/bin/ufw-docker');
-const rulesFiles = [
+const binPath = paths.system.localBin.join('ufw-docker');
+const rulesPaths = [
     new Path('/etc/ufw/after.rules'),
     new Path('/etc/ufw/after6.rules'),
 ];
 
 function isFiltered(subnet: string) {
-    const [address = '', prefix = ''] = subnet.split('/');
-    const family = isIPv4(address) ? 'ipv4' : 'ipv6';
-    return dockerSubnets.some((trusted) => {
-        const [trustedAddress = '', trustedPrefix = ''] = trusted.split('/');
-        if (isIPv4(trustedAddress) !== isIPv4(address) || Number(prefix) < Number(trustedPrefix)) return false;
-        const block = new BlockList();
-        block.addSubnet(trustedAddress, Number(trustedPrefix), family);
-        return block.check(address, family);
+    const [address, prefix] = ipaddr.parseCIDR(subnet);
+    return dockerSubnets.some((filtered) => {
+        const [range, rangePrefix] = ipaddr.parseCIDR(filtered);
+        return address.kind() === range.kind() && prefix >= rangePrefix && address.match(range, rangePrefix);
     });
 }
 
 async function readRules() {
-    return await Promise.all(rulesFiles.map(async (file) => await file.readFile('utf8')));
+    return await Promise.all(rulesPaths.map(async (file) => await file.readFile('utf8')));
 }
+
+new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use `ufw-docker allow` to add route exceptions.').parse();
 
 assertRoot();
 if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');

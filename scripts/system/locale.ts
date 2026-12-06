@@ -1,6 +1,6 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/locale.ts
-// LC_* overrides already in the locale file are kept. For another locale, use `dpkg-reconfigure locales`.
 
+import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -13,6 +13,8 @@ import { assertRoot } from '../libs/system';
 const locale = 'en_US.UTF-8';
 const localeGenPath = new Path('/etc/locale.gen');
 const localeGenEntry = `${locale} UTF-8`;
+
+new Command().description(`Sets the system locale to ${locale}. LC_* overrides already in the locale file are kept. For another locale, use \`dpkg-reconfigure locales\`.`).parse();
 
 assertRoot();
 if (!await isPackageInstalled('locales')) throw new Error('The locales package is missing; run scripts/install/base-packages.ts first.');
