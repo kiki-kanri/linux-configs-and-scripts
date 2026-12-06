@@ -29,7 +29,7 @@ cd "${SCRIPT_DIR}"
 
 ### 入口檔
 
-- 頂層順序：imports → type → 常數（`const options = new Command()…` 放最後）→ function → 無選項的 `new Command()….parse();` → 參數驗證 → 權限檢查 → 前置檢查 → 主流程 → `logger.success`。
+- 頂層順序：imports → type → 常數 → CLI 定義 → function → 參數驗證 → 權限檢查 → 前置檢查 → 主流程 → `logger.success`。
 - 有子命令時用 `await program.parseAsync()`，選項以參數傳入 function。
 - 多檔共用的路徑放 `scripts/constants/paths/index.ts`，`import * as paths` 後以 `paths.<群組>.<名稱>` 取用。
 
