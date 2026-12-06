@@ -98,12 +98,24 @@ if [[ -e "${cve_unit}" || -e "${cve_rules}" ]]; then
     out=''
     state="$(systemctl is-active cve-2026-98432.service)" || true
     [[ "${state}" == active ]] || out+="cve-2026-98432.service is ${state}"$'\n'
+    # A running filter says nothing about the next boot, which needs both files and the unit enabled.
+    for path in "${cve_unit}" "${cve_rules}"; do
+        [[ -e "${path}" ]] || out+="missing: ${path}"$'\n'
+    done
+
+    state="$(systemctl is-enabled cve-2026-98432.service 2>/dev/null)" || true
+    [[ "${state}" == enabled ]] || out+="cve-2026-98432.service is not enabled"$'\n'
     for family in inet bridge; do
         nft list table "${family}" cve_2026_98432 >/dev/null 2>&1 || out+="nft table not loaded: ${family} cve_2026_98432"$'\n'
     done
 
     mptcp="$(check_sysctls net.mptcp.enabled=0)"
-    [[ -z "${mptcp}" ]] || out+="${mptcp}; add ${cve_sysctl}"$'\n'
+    if [[ -n "${mptcp}" ]]; then
+        out+="${mptcp}; add ${cve_sysctl}"$'\n'
+    elif ! grep -qsE '^net\.mptcp\.enabled *= *0' /etc/sysctl.d/*.conf; then
+        out+="net.mptcp.enabled is 0 only until the next boot; add ${cve_sysctl}"$'\n'
+    fi
+
     if [[ -z "${out}" ]]; then
         printf 'INFO     CVE-2026-98432 mitigation active; remove it with scripts/cleanup.ts once the kernel is fixed\n'
     else
@@ -135,23 +147,26 @@ out="$(check_sysctls vm.overcommit_memory=1)"
 thp='/sys/kernel/mm/transparent_hugepage'
 for pair in enabled=always defrag=defer+madvise; do
     # The active choice is the bracketed one.
-    value="$(sed 's/.*\[\(.*\)\].*/\1/' "${thp}/${pair%%=*}")"
+    value="$(sed 's/.*\[\(.*\)\].*/\1/' "${thp}/${pair%%=*}" 2>&1)" || true
     [[ "${value}" == "${pair#*=}" ]] || out+="THP ${pair%%=*} is ${value}, expected ${pair#*=}"$'\n'
 done
-value="$(<"${thp}/khugepaged/max_ptes_none")"
+value="$(cat "${thp}/khugepaged/max_ptes_none" 2>&1)" || true
 [[ "${value}" == 0 ]] || out+="THP max_ptes_none is ${value}, expected 0"$'\n'
 report_boot 'memory tuning in effect' /etc/tmpfiles.d/99-zz-memory.conf "${out}"
 
 # Locale
 out=''
-grep -qx 'LANG="\?en_US.UTF-8"\?' /etc/default/locale || out+='LANG is not en_US.UTF-8'$'\n'
-extra="$(grep -E '^(LANGUAGE|LC_ALL)=' /etc/default/locale | paste -sd' ')" || true
+# Newer releases keep it in /etc/locale.conf, which update-locale writes; an upgraded host can still have the old file.
+locale_file='/etc/locale.conf'
+[[ -e "${locale_file}" ]] || locale_file='/etc/default/locale'
+grep -qsx 'LANG="\?en_US.UTF-8"\?' "${locale_file}" || out+='LANG is not en_US.UTF-8'$'\n'
+extra="$(grep -sE '^(LANGUAGE|LC_ALL)=' "${locale_file}" | paste -sd' ')" || true
 [[ -z "${extra}" ]] || out+="left by earlier versions: ${extra}"$'\n'
 report 'system locale' "${out}"
 
 # MOTD
 out=''
-scripts="$(run-parts --test /etc/update-motd.d)"
+scripts="$(run-parts --test /etc/update-motd.d)" || true
 for script in ${scripts}; do
     case "${script##*/}" in
     9999-cat | 98-fsck-at-reboot | 98-reboot-required) ;;
