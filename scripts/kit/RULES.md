@@ -36,7 +36,7 @@ cd "${SCRIPT_DIR}"
 - HTTP 請求用 axios，不用 `fetch`；設 `validateStatus: null` 後自行檢查狀態碼。
 - 腳本直接匯入的套件（execa、axios、`@kikiutils/shared` 等）列在 repo 自己的 `package.json`：isolated linker 下，kit 的 dependencies 只有 kit 內的檔案能匯入。
 - 失敗時 `throw new Error`，訊息寫出原因與下一步。
-- lint：在 `eslint.config.mjs` 加入 `@kikiutils/scripts-kit/eslint` 的 `createScriptsConfigs(腳本 glob, lib glob)`，lib 只能放宣告與 export；`package.json` 的 `lint` 串接 `lint:shell`（`shellcheck` 與 `shfmt -d` 檢查未被 ignore 的 `*.sh`，寫法照 kit repo 的 `package.json`）。
+- lint：在 `eslint.config.mjs` 加入 `@kikiutils/scripts-kit/eslint` 的 `createScriptsConfigs(腳本 glob, lib glob)`，lib 只能放宣告與 export；`package.json` 的 `lint` 在 eslint 之後接 `bun scripts/kit/bin/lint-shell.ts`（`lint:fix` 加 `--fix`），以 `shellcheck` 與 `shfmt` 檢查未被 ignore 的 `*.sh`，要略過的路徑用 `--exclude`。
 
 ### 入口檔
 
