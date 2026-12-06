@@ -1,0 +1,12 @@
+# Managed by linux-configs-and-scripts.
+[recidive]
+enabled = true
+backend = polling
+logpath = /var/log/fail2ban.log
+banaction = %(banaction_allports)s
+# The allports rule still matches only the listed protocols.
+protocol = tcp,udp
+bantime = 7d
+bantime.increment = false
+findtime = 1d
+maxretry = 3

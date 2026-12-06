@@ -17,6 +17,7 @@
 - [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
 - [ ] nginx 改寫時：`scripts/issue/acme-cert.ts` 每次都從 `example.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋；該檔很少手動改，屆時再決定是否只在不存在時產生。
+- [ ] nginx 改寫時：nginx 的 Fail2Ban jail（`nginx-http-auth`、`nginx-botsearch`，以 `nginx-deny` action 寫 deny 檔）由 nginx 腳本安裝成 `/etc/fail2ban/jail.d/` 下自己的檔案；邏輯在 `olds/toolkit/security/setup-fail2ban.sh` 的 `write_nginx_jails`，連同 `olds/toolkit/conf/fail2ban/action.d/nginx-deny.conf`、`olds/toolkit/conf/systemd/fail2ban.service.d/10-nginx-ordering.conf` 搬完後刪，並加一個 cleanup 項目移除舊版產生的 `/etc/fail2ban/jail.d/10-linux-configs-services.local`（在那之前舊主機的 nginx jail 仍靠它）。
 - [ ] nginx 改寫時：TLS 金鑰交換加入 `X25519MLKEM768`（需 OpenSSL 3.5+），防止流量被截存後日後解密。
 - [ ] `bin/` 下有邏輯的指令（`git-deep-gc.sh`）目前維持 Bash：TS 版需編譯成單一執行檔才能單獨安裝，而 `bun build --compile` 每個約 60–100MB，Perry（v0.5）與 scriptc（實驗性）尚未說明 `child_process` 支援。等其中一個成熟或 Bun 執行檔明顯變小再評估。
 
