@@ -2,12 +2,10 @@
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-import { execa } from 'execa';
 
 import { installConf } from '../libs/conf';
 import { isPackageInstalled } from '../libs/dpkg';
-import { run } from '../libs/exec';
+import { rebuildDracutImagesOlderThan } from '../libs/dracut';
 import { assertRoot } from '../libs/system';
 
 new Command().description('Installs the network tuning, which applies at the next boot.').parse();
@@ -18,17 +16,7 @@ const sysctl = await installConf('etc/sysctl.d/99-zz-network.conf', 0o644);
 // dracut-core also ships the CLI when another package manages the boot images.
 if (await isPackageInstalled('dracut')) {
     const dracut = await installConf('etc/dracut.conf.d/99-zz-network.conf', 0o644);
-    const configMtime = Math.max((await sysctl.stat()).mtimeMs, (await dracut.stat()).mtimeMs);
-    // dracut --regenerate-all includes leftover modules directories from removed kernels.
-    const { stdout: kernels } = await execa`linux-version list`;
-    for (const kernel of kernels.split('\n').filter(Boolean)) {
-        const image = new Path('/boot', `initrd.img-${kernel}`);
-        const stat = await image.stat({ throwIfNoEntry: false });
-        if (stat && stat.mtimeMs >= configMtime) continue;
-
-        logger.info(`Rebuilding ${image.value} with the network tuning...`);
-        await run`dracut --force ${image.value} ${kernel}`;
-    }
+    await rebuildDracutImagesOlderThan(Math.max((await sysctl.stat()).mtimeMs, (await dracut.stat()).mtimeMs));
 }
 
 logger.success('Network tuning installed; it applies at the next boot.');
