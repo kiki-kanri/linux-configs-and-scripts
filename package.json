@@ -4,7 +4,7 @@
   "private": true,
   "exports": {
     "./logger": "./src/logger.ts",
-    "./eslint": "./eslint.mjs"
+    "./eslint": "./eslint/index.mjs"
   },
   "dependencies": {
     "@kikiutils/shared": "^24.0.2",
