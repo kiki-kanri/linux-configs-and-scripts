@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
+import { isEqual } from 'es-toolkit';
 import { execa } from 'execa';
 
 import {
@@ -12,6 +13,7 @@ import {
     updateAptIndex,
 } from '../libs/apt';
 import { installConf } from '../libs/conf';
+import { dockerAddressPool } from '../libs/docker';
 import { run } from '../libs/exec';
 import {
     makeDirectory,
@@ -24,6 +26,7 @@ import {
 } from '../libs/system';
 
 interface DockerDaemonConfig {
+    'default-address-pools'?: Array<typeof dockerAddressPool>;
     'default-network-opts'?: { bridge?: Record<string, string> };
     'ip'?: string;
 }
@@ -67,10 +70,13 @@ const { stdout: daemonHelp } = await execa`dockerd --help`;
 const supportsNetworkDefaults = daemonHelp.includes('--default-network-opt ');
 const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
 if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; use --reinstall to update it.');
-const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault;
+// Networks created before the pool was set keep their subnets until they are recreated.
+const addressPools = [dockerAddressPool];
+const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault || !isEqual(daemonConfig['default-address-pools'], addressPools);
 if (daemonConfigChanged) {
-    logger.info(`Binding published ports to ${loopback} by default in ${daemonConfigPath.value}...`);
+    logger.info(`Setting the default port binding (${loopback}) and the address pool (${dockerAddressPool.base}) in ${daemonConfigPath.value}...`);
     daemonConfig.ip = loopback;
+    daemonConfig['default-address-pools'] = addressPools;
     if (changeBridgeDefault) {
         const networkDefaults = daemonConfig['default-network-opts'] ??= {};
         const bridgeDefaults = networkDefaults.bridge ??= {};

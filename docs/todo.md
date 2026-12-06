@@ -9,6 +9,7 @@
 - [ ] 新增 `scripts/install/rust.ts`：rustup 本來就按使用者安裝，腳本以目標使用者身分執行、不需要 root。直接下載 `static.rust-lang.org/rustup/dist/<target>/rustup-init` 並驗同處的 `.sha256`，不 pipe `sh.rustup.rs`；PATH 交給 rustup 寫入的 `~/.cargo/env`。已安裝則 `rustup update`。`olds/toolkit/install/install-rust-recommend-tools.sh` 的工具清單改為選項或獨立腳本，評估改用 `cargo-binstall` 省去編譯。
 - [ ] bootstrap 改寫時：`/etc/skel/.bashrc` 與 `/root/.bashrc` 加入載入 `~/.bashrc.d/*.sh` 的迴圈，作為使用者層級設定入口（Debian／Ubuntu 預設只載入 `~/.bash_aliases`）。時區在 bootstrap 內詢問（預設 `Asia/Taipei`）後直接 `timedatectl set-timezone`，不另做腳本。
 - [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪。
+- [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告、`get.docker.com` 的註解，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
@@ -21,7 +22,6 @@
 
 ## 審查發現（待修）
 
-- [ ] `scripts/install/ufw-docker.ts` 的 `trustedSubnets`：主機在 `192.168.x` 區網或 `172.16/12` 的 VPC（AWS 預設 VPC 是 `172.31.0.0/16`）時，同網段機器連到明確發佈的 port 不需要 UFW route 規則，移除 `10/8` 的顧慮同樣適用這兩段；容器網路若用 `10.x` 則不在 deny 範圍。先決定信任來源與容器目的網段要不要分開設定。
 - [ ] 設定寫入後、重啟前失敗再重跑，只做 reload／start 卻回報成功：`mail-relay.ts` 的 `applyRelay`（`postfix check` 失敗後重跑，Postfix 仍聽舊的介面／IPv6）、`install/docker.ts`（`daemon.json` 已寫入，Docker 沿用舊的預設綁定）、`install/ufw-docker.ts`（`after.rules` 已寫入，UFW 未重啟）。重跑時不能只靠檔案前後比對判斷要不要 restart。
 
 ## 建置速度、編譯快取與旗標整理
