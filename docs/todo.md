@@ -14,7 +14,7 @@
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
-- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：`install/*` 與 `bin/` 已在 Debian 12、Ubuntu 26.04 通過（含重跑與 `--reinstall`；Debian 12 另測 node 22→26、get.docker.com 改用 `docker.sources`），`base-packages.ts` 另在 Debian 13、Ubuntu 24.04、Ubuntu 26.10 通過。待測：`issue/acme-cert.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）。
+- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
 - [ ] nginx 改寫時：`scripts/issue/acme-cert.ts` 每次都從 `example.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋；該檔很少手動改，屆時再決定是否只在不存在時產生。
 - [ ] nginx 改寫時：TLS 金鑰交換加入 `X25519MLKEM768`（需 OpenSSL 3.5+），防止流量被截存後日後解密。

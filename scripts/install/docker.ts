@@ -6,13 +6,13 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { isEqual } from 'es-toolkit';
 import { execa } from 'execa';
 
+import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
 import {
     configureAptRepository,
     updateAptIndex,
 } from '../libs/apt';
 import { installConf } from '../libs/conf';
-import { dockerAddressPool } from '../libs/docker';
 import { run } from '../libs/exec';
 import {
     makeDirectory,

@@ -17,6 +17,7 @@ export default antfu(
         [
             // Cleanup items are imported by scripts/cleanup.ts.
             'scripts/cleanup/**/*.ts',
+            'scripts/constants/**/*.ts',
             'scripts/libs/**/*.ts',
         ],
     ),

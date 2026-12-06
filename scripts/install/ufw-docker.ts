@@ -6,8 +6,8 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 import ipaddr from 'ipaddr.js';
 
+import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
-import { dockerAddressPool } from '../libs/docker';
 import { downloadVerified } from '../libs/download';
 import {
     execaParsed,
