@@ -22,4 +22,5 @@ git worktree add --quiet --detach "${worktree_dir}" HEAD
 # git subtree has no --no-edit; this keeps the default merge message without opening an editor.
 GIT_MERGE_AUTOEDIT=no git -C "${worktree_dir}" subtree pull \
     --prefix "${SCRIPT_DIR#"${TOP_DIR}/"}" https://github.com/kikiutils/scripts-kit dist --squash
+
 git merge --ff-only "$(git -C "${worktree_dir}" rev-parse HEAD)"
