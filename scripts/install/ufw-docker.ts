@@ -33,6 +33,8 @@ const rulesPaths = [
     new Path('/etc/ufw/after6.rules'),
 ];
 
+new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use `ufw-docker allow` to add route exceptions.').parse();
+
 function isFiltered(subnet: string) {
     const [address, prefix] = ipaddr.parseCIDR(subnet);
     return dockerSubnets.some((filtered) => {
@@ -44,8 +46,6 @@ function isFiltered(subnet: string) {
 async function readRules() {
     return await Promise.all(rulesPaths.map(async (file) => await file.readFile('utf8')));
 }
-
-new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use `ufw-docker allow` to add route exceptions.').parse();
 
 assertRoot();
 if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');
