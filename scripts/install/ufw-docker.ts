@@ -63,7 +63,7 @@ const { stdout: networkIds } = await execa`docker network ls --quiet --filter dr
 const { stdout: networks } = await execa`docker network inspect ${networkIds.split('\n')} --format ${'{{.Name}}{{range .IPAM.Config}} {{.Subnet}}{{end}}'}`;
 const unfiltered = networks.split('\n').filter((network) => network.split(' ').slice(1).some((subnet) => !isFiltered(subnet)));
 if (unfiltered.length > 0) {
-    throw new Error(`Docker networks outside the subnets UFW filters (${dockerSubnets.join(', ')}): ${unfiltered.join('; ')}. Run scripts/install/docker.ts, drop any fixed subnet from their definitions, recreate them (docker compose down, then up), then rerun.`);
+    throw new Error(`Docker networks outside the subnets UFW filters (${dockerSubnets.join(', ')}): ${unfiltered.join('; ')}. Run scripts/install/docker.ts, then remove the unused ones (docker network prune) and recreate the rest without a fixed subnet (docker compose down, then up), then rerun.`);
 }
 
 logger.info(`Downloading ufw-docker ${commit.slice(0, 7)}...`);
