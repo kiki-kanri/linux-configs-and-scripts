@@ -15,6 +15,7 @@ const confFiles = [
     'etc/bashrc.d/aliases.sh',
     'etc/bashrc.d/completion.sh',
     'etc/bashrc.d/gcc-colors.sh',
+    'etc/bashrc.d/history.sh',
     'etc/bashrc.d/tabs.sh',
     'etc/profile.d/cuda.sh',
     'etc/profile.d/paths.sh',
