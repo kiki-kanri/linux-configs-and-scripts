@@ -23,7 +23,8 @@ export const entryRestrictions = [
         selector: 'MemberExpression[object.type="MetaProperty"][property.name="main"]',
     },
     {
+        // A command without options is a statement too, but it belongs with the constants, where one with options is.
         message: 'Declare functions before the statements that run; the top level reads as imports, types, constants, functions, then execution.',
-        selector: 'Program > :matches(DoWhileStatement, ExpressionStatement, ForInStatement, ForOfStatement, ForStatement, IfStatement, SwitchStatement, ThrowStatement, TryStatement, WhileStatement) ~ FunctionDeclaration',
+        selector: 'Program > :matches(DoWhileStatement, ExpressionStatement:not(:has(NewExpression[callee.name="Command"])), ForInStatement, ForOfStatement, ForStatement, IfStatement, SwitchStatement, ThrowStatement, TryStatement, WhileStatement) ~ FunctionDeclaration',
     },
 ];
