@@ -92,6 +92,15 @@ done
 report 'no legacy files' "${out}"
 
 out=''
+for pair in /etc/skel=755 /etc/skel/.bashrc=644 /etc/skel/.config=755 /etc/skel/.config/pnpm=755 /etc/skel/.profile=644; do
+    [[ -e "${pair%%=*}" ]] || continue
+    value="$(stat -c %a "${pair%%=*}")"
+    [[ "${value}" == "${pair#*=}" ]] || out+="${pair%%=*} has mode ${value}, expected ${pair#*=}"$'\n'
+done
+[[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
+report '/etc/skel is readable by every user' "${out}"
+
+out=''
 if [[ ! -e /etc/ssh/sshd_config.d/00-linux-configs.conf ]]; then
     out='missing: /etc/ssh/sshd_config.d/00-linux-configs.conf; run scripts/security/ssh.ts'
 elif grep -qiE '^[[:space:]]*Port[[:space:]]' /etc/ssh/sshd_config; then
