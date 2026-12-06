@@ -19,7 +19,11 @@ export const entryRestrictions = [
         selector: `Program > ExpressionStatement > ${topLevelFunctionCall}, Program > ExpressionStatement > :matches(AwaitExpression, UnaryExpression) > ${topLevelFunctionCall}`,
     },
     {
-        message: 'Keep entry files out of imports instead of checking import.meta.main; move shared code to a library file.',
+        message: 'Keep entry files out of imports instead of checking import.meta.main; move shared code to a module.',
         selector: 'MemberExpression[object.type="MetaProperty"][property.name="main"]',
+    },
+    {
+        message: 'Declare functions before the statements that run; the top level reads as imports, types, constants, functions, then execution.',
+        selector: 'Program > :matches(DoWhileStatement, ExpressionStatement, ForInStatement, ForOfStatement, ForStatement, IfStatement, SwitchStatement, ThrowStatement, TryStatement, WhileStatement) ~ FunctionDeclaration',
     },
 ];

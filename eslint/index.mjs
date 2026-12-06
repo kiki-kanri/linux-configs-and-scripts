@@ -3,26 +3,51 @@
 import { plugin } from './plugin.mjs';
 
 /**
- * Rules for scripts run by `run.sh`. Pass the globs of the scripts and their libraries, and separately the globs of the
- * libraries, which may only hold definitions.
+ * Rules for scripts run by `run.sh`. A script that the module globs do not cover is an entry file, which is run and
+ * never imported; a module is imported and only holds definitions.
  *
- * @param {string[]} [files]
- * @param {string[]} [libraries]
+ * @param {string[]} [files] - Globs of every script, entry files and modules alike.
+ * @param {string[]} [modules] - Globs of the scripts that are imported instead of run.
  * @returns {import('eslint').Linter.Config[]} The scripts config.
  */
-export function createScriptsConfigs(files = ['scripts/**/*.ts'], libraries = ['scripts/libs/**/*.ts']) {
+export function createScriptsConfigs(
+    files = ['scripts/**/*.ts'],
+    modules = [
+        'scripts/constants/**/*.ts',
+        'scripts/libs/**/*.ts',
+    ],
+) {
     return [
         {
             name: 'scripts-kit/scripts',
             files,
             plugins: { 'scripts-kit': plugin },
-            rules: { 'scripts-kit/restricted-syntax': 'error' },
+            rules: {
+                'scripts-kit/no-entry-imports': [
+                    'error',
+                    {
+                        files,
+                        modules,
+                    },
+                ],
+                'scripts-kit/restricted-syntax': 'error',
+            },
         },
         {
-            name: 'scripts-kit/libraries',
-            files: libraries,
+            name: 'scripts-kit/modules',
+            files: modules,
             plugins: { 'scripts-kit': plugin },
-            rules: { 'scripts-kit/library-definitions-only': 'error' },
+            rules: { 'scripts-kit/module-definitions-only': 'error' },
+        },
+        {
+            name: 'scripts-kit/entries',
+            files,
+            ignores: modules,
+            plugins: { 'scripts-kit': plugin },
+            rules: {
+                'scripts-kit/entry-command': 'error',
+                'scripts-kit/entry-header': 'error',
+            },
         },
     ];
 }

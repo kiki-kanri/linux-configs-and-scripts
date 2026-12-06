@@ -5,7 +5,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 const options = new Command()
-    .description('Checks every shell script Git does not ignore with shellcheck and shfmt.')
+    .description('Checks every shell script Git does not ignore with shellcheck and shfmt, and the Bash ones for the shebang and options they must set.')
     .option('--fix', 'format the scripts with shfmt before checking them')
     .option('--exclude <paths...>', 'paths to skip, relative to the repository root', [])
     .parse()
@@ -43,4 +43,16 @@ const commands = options.fix
 for (const command of files.length > 0 ? commands : []) {
     // The tool has already printed its findings.
     if ((await run`${command} ${files}`).failed) throw new Error(`${command[0]} failed on the shell scripts.`);
+}
+
+// Scripts for another shell, such as the POSIX sh run.sh, set their own options.
+const unsafe: string[] = [];
+for (const file of files) {
+    const lines = (await new Path(rootDir, file).readFile('utf8')).split('\n');
+    if (!/^#!.*\bbash\b/.test(lines[0]!)) continue;
+    if (lines[0] !== '#!/usr/bin/env bash' || !lines.includes('set -euo pipefail') || !lines.includes('shopt -s inherit_errexit')) unsafe.push(file);
+}
+
+if (unsafe.length > 0) {
+    throw new Error(`Bash scripts must start with "#!/usr/bin/env bash", which finds the Homebrew Bash on macOS, and run "set -euo pipefail" and "shopt -s inherit_errexit": ${unsafe.join(', ')}.`);
 }

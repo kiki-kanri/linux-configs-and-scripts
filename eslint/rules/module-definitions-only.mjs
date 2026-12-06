@@ -1,4 +1,4 @@
-const libraryStatements = [
+const moduleStatements = [
     'ClassDeclaration',
     'ExportAllDeclaration',
     'ExportDefaultDeclaration',
@@ -13,14 +13,14 @@ const libraryStatements = [
     'VariableDeclaration',
 ].join(', ');
 
-export const libraryDefinitionsOnly = {
+export const moduleDefinitionsOnly = {
     meta: {
         schema: [],
         type: 'problem',
     },
     create: (context) => ({
-        [`Program > :not(${libraryStatements})`]: (node) => context.report({
-            message: 'Library files only declare and export; importing one must not run code. Move statements into the entry file.',
+        [`Program > :not(${moduleStatements})`]: (node) => context.report({
+            message: 'Modules only declare and export; importing one must not run code. Move statements into the entry file.',
             node,
         }),
     }),
