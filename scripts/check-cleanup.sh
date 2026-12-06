@@ -84,9 +84,11 @@ out=''
 for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /etc/sysctl.d/99-db-tuning.conf \
     /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
     /etc/systemd/system/thp-tuning.service /etc/systemd/system/setup-thp.service \
-    /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d; do
+    /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d/indentation.vim /etc/vim/vimrc.d/options.vim \
+    /etc/vim/vimrc.d/workflow.vim; do
     [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
 done
+[[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
 report 'no legacy files' "${out}"
 
 # The CVE-2026-98432 mitigation stays until the kernel is confirmed fixed, so its presence is not a failure; a
@@ -160,8 +162,9 @@ out=''
 locale_file='/etc/locale.conf'
 [[ -e "${locale_file}" ]] || locale_file='/etc/default/locale'
 grep -qsx 'LANG="\?en_US.UTF-8"\?' "${locale_file}" || out+='LANG is not en_US.UTF-8'$'\n'
-extra="$(grep -sE '^(LANGUAGE|LC_ALL)=' "${locale_file}" | paste -sd' ')" || true
-[[ -z "${extra}" ]] || out+="left by earlier versions: ${extra}"$'\n'
+# Both files, as scripts/cleanup.ts clears either.
+extra="$(grep -shE '^(LANGUAGE|LC_ALL)=' /etc/locale.conf /etc/default/locale | sort -u | paste -sd' ')" || true
+[[ -z "${extra}" ]] || out+="left by earlier versions: ${extra}; run scripts/cleanup.ts"$'\n'
 report 'system locale' "${out}"
 
 # MOTD
@@ -181,9 +184,9 @@ for script in ${scripts}; do
     esac
 done
 
-for script in /etc/update-motd.d/98-fsck-at-reboot /etc/update-motd.d/98-reboot-required; do
-    [[ ! -e "${script}" || -x "${script}" ]] || out+="not executable: ${script}"$'\n'
-done
+# Earlier versions disabled this one, which system/motd.ts keeps.
+script='/etc/update-motd.d/98-reboot-required'
+[[ ! -e "${script}" || -x "${script}" ]] || out+="not executable: ${script}; run scripts/cleanup.ts"$'\n'
 
 state="$(systemctl is-enabled motd-news.timer 2>/dev/null)" || true
 [[ "${state}" != enabled ]] || out+='motd-news.timer is enabled'$'\n'
@@ -193,7 +196,7 @@ report 'MOTD shows only the cat and the pending fsck or reboot notices' "${out}"
 out=''
 # dpkg exits non-zero when anything differs, which includes the documentation minimized images leave out.
 verify="$(dpkg --verify vim-common 2>/dev/null)" || true
-[[ "${verify}" != *' /etc/vim/vimrc'* ]] || out='/etc/vim/vimrc differs from the package version; restore it'
+[[ "${verify}" != *' /etc/vim/vimrc'* ]] || out='/etc/vim/vimrc differs from the package version; run scripts/cleanup.ts'
 report 'package vimrc untouched' "${out}"
 
 # Commands
