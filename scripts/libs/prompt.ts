@@ -4,6 +4,8 @@ import {
 } from '@inquirer/prompts';
 
 interface ResolveValueOptions {
+    /** Offered in the prompt, and used as is when there is no terminal to ask on. */
+    default?: string;
     env?: string;
     message: string;
     secret?: boolean;
@@ -12,6 +14,7 @@ interface ResolveValueOptions {
 }
 
 export async function resolveValue({
+    default: defaultValue,
     env,
     message,
     secret,
@@ -25,9 +28,20 @@ export async function resolveValue({
         return provided;
     }
 
-    if (!process.stdin.isTTY) throw new Error(`${message} is required${env ? `; set ${env}` : ''}.`);
-    const prompt = secret ? password : input;
-    return await prompt({
+    if (!process.stdin.isTTY) {
+        if (defaultValue) return defaultValue;
+        throw new Error(`${message} is required${env ? `; set ${env}` : ''}.`);
+    }
+
+    if (secret) {
+        return await password({
+            message,
+            validate: (answer: string) => answer ? validate?.(answer) ?? true : 'Required',
+        });
+    }
+
+    return await input({
+        default: defaultValue,
         message,
         validate: (answer: string) => answer ? validate?.(answer) ?? true : 'Required',
     });

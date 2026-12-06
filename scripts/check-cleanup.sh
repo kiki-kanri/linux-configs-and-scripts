@@ -91,6 +91,14 @@ done
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
 report 'no legacy files' "${out}"
 
+out=''
+if [[ ! -e /etc/ssh/sshd_config.d/00-linux-configs.conf ]]; then
+    out='missing: /etc/ssh/sshd_config.d/00-linux-configs.conf; run scripts/security/ssh.ts'
+elif grep -qiE '^[[:space:]]*Port[[:space:]]' /etc/ssh/sshd_config; then
+    out='/etc/ssh/sshd_config sets Port; run scripts/cleanup.ts'
+fi
+report 'sshd port is set by the drop-in only' "${out}"
+
 # The CVE-2026-98432 mitigation stays until the kernel is confirmed fixed, so its presence is not a failure; a
 # half-installed one is. The MPTCP file is added by hand where security/kernel.ts replaced the old sysctl block.
 cve_unit='/etc/systemd/system/cve-2026-98432.service'
