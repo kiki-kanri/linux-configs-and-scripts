@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+
+# Temporary: checks a host after the migration from the old scripts. Read-only; run as root with
+# `bash scripts/check-cleanup.sh`. Each item prints OK, FAILED with the reason, or PENDING when the setting was
+# installed after the last boot and only applies at the next one.
+
+set -euo pipefail
+shopt -s inherit_errexit
+
+if [[ "$(id -u)" != 0 ]]; then
+    echo 'Run as root: fail2ban-client and sshd -T need it.' >&2
+    exit 1
+fi
+
+boot_time="$(date -d "$(uptime -s)" +%s)"
+
+ok() {
+    printf 'OK       %s\n' "$1"
+}
+
+failed() {
+    printf 'FAILED   %s\n' "$1"
+    printf '%s\n' "${2%$'\n'}" | sed 's/^/           /'
+}
+
+report() {
+    if [[ -z "$2" ]]; then
+        ok "$1"
+    else
+        failed "$1" "$2"
+    fi
+}
+
+# For settings that apply at boot: a mismatch is only pending while the configuration is newer than the boot.
+report_boot() {
+    local name="$1" config="$2" out="$3"
+
+    if [[ -z "${out}" ]]; then
+        ok "${name}"
+    elif [[ -e "${config}" && "$(stat -c %Y "${config}")" -gt "${boot_time}" ]]; then
+        printf 'PENDING  %s (reboot to apply)\n' "${name}"
+    else
+        failed "${name}" "${out}"
+    fi
+}
+
+# Prints one line per sysctl whose value differs; arguments are key=value pairs.
+check_sysctls() {
+    local pair value
+
+    for pair in "$@"; do
+        value="$(sysctl -n "${pair%%=*}" 2>&1)" || true
+        if [[ "${value}" != "${pair#*=}" ]]; then
+            printf '%s is %s, expected %s\n' "${pair%%=*}" "${value}" "${pair#*=}"
+        fi
+    done
+}
+
+report 'no failed units' "$(systemctl --failed --no-legend --plain)"
+
+# Fail2Ban
+out=''
+state="$(systemctl is-active fail2ban)" || true
+if [[ "${state}" != active ]]; then
+    out="fail2ban is ${state}"
+else
+    jails="$(fail2ban-client status | sed -n 's/.*Jail list:[[:space:]]*//p')" || true
+    for jail in sshd recidive; do
+        [[ ", ${jails}," == *", ${jail},"* ]] || out+="jail missing: ${jail}"$'\n'
+    done
+fi
+report 'Fail2Ban is active with the sshd and recidive jails' "${out}"
+
+jail_ports="$(sed -n 's/^port = //p' /etc/fail2ban/jail.d/20-sshd.local 2>/dev/null | tr ',' '\n' | sort -u | paste -sd,)" || true
+sshd_ports="$(sshd -T 2>/dev/null | sed -n 's/^listenaddress .*:\([0-9]*\)$/\1/p' | sort -u | paste -sd,)" || true
+out=''
+if [[ -z "${sshd_ports}" || "${jail_ports}" != "${sshd_ports}" ]]; then
+    out="jail: ${jail_ports:-none}; sshd: ${sshd_ports:-unreadable}; rerun scripts/security/fail2ban.ts"
+fi
+report 'sshd jail ports match sshd' "${out}"
+
+# Files of earlier versions
+out=''
+for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /etc/sysctl.d/99-db-tuning.conf \
+    /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
+    /etc/systemd/system/thp-tuning.service /etc/systemd/system/setup-thp.service \
+    /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d; do
+    [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
+done
+report 'no legacy files' "${out}"
+
+# The CVE-2026-98432 mitigation stays until the kernel is confirmed fixed, so its presence is not a failure; a
+# half-installed one is. The MPTCP file is added by hand where security/kernel.ts replaced the old sysctl block.
+cve_unit='/etc/systemd/system/cve-2026-98432.service'
+cve_rules='/etc/nftables.d/cve-2026-98432.nft'
+cve_sysctl='/etc/sysctl.d/99-zz-cve-2026-98432.conf'
+if [[ -e "${cve_unit}" || -e "${cve_rules}" ]]; then
+    out=''
+    state="$(systemctl is-active cve-2026-98432.service)" || true
+    [[ "${state}" == active ]] || out+="cve-2026-98432.service is ${state}"$'\n'
+    for family in inet bridge; do
+        nft list table "${family}" cve_2026_98432 >/dev/null 2>&1 || out+="nft table not loaded: ${family} cve_2026_98432"$'\n'
+    done
+
+    mptcp="$(check_sysctls net.mptcp.enabled=0)"
+    [[ -z "${mptcp}" ]] || out+="${mptcp}; add ${cve_sysctl}"$'\n'
+    if [[ -z "${out}" ]]; then
+        printf 'INFO     CVE-2026-98432 mitigation active; remove it with scripts/cleanup.ts once the kernel is fixed\n'
+    else
+        failed 'CVE-2026-98432 mitigation is complete' "${out}"
+    fi
+elif [[ -e "${cve_sysctl}" ]]; then
+    failed 'no CVE-2026-98432 mitigation left' "still present: ${cve_sysctl}; delete it"
+else
+    ok 'no CVE-2026-98432 mitigation left'
+fi
+
+# Current configuration
+out=''
+for path in /etc/sysctl.d/99-zz-kernel-security.conf /etc/sysctl.d/99-zz-memory.conf \
+    /etc/sysctl.d/99-zz-network.conf /etc/tmpfiles.d/99-zz-memory.conf /etc/vim/vimrc.local \
+    /etc/update-motd.d/9999-cat; do
+    [[ -e "${path}" ]] || out+="missing: ${path}"$'\n'
+done
+report 'configuration files installed' "${out}"
+
+report 'kernel security baseline applied' \
+    "$(check_sysctls kernel.dmesg_restrict=1 kernel.kptr_restrict=2 kernel.unprivileged_bpf_disabled=2)"
+
+report_boot 'network tuning in effect' /etc/sysctl.d/99-zz-network.conf \
+    "$(check_sysctls net.ipv4.tcp_congestion_control=bbr net.core.default_qdisc=fq)"
+
+out="$(check_sysctls vm.overcommit_memory=1)"
+[[ -z "${out}" ]] || out+=$'\n'
+thp='/sys/kernel/mm/transparent_hugepage'
+for pair in enabled=always defrag=defer+madvise; do
+    # The active choice is the bracketed one.
+    value="$(sed 's/.*\[\(.*\)\].*/\1/' "${thp}/${pair%%=*}")"
+    [[ "${value}" == "${pair#*=}" ]] || out+="THP ${pair%%=*} is ${value}, expected ${pair#*=}"$'\n'
+done
+value="$(<"${thp}/khugepaged/max_ptes_none")"
+[[ "${value}" == 0 ]] || out+="THP max_ptes_none is ${value}, expected 0"$'\n'
+report_boot 'memory tuning in effect' /etc/tmpfiles.d/99-zz-memory.conf "${out}"
+
+# Locale
+out=''
+grep -qx 'LANG="\?en_US.UTF-8"\?' /etc/default/locale || out+='LANG is not en_US.UTF-8'$'\n'
+extra="$(grep -E '^(LANGUAGE|LC_ALL)=' /etc/default/locale | paste -sd' ')" || true
+[[ -z "${extra}" ]] || out+="left by earlier versions: ${extra}"$'\n'
+report 'system locale' "${out}"
+
+# MOTD
+out=''
+scripts="$(run-parts --test /etc/update-motd.d)"
+for script in ${scripts}; do
+    case "${script##*/}" in
+    9999-cat | 98-fsck-at-reboot | 98-reboot-required) ;;
+    *)
+        # motd.ts also handles these two, which no package owns: a link made by landscape-common and an image-built file.
+        if dpkg -S "${script}" >/dev/null 2>&1 || [[ "${script##*/}" == @(50-landscape-sysinfo|60-unminimize) ]]; then
+            out+="still runs: ${script}; rerun scripts/system/motd.ts"$'\n'
+        else
+            out+="still runs: ${script} (owned by no package, so motd.ts leaves it; chmod -x it by hand if unwanted)"$'\n'
+        fi
+        ;;
+    esac
+done
+
+for script in /etc/update-motd.d/98-fsck-at-reboot /etc/update-motd.d/98-reboot-required; do
+    [[ ! -e "${script}" || -x "${script}" ]] || out+="not executable: ${script}"$'\n'
+done
+
+state="$(systemctl is-enabled motd-news.timer 2>/dev/null)" || true
+[[ "${state}" != enabled ]] || out+='motd-news.timer is enabled'$'\n'
+report 'MOTD shows only the cat and the pending fsck or reboot notices' "${out}"
+
+# Vim
+out=''
+# dpkg exits non-zero when anything differs, which includes the documentation minimized images leave out.
+verify="$(dpkg --verify vim-common 2>/dev/null)" || true
+[[ "${verify}" != *' /etc/vim/vimrc'* ]] || out='/etc/vim/vimrc differs from the package version; restore it'
+report 'package vimrc untouched' "${out}"
+
+# Commands
+out=''
+for name in 7zz 7zzs shfmt ldu git-deep-gc; do
+    [[ -x "/usr/local/bin/${name}" ]] || out+="missing: /usr/local/bin/${name}"$'\n'
+done
+report 'commands installed' "${out}"
+
+# Not a failure: the legacy jail file stays until nginx is migrated.
+legacy_jails='/etc/fail2ban/jail.d/10-linux-configs-services.local'
+[[ ! -e "${legacy_jails}" ]] || printf 'INFO     legacy Fail2Ban jail file still in use: %s\n' "${legacy_jails}"

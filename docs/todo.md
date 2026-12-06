@@ -8,7 +8,7 @@
 - [ ] 新增 `scripts/install/bun.ts`：全系統一份，從 GitHub release 解析最新版、驗 `SHASUMS256.txt` 後放 `/usr/local/bin/bun`，`bunx` 為指向它的 symlink；x64 無 AVX2 時改用 `-baseline`（判斷同 `kit/run.sh`）。與 `kit/run.sh` 快取的固定版 Bun 無關（那份只給腳本用）。更新靠重跑，不用 `bun upgrade`（root 擁有的檔案）。使用者的 `bun install -g` 以 `~/.bunfig.toml` 的 `[install] globalBinDir = "~/.local/bin"` 放進 `~/.profile` 已加入的 PATH。
 - [ ] 新增 `scripts/install/rust.ts`：rustup 本來就按使用者安裝，腳本以目標使用者身分執行、不需要 root。直接下載 `static.rust-lang.org/rustup/dist/<target>/rustup-init` 並驗同處的 `.sha256`，不 pipe `sh.rustup.rs`；PATH 交給 rustup 寫入的 `~/.cargo/env`。已安裝則 `rustup update`。`olds/toolkit/install/install-rust-recommend-tools.sh` 的工具清單改為選項或獨立腳本，評估改用 `cargo-binstall` 省去編譯。
 - [ ] bootstrap 改寫時：`/etc/skel/.bashrc` 與 `/root/.bashrc` 加入載入 `~/.bashrc.d/*.sh` 的迴圈，作為使用者層級設定入口（Debian／Ubuntu 預設只載入 `~/.bash_aliases`）。時區在 bootstrap 內詢問（預設 `Asia/Taipei`）後直接 `timedatectl set-timezone`，不另做腳本。
-- [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪。
+- [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪，遷移檢查用的 `scripts/check-cleanup.sh` 也刪。
 - [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告、`get.docker.com` 的註解，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
 - [ ] README：`olds/README.md` 的 bootstrap 一行指令與 nginx「只允許 Cloudflare」說明，隨對應腳本改寫時搬到根目錄 `README.md` 並更新路徑。
