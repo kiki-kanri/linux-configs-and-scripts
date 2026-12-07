@@ -76,6 +76,7 @@ for (const { home, name } of await listLoginUsers()) {
     if (((await home.stat()).mode & 0o007) !== 0) logger.warn(`${home.value} (${name}) is open to other users; if nothing outside the user serves from it, run: chmod o-rwx ${home.value}`);
 }
 
-const { stdout: unstickyDirs } = await execaParsed({ reject: false })`find / -xdev -type d -perm -0002 ! -perm -1000`;
+// Container storage is skipped: its directories belong to the containers, and host users cannot reach them through the root-only parent.
+const { stdout: unstickyDirs } = await execaParsed({ reject: false })`find / -xdev ( -path /var/lib/containers -o -path /var/lib/docker ) -prune -o -type d -perm -0002 ! -perm -1000 -print`;
 if (unstickyDirs.trim()) logger.warn(`World-writable directories on the root filesystem without the sticky bit, where any user can delete others' files:\n${unstickyDirs.trim()}`);
 logger.success('Permissions tightened: new home directories closed to other users, su limited to the sudo group, core dumps off.');
