@@ -48,6 +48,8 @@ const options = new Command()
     .opts();
 
 assertRoot();
+// aliases.sh points ls, l and ll at it.
+if (!Bun.which('lsd')) throw new Error('lsd is missing; run scripts/install/base-packages.ts first.');
 if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to write the loader for every user.');
 for (const file of confFiles) await installConf(file, 0o644);
 const skelBashrc = await skelBashrcPath.readFile('utf8');
@@ -58,7 +60,7 @@ for (const { home, name } of await listLoginUsers()) {
     const bashrc = await bashrcPath.exists() ? await bashrcPath.readFile('utf8') : '';
     const nextBashrc = setMarkedBlock(bashrc, loaderName, loader);
     if (nextBashrc === bashrc) {
-        logger.info(`${name}: the loader in ${bashrcPath.value} is current.`);
+        logger.info(`${name}: the loader in ${bashrcPath.value} is up to date.`);
         continue;
     }
 

@@ -7,7 +7,7 @@ import { run } from './exec';
 
 /**
  * Locally built dracut images embed /etc/sysctl.d, so a changed or removed setting keeps applying at boot until the
- * images are rebuilt. Rebuilds every installed kernel's image older than `mtimeMs`.
+ * images are rebuilt.
  */
 export async function rebuildDracutImagesOlderThan(mtimeMs: number) {
     if (!await isPackageInstalled('dracut')) return;

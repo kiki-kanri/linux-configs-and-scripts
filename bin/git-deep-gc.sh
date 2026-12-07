@@ -245,7 +245,6 @@ main() {
             ;;
         *)
             candidate="${marker}"
-            # A directory named *.git that is not a repository at all is ignored.
             [[ -f "${candidate}/HEAD" || -e "${candidate}/.git" ]] || continue
             ;;
         esac

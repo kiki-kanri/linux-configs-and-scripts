@@ -1,6 +1,5 @@
-# One-day cooldown, including locked dependencies; fail closed on missing dates.
-# Git and URL sources only for direct dependencies; an unapproved build script fails the install.
 blockExoticSubdeps: true
+# One day, in minutes; also applies to locked dependencies.
 minimumReleaseAge: 1440
 minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeStrict: true

@@ -227,7 +227,7 @@ export async function readDkimPublicKey(key: DkimKey) {
     }).toString('base64');
 }
 
-export async function readList(path: Path) {
+async function readList(path: Path) {
     const entries = (await path.readFile('utf8'))
         .split('\n')
         .map((line) => line.replace(/#.*/, '').trim().toLowerCase())

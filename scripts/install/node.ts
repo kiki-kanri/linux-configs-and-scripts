@@ -22,7 +22,7 @@ import {
 
 const nodeMajor = 26;
 const options = new Command()
-    .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm and runs security/js-package-managers.ts.`)
+    .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm and runs scripts/security/js-package-managers.ts.`)
     .option('--reinstall', 'install the latest release over an existing installation')
     .option('-y, --yes', 'passed on to security/js-package-managers.ts: replace every user\'s configuration without asking')
     .parse()
@@ -36,7 +36,7 @@ await readSupportedOsRelease();
 
 const installedVersion = !options.reinstall && Bun.which('node') ? (await execa`node --version`).stdout : undefined;
 if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)) {
-    logger.info(`Node.js ${installedVersion} is already installed; use --reinstall to install the latest release.`);
+    logger.info(`Node.js ${installedVersion} is already installed; pass --reinstall to install the latest release.`);
 } else {
     logger.info(`Configuring the NodeSource repository for Node.js ${nodeMajor}.x...`);
     await configureAptRepository({
@@ -66,4 +66,4 @@ await run`npm install -g --prefix /usr npm@latest`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
 await runScript('security/js-package-managers.ts', ...options.yes ? ['--yes'] : []);
-logger.success(`Node.js installed: Node.js ${nodeVersion}; npm ${npmVersion}`);
+logger.success(`Node.js installed: ${nodeVersion}; npm ${npmVersion}`);

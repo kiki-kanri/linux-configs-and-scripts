@@ -48,7 +48,7 @@ async function readRcLocalState() {
     if (!await rcLocalPath.exists()) return 'none';
     // Comments are among the boilerplate, so a call that was commented out does not count.
     const commands = (await rcLocalPath.readFile('utf8')).split('\n').map((line) => line.trim()).filter((line) => !rcLocalBoilerplate.test(line));
-    if (commands.every((command) => command === hostKeysCommand || command === `exec ${hostKeysCommand}`)) return 'legacy';
+    if (commands.length > 0 && commands.every((command) => command === hostKeysCommand || command === `exec ${hostKeysCommand}`)) return 'legacy';
     // By name, so that a call through another path counts.
     return commands.some((command) => command.includes('ensure-ssh-host-keys.sh')) ? 'edited' : 'none';
 }

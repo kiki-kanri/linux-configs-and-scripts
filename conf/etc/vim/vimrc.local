@@ -31,7 +31,6 @@ let &statusline = ' %<%f %h%m%r%= %y %{&fileencoding ==# "" ? &encoding : &filee
 set ignorecase smartcase hlsearch
 set wildmode=longest:full,full wildoptions=pum
 
-" Switching files keeps unsaved edits in memory and asks before discarding them; nothing is saved implicitly.
 set hidden confirm
 " Leave selection and copying to the terminal; defaults.vim enables the mouse.
 set mouse=
@@ -71,7 +70,6 @@ function s:ToggleExplorer() abort
     endif
 endfunction
 
-" Diff the buffer against the file on disk; toggling again closes the read-only snapshot.
 function s:ToggleDiskDiff() abort
     let windows = gettabinfo(tabpagenr())[0].windows
     let snapshots = filter(copy(windows), {_, id -> getbufvar(winbufnr(id), 'lcas_diff_source', 0)})

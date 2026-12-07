@@ -1,8 +1,8 @@
 // apt.llvm.org keeps only the latest point release of a major, so the toolchain is pinned by major alone.
 export const llvmMajor = 23;
 
-// Everything nginx is linked with is built from these, with one set of flags. A version changes together with its
-// checksum; `directory` is the top-level directory of the archive. Modules are pinned by commit: a tag can be moved.
+// Everything nginx is linked with is built from these. `directory` is the top-level directory of the archive. GitHub
+// archives are pinned by commit: a tag can be moved.
 export const nginxSources = {
     brotli: {
         directory: 'brotli-db24a98aed38a16de78cc05ca15cdd8dc2a0d92d',

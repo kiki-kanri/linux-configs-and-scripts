@@ -33,7 +33,7 @@ const rulesPaths = [
     new Path('/etc/ufw/after6.rules'),
 ];
 
-new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use `ufw-docker allow` to add route exceptions.').parse();
+new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use ufw-docker allow to add route exceptions.').parse();
 
 function isFiltered(subnet: string) {
     const [address, prefix] = ipaddr.parseCIDR(subnet);
@@ -50,14 +50,14 @@ async function readRules() {
 assertRoot();
 if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');
 const { stdout: ufwStatus } = await execaParsed`ufw status`;
-if (!ufwStatus.startsWith('Status: active')) throw new Error('UFW is not active; allow SSH, run `ufw enable`, then rerun.');
+if (!ufwStatus.startsWith('Status: active')) throw new Error('UFW is not active; allow SSH, run ufw enable, then rerun.');
 
 // Ports published on a bridge network outside the list reach its containers without passing UFW.
 const { stdout: networkIds } = await execa`docker network ls --quiet --filter driver=bridge`;
 const { stdout: networks } = await execa`docker network inspect ${networkIds.split('\n')} --format ${'{{.Name}}{{range .IPAM.Config}} {{.Subnet}}{{end}}'}`;
 const unfiltered = networks.split('\n').filter((network) => network.split(' ').slice(1).some((subnet) => !isFiltered(subnet)));
 if (unfiltered.length > 0) {
-    throw new Error(`Docker networks outside the subnets UFW filters (${dockerSubnets.join(', ')}): ${unfiltered.join('; ')}. Run scripts/install/docker.ts, then remove the unused ones (docker network prune) and recreate the rest without a fixed subnet (docker compose down, then up), then rerun.`);
+    throw new Error(`Docker networks outside the subnets UFW filters (${dockerSubnets.join(', ')}): ${unfiltered.join('; ')}. Run scripts/install/docker.ts, remove the unused ones (docker network prune), recreate the rest without a fixed subnet (docker compose down, then up), then rerun.`);
 }
 
 logger.info(`Downloading ufw-docker ${commit.slice(0, 7)}...`);

@@ -37,6 +37,7 @@ import {
     getRelayRecords,
     getSpfTerms,
     getTxtRecords,
+    isDmarcRecord,
     logDnsRecords,
     mergeDmarcPolicy,
     mergeDomainRecords,
@@ -134,7 +135,7 @@ async function check() {
 
     if (!await canConnect('127.0.0.1', milterPort, 1000)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
     // On Debian the top-level postfix.service can remain active after the mail instance stops.
-    if ((await execa({ reject: false })`postfix status`).failed) fail('postfix is not running.');
+    if ((await execa({ reject: false })`postfix status`).failed) fail('Postfix is not running; check journalctl -u postfix@-.');
 
     const hostname = await getRelayHostname();
     const addresses = await resolve4(hostname).catch(() => []);
@@ -166,9 +167,9 @@ async function check() {
         const published = parseTags((await getTxtRecords(dkim[1])).join('').replaceAll(/\s+/g, ''));
         if (published.get('p') !== parseTags(dkim[2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim[1]} does not publish the signing key: ${dkim[2]}`);
 
-        const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter((record) => record.startsWith('v=DMARC1'));
+        const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter(isDmarcRecord);
         if (dmarc.length !== 1) fail(`_dmarc.${domain} needs one DMARC record: ${dmarcRecord}`);
-        else if (mergeDmarcPolicy(dmarc[0]!) !== dmarc[0]) fail(`_dmarc.${domain} must be: ${dmarcRecord}`);
+        else if (mergeDmarcPolicy(dmarc[0]!) !== dmarc[0]) fail(`_dmarc.${domain} must be: ${mergeDmarcPolicy(dmarc[0]!)}`);
     }
 
     // Many providers block outbound port 25; without it, mail stays queued.
@@ -186,7 +187,7 @@ async function check() {
 
     if (unmanaged.length > 0) logger.info(`main.cf settings not managed by this script: ${unmanaged.join(', ')}.`);
 
-    if (failures > 0) throw new Error(`${failures} checks failed.`);
+    if (failures > 0) throw new Error(`${failures} ${failures === 1 ? 'check' : 'checks'} failed.`);
     logger.success('All checks passed.');
 }
 
@@ -256,7 +257,7 @@ async function install(hostnameOption?: string) {
 }
 
 const program = new Command()
-    .description('Runs a send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient\'s MX, and every allowed sender domain is signed with its own DKIM key. Each domain\'s SPF includes the relay hostname\'s record.')
+    .description('Manages a send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient\'s MX, and every allowed sender domain is signed with its own DKIM key. Each domain\'s SPF includes the relay hostname\'s record.')
     .hook(
         'preAction',
         async (_, actionCommand) => {
@@ -267,7 +268,7 @@ const program = new Command()
 
 program
     .command('install')
-    .description('Installs Postfix and OpenDKIM as the relay, then apply.')
+    .description('Installs Postfix and OpenDKIM as the relay, then applies the configuration.')
     .option('--hostname <name>', 'the HELO name; required on the first install')
     .action(async ({ hostname }) => await install(hostname));
 

@@ -13,7 +13,10 @@ import {
     replaceFile,
 } from '../libs/fs';
 import { buildNginx } from '../libs/nginx/build';
-import { syncNginxConf } from '../libs/nginx/conf';
+import {
+    installNginxJails,
+    syncNginxConf,
+} from '../libs/nginx/conf';
 import {
     assertRoot,
     getDebianArch,
@@ -23,7 +26,7 @@ import {
 const binaryPath = new Path('/usr/sbin/nginx');
 const previousBinaryPath = binaryPath.withName('nginx.old');
 
-new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host settings (worker and connection limits, client body size and timeouts, keepalive timeout, resolver); the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
+new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
 
 assertRoot();
 const osRelease = await readSupportedOsRelease();
@@ -91,14 +94,12 @@ await run`systemctl enable --now cloudflare-nginx-update.timer`;
 
 if (await new Path('/etc/fail2ban').exists()) {
     logger.info('Installing the Fail2Ban jails for nginx...');
-    await installConf('etc/fail2ban/action.d/nginx-deny.conf', 0o644);
-    await installConf('etc/fail2ban/jail.d/30-nginx.local', 0o644);
-    await installConf('etc/systemd/system/fail2ban.service.d/10-nginx-ordering.conf', 0o644);
+    await installNginxJails();
     await run`fail2ban-client -t`;
     await run`systemctl daemon-reload`;
     await run`systemctl restart fail2ban.service`;
 } else {
-    logger.info('Fail2Ban is not installed, so its nginx jails were skipped; run scripts/security/fail2ban.ts, then rerun.');
+    logger.info('Fail2Ban is not installed, so its nginx jails were skipped; scripts/security/fail2ban.ts adds them.');
 }
 
 await buildDir.rm({
@@ -106,6 +107,6 @@ await buildDir.rm({
     recursive: true,
 });
 
-const { stderr: version } = await execa`${binaryPath.value} -v`;
-logger.success(`${version.replace('nginx version: ', '')} installed with ${nginxSources.openssl.directory}.`);
 logger.info('UFW is left alone; allow the web ports with: ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 443/udp');
+const { stderr: version } = await execa`${binaryPath.value} -v`;
+logger.success(`nginx installed: ${version.replace('nginx version: ', '')} with ${nginxSources.openssl.directory}`);

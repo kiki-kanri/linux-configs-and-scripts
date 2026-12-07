@@ -63,7 +63,7 @@ async function growDevice(device: BlockDevice) {
         // lvextend fails when there is nothing to add.
         if (freeExtents !== '0') await run`lvextend --extents +100%FREE ${device.name}`;
     } else {
-        throw new Error(`${device.name} is a ${device.type} device, which this script does not grow.`);
+        throw new Error(`${device.name} is a ${device.type} device, which this script does not grow; grow it by hand.`);
     }
 }
 
@@ -83,7 +83,6 @@ async function readSize() {
 assertRoot();
 const [source, fsType] = await readMount('SOURCE,FSTYPE');
 if (!source?.startsWith('/dev/')) throw new Error(`${mountPoint} is on ${source} (${fsType}), not on a block device.`);
-// Before anything is grown, so that an unsupported filesystem does not leave a larger volume under it.
 const growExtFilesystem = () => run`resize2fs ${source}`;
 const growFilesystem = {
     btrfs: () => run`btrfs filesystem resize max ${mountPoint}`,
@@ -93,7 +92,8 @@ const growFilesystem = {
     xfs: () => run`xfs_growfs ${mountPoint}`,
 }[fsType!];
 
-if (!growFilesystem) throw new Error(`${mountPoint} is ${fsType}, which this script does not grow.`);
+// Before anything is grown, so that an unsupported filesystem does not leave a larger volume under it.
+if (!growFilesystem) throw new Error(`${mountPoint} is ${fsType}, which this script does not grow; grow it by hand.`);
 
 const sizeBefore = await readSize();
 const { stdout: devicesJson } = await execaParsed`lsblk --inverse --json --output NAME,KNAME,TYPE --paths ${source}`;

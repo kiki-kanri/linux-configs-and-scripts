@@ -80,7 +80,7 @@ export async function connectCloudflare(name: string): Promise<CloudflareZone | 
     if (!token) return;
     const zone = await findCloudflareZone(token, name);
     if (zone) return zone;
-    const id = await input({ message: `Zone ID for ${name}; the token cannot list zones (Enter to skip)` });
+    const id = await input({ message: `Zone ID of ${name}; the token cannot list zones (Enter to skip)` });
     if (!id) return;
     return {
         id,
@@ -138,8 +138,9 @@ export async function getTxtRecords(name: string) {
     return records.map((chunks) => chunks.join(''));
 }
 
-function isDmarcRecord(content: string) {
-    return /^v=DMARC1/i.test(content);
+/** The version value is case-sensitive; receivers ignore a record with any other. */
+export function isDmarcRecord(content: string) {
+    return /^v=DMARC1(?:[;\s]|$)/.test(content);
 }
 
 function isRealMx(record: CloudflareRecord) {
@@ -162,12 +163,15 @@ export function logDnsRecords(records: DnsRecord[]) {
 /** Keeps the record's other tags, such as the report addresses; a record that already has the policy is returned as is. */
 export function mergeDmarcPolicy(record: string) {
     const tags = parseTags(record);
-    if (tags.get('p') === 'reject' && tags.get('adkim') === 's' && tags.get('aspf') === 's') return record;
+    // t=y (test mode) and pct below 100 would have receivers apply less than reject.
+    if (tags.get('p') === 'reject' && tags.get('adkim') === 's' && tags.get('aspf') === 's' && !tags.has('t') && !tags.has('pct')) return record;
     for (const tag of [
         'v',
         'p',
         'adkim',
         'aspf',
+        'pct',
+        't',
     ]) tags.delete(tag);
 
     return [
@@ -253,18 +257,20 @@ export async function offerApexBlock(zone: CloudflareZone) {
     // The zone's current records, not a resolver's possibly cached or failed answer, decide what may be replaced.
     const apex = zone.name;
     const apexRecords = await listCloudflareRecords(zone, apex);
-    const spf = apexRecords.filter((record) => record.type === 'TXT' && /^v=spf1/i.test(readTxtContent(record.content)));
+    const spf = apexRecords.filter((record) => record.type === 'TXT' && isSpfRecord(readTxtContent(record.content)));
     const dmarc = (await listCloudflareRecords(zone, `_dmarc.${apex}`, 'TXT')).filter((record) => isDmarcRecord(readTxtContent(record.content)));
     const isBlocked = (records: CloudflareRecord[], value: string) => records.length === 1 && readTxtContent(records[0]!.content) === value;
-    if (isBlocked(spf, noMailSpfRecord) && isBlocked(dmarc, dmarcRecord)) return;
+    // A record already there keeps its other tags, such as the report addresses.
+    const dmarcValue = dmarc.length === 1 ? mergeDmarcPolicy(readTxtContent(dmarc[0]!.content)) : dmarcRecord;
+    if (isBlocked(spf, noMailSpfRecord) && isBlocked(dmarc, dmarcValue)) return;
     if (apexRecords.some(isRealMx) || spf.some((record) => readTxtContent(record.content) !== noMailSpfRecord)) {
-        logger.info(`${apex} has MX or SPF records of its own mail, so blocking mail sent as it is not offered.`);
+        logger.info(`${apex} has MX or SPF records for its own mail, so blocking mail sent as @${apex} is not offered.`);
         return;
     }
 
     const block = await confirm({
         default: false,
-        message: `Block mail sent as @${apex}? Publishes "${noMailSpfRecord}" and, at _dmarc.${apex}, "${dmarcRecord}", which subdomains without their own DMARC record inherit`,
+        message: `Block mail sent as @${apex}? Publishes "${noMailSpfRecord}" and, at _dmarc.${apex}, "${dmarcValue}", which subdomains without their own DMARC record inherit`,
     });
 
     if (!block) return;
@@ -279,14 +285,14 @@ export async function offerApexBlock(zone: CloudflareZone) {
             },
             {
                 contentPrefix: 'v=DMARC1',
-                contents: [dmarcRecord],
+                contents: [dmarcValue],
                 name: `_dmarc.${apex}`,
                 type: 'TXT',
             },
         ],
     );
 
-    logger.success(`${apex} publishes "${noMailSpfRecord}" and _dmarc.${apex} publishes "${dmarcRecord}".`);
+    logger.success(`${apex} publishes "${noMailSpfRecord}" and _dmarc.${apex} publishes "${dmarcValue}".`);
 }
 
 export function parseTags(record: string) {

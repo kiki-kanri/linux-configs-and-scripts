@@ -1,4 +1,4 @@
-// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert/index.ts [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
+// Usage: sudo --preserve-env=CF_Token,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert/index.ts [--domain <domain>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
@@ -17,9 +17,8 @@ const renewSkippedExitCode = 2;
 const sslConfigDir = new Path('/etc/nginx/public/ssls');
 const sslTemplatePath = new Path(import.meta.dir, 'ssl.conf');
 const options = new Command()
-    .description('Issues a wildcard certificate through Cloudflare DNS. The account ID, zone ID and token fall back to CF_Account_ID, CF_Zone_ID and CF_Token; what is still missing is prompted.')
+    .description('Issues a wildcard certificate through Cloudflare DNS. The zone ID and token fall back to CF_Zone_ID and CF_Token; what is still missing is prompted.')
     .option('-d, --domain <domain>', 'apex domain of the certificate')
-    .option('--cf-account-id <id>', 'Cloudflare account ID')
     .option('--cf-zone-id <id>', 'Cloudflare zone ID of the domain')
     .option('--reload-cmd <command>', 'command acme.sh runs after installing or renewing the certificate', 'systemctl reload nginx')
     .option('-f, --force', 'issue even when the certificate is not due for renewal')
@@ -27,7 +26,7 @@ const options = new Command()
     .opts();
 
 function validateCloudflareId(value: string) {
-    return /^[\da-f]{32}$/.test(value) ? undefined : 'expected 32 hexadecimal characters';
+    return /^[\da-f]{32}$/.test(value) ? undefined : 'Expected 32 hexadecimal characters.';
 }
 
 assertRoot();
@@ -35,17 +34,11 @@ if (!await paths.acme.bin.exists()) throw new Error(`acme.sh is not installed at
 
 const domain = (await resolveValue({
     message: 'Domain',
-    validate: (value) => isDomain(value) ? undefined : 'expected a domain such as example.com',
+    validate: (value) => isDomain(value) ? undefined : 'Expected a domain such as example.com.',
     value: options.domain,
 })).toLowerCase();
 
 const cloudflareEnv = {
-    CF_Account_ID: await resolveValue({
-        env: 'CF_Account_ID',
-        message: 'Cloudflare account ID',
-        validate: validateCloudflareId,
-        value: options.cfAccountId,
-    }),
     CF_Token: await resolveValue({
         env: 'CF_Token',
         message: 'Cloudflare API token (Zone.DNS edit)',

@@ -3,16 +3,15 @@
 import { Command } from '@commander-js/extra-typings';
 import { confirm } from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
+import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { run } from '../libs/exec';
 import { assertRoot } from '../libs/system';
 import { listLoginUsers } from '../libs/users';
 
 // npm, pnpm and Bun each read these from the home directory only; none has a system-wide file that every way of
 // running them picks up. /etc/skel covers users created later.
-const skelDir = new Path('/etc/skel');
 const configFiles = [
     '.bunfig.toml',
     '.config/pnpm/config.yaml',
@@ -28,16 +27,18 @@ const options = new Command()
 assertRoot();
 if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to replace the files of every user.');
 await installConf('etc/profile.d/js-package-managers.sh', 0o644);
-for (const file of configFiles) await installConf(skelDir.join(file).value.slice(1), 0o644);
+// 0600 as these files are where registry tokens end up; useradd keeps the mode of the skel copy.
+for (const file of configFiles) await installConf(`etc/skel/${file}`, 0o600);
 for (const { home, name } of await listLoginUsers()) {
     if (!options.yes && !await confirm({ message: `Replace the npm, pnpm and Bun configuration of ${name} (${home.value})?` })) {
         logger.info(`${name}: skipped.`);
         continue;
     }
 
-    // 0600 as these files are where registry tokens end up.
+    // Passed in by root, since the user cannot read the skel copy. cat reads standard input directly: execa connects it
+    // through a socket, which /dev/stdin cannot reopen.
     for (const file of configFiles) {
-        await run`runuser -u ${name} -- install -D -m 0600 ${skelDir.join(file).value} ${home.join(file).value}`;
+        await execa({ input: await paths.repo.conf.join('etc/skel', file).readFile() })`runuser -u ${name} -- sh -c ${'mkdir -p -- "$(dirname -- "$1")" && cat >"$1" && chmod 600 -- "$1"'} sh ${home.join(file).value}`;
     }
 
     logger.success(`${name}: configuration installed.`);

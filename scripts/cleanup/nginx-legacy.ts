@@ -36,7 +36,7 @@ async function rmdirIfEmpty(dir: Path) {
 
 export const task: CleanupTask = {
     description: 'the leftovers of the earlier nginx installer: build info, configuration backups, the old Cloudflare updater and the old Fail2Ban jail file',
-    isPresent: async () => await anyExists(legacyPaths) || (await listBackupDirs()).length > 0 || await isMaxmindManual(),
+    isPresent: async () => await anyExists(legacyPaths) || (await listBackupDirs()).length > 0 || (await libDir.exists() && await isMaxmindManual()),
     remove: async ({ force }) => {
         // install/nginx.ts installs this unit only after nginx restarted with the new binary and configuration.
         if (!force && !(await updaterUnitPath.exists() && (await updaterUnitPath.readFile('utf8')).includes('update-cloudflare-nginx.sh'))) {

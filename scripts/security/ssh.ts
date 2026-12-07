@@ -8,6 +8,7 @@ import { installConf } from '../libs/conf';
 import {
     execaParsed,
     run,
+    runScript,
 } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
@@ -18,6 +19,7 @@ import { assertRoot } from '../libs/system';
 // decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
 const mainPath = new Path('/etc/ssh/sshd_config');
+const fail2banSshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
 const rootLoginModes = [
     'yes',
     'prohibit-password',
@@ -26,7 +28,7 @@ const rootLoginModes = [
 ];
 
 const options = new Command()
-    .description('Configures sshd through one drop-in file and allows the port in UFW. What is not given keeps its current value; a terminal is asked to confirm it. Also enables a unit that generates missing host keys at boot, for machines cloned from a template without them.')
+    .description('Configures sshd through one drop-in file and allows the port in UFW. Settings not given keep their current values, offered for confirmation when run from a terminal. Also enables a unit that generates missing host keys at boot, for machines cloned from a template without them.')
     .option('-p, --port <port>', 'port sshd listens on')
     .option('--permit-root-login <mode>', `root login: ${rootLoginModes.join(', ')}`)
     .option('--password-authentication <yes|no>', 'whether passwords are accepted')
@@ -142,7 +144,8 @@ try {
 }
 
 if (port !== currentPort) {
-    logger.warn(`sshd moved from port ${currentPort} to ${port}. Keep this session open until a new one on port ${port} works; then remove the UFW rule for port ${currentPort} and rerun scripts/security/fail2ban.ts.`);
+    if (await fail2banSshdJailPath.exists()) await runScript('security/fail2ban.ts');
+    logger.warn(`sshd moved from port ${currentPort} to ${port}. Keep this session open until a new one on port ${port} works; then remove the UFW rule for port ${currentPort}.`);
 }
 
 logger.success(`sshd configured: port ${port}, root login ${rootLogin}, password authentication ${passwordAuthentication}.`);

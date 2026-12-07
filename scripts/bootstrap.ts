@@ -26,7 +26,7 @@ function validateHostname(value: string) {
 }
 
 assertRoot();
-if (!process.stdin.isTTY) throw new Error('A terminal is required: the time zone, the hostname and the sshd settings are asked for.');
+if (!process.stdin.isTTY) throw new Error('A terminal is required to ask for the time zone, the hostname and the sshd settings; run it from an interactive shell.');
 const proxmox = await isProxmox();
 
 // First, so that everything the questions and the later steps rely on is there: tzdata, sshd, ufw.
@@ -34,9 +34,9 @@ await runScript('install/base-packages.ts', '--initial-setup');
 
 const currentTimezone = (await execaParsed`timedatectl show --property=Timezone --value`).stdout;
 const timezones = new Set((await execaParsed`timedatectl list-timezones`).stdout.split('\n'));
+const timezoneUnset = /^(?:Etc\/)?UTC$/.test(currentTimezone);
 const timezone = await resolveValue({
-    // A host left on UTC has not been given one yet.
-    default: /^(?:Etc\/)?UTC$/.test(currentTimezone) ? 'Asia/Taipei' : currentTimezone,
+    default: timezoneUnset ? 'Asia/Taipei' : currentTimezone,
     message: 'Time zone',
     validate: (value) => timezones.has(value) ? undefined : 'No such time zone; see timedatectl list-timezones.',
 });
@@ -58,15 +58,19 @@ if (!proxmox) {
         const hosts = await hostsPath.readFile('utf8');
         // The line Debian and Ubuntu resolve the host's own name with; its other names stay.
         await replaceFile(hostsPath, hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
-        // cloud-init would put the instance's name back at the next boot.
-        const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
-        if (await cloudConfigDir.exists()) await replaceFile(cloudConfigDir.join('99-linux-configs-hostname.cfg'), 'preserve_hostname: true\n', 0o644);
+    }
+
+    // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts. Also rewritten
+    // when it exists, for a host renamed while this file set the hostname only.
+    const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
+    const cloudConfigPath = cloudConfigDir.join('99-linux-configs-hostname.cfg');
+    if (await cloudConfigDir.exists() && (hostname !== currentHostname || await cloudConfigPath.exists())) {
+        await replaceFile(cloudConfigPath, 'preserve_hostname: true\nmanage_etc_hosts: false\n', 0o644);
     }
 }
 
-// The hosts have no IPv6 connectivity, and the rules UFW would add for it are never the ones looked at. Before
-// ssh.ts, which adds the sshd port rule: a v6 rule would be left behind otherwise. Enabling UFW is left to the
-// administrator.
+// The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port
+// rule, so no v6 copy of it is left behind. Enabling UFW is left to the administrator.
 const ufwDefaultsPath = new Path('/etc/default/ufw');
 const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
 const updatedUfwDefaults = ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no');
@@ -74,7 +78,6 @@ if (updatedUfwDefaults !== ufwDefaults) await replaceFile(ufwDefaultsPath, updat
 
 // The nodes of a cluster reach one another as root over SSH on port 22, for migrations among other things.
 if (proxmox) logger.warn('On a Proxmox VE cluster node, keep sshd on port 22 and root login allowed.');
-// Asks for the port and the login settings itself, with what sshd uses now as the defaults.
 await runScript('security/ssh.ts');
 
 await runScript('system/shell.ts', '--yes');
@@ -95,9 +98,10 @@ try {
     logger.warn('shfmt was not installed; rerun scripts/install/shfmt.ts later.');
 }
 
-logger.success('The host is set up. Reboot to apply the kernel and memory tuning.');
 logger.info('UFW has the sshd port allowed but is not enabled; enable it with: ufw enable');
 // Both would filter the same traffic with separate rule sets.
 if (proxmox && (await execaParsed({ reject: false })`pve-firewall status`).stdout.startsWith('Status: enabled')) {
     logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
 }
+
+logger.success('The host is set up. Reboot to apply the kernel and memory tuning.');

@@ -23,7 +23,6 @@ failed() {
     printf '%s\n' "${2%$'\n'}" | sed 's/^/           /'
 }
 
-# Nothing is wrong, but the administrator has something to look at.
 notice() {
     printf 'NOTICE   %s\n' "$1"
     printf '%s\n' "${2%$'\n'}" | sed 's/^/           /'
@@ -50,7 +49,7 @@ report_boot() {
     fi
 }
 
-# Prints one line per sysctl whose value differs; arguments are key=value pairs.
+# Arguments are key=value pairs.
 check_sysctls() {
     local pair value
 
@@ -64,7 +63,6 @@ check_sysctls() {
 
 report 'no failed units' "$(systemctl --failed --no-legend --plain)"
 
-# Fail2Ban
 out=''
 state="$(systemctl is-active fail2ban)" || true
 if [[ "${state}" != active ]]; then
@@ -87,7 +85,6 @@ if [[ -z "${sshd_ports}" || "${jail_ports}" != "${sshd_ports}" ]]; then
 fi
 report 'sshd jail ports match sshd' "${out}"
 
-# Files of earlier versions
 out=''
 for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /etc/sysctl.d/99-db-tuning.conf \
     /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
@@ -194,12 +191,12 @@ else
     ok 'no CVE-2026-98432 mitigation left'
 fi
 
-# Current configuration
 out=''
 for path in /etc/sysctl.d/99-zz-kernel-security.conf /etc/sysctl.d/99-zz-memory.conf \
     /etc/sysctl.d/99-zz-network.conf /etc/tmpfiles.d/99-zz-memory.conf /etc/vim/vimrc.local \
     /etc/update-motd.d/9999-cat /etc/update-motd.d/97-security-updates \
-    /etc/apt/apt.conf.d/99-linux-configs-updates /etc/systemd/system/ssh-host-keys.service; do
+    /etc/apt/apt.conf.d/99-linux-configs-updates /etc/systemd/system/ssh-host-keys.service \
+    /etc/profile.d/umask.sh /etc/profile.d/js-package-managers.sh; do
     [[ -e "${path}" ]] || out+="missing: ${path}"$'\n'
 done
 report 'configuration files installed' "${out}"
@@ -227,7 +224,6 @@ value="$(cat "${thp}/khugepaged/max_ptes_none" 2>&1)" || true
 [[ "${value}" == 0 ]] || out+="THP max_ptes_none is ${value}, expected 0"$'\n'
 report_boot 'memory tuning in effect' /etc/tmpfiles.d/99-zz-memory.conf "${out}"
 
-# Locale
 out=''
 # Newer releases keep it in /etc/locale.conf, which update-locale writes; an upgraded host can still have the old file.
 locale_file='/etc/locale.conf'
@@ -238,7 +234,6 @@ extra="$(grep -shE '^(LANGUAGE|LC_ALL)=' /etc/locale.conf /etc/default/locale | 
 [[ -z "${extra}" ]] || out+="left by earlier versions: ${extra}; run scripts/cleanup.ts"$'\n'
 report 'system locale' "${out}"
 
-# MOTD
 out=''
 scripts="$(run-parts --test /etc/update-motd.d)" || true
 for script in ${scripts}; do
@@ -263,14 +258,12 @@ state="$(systemctl is-enabled motd-news.timer 2>/dev/null)" || true
 [[ "${state}" != enabled ]] || out+='motd-news.timer is enabled'$'\n'
 report 'MOTD shows only the cat and the pending update, fsck or reboot notices' "${out}"
 
-# Vim
 out=''
 # dpkg exits non-zero when anything differs, which includes the documentation minimized images leave out.
 verify="$(dpkg --verify vim-common 2>/dev/null)" || true
 [[ "${verify}" != *' /etc/vim/vimrc'* ]] || out='/etc/vim/vimrc differs from the package version; run scripts/cleanup.ts'
 report 'package vimrc untouched' "${out}"
 
-# Commands
 out=''
 for name in 7zz 7zzs shfmt ldu git-deep-gc; do
     [[ -x "/usr/local/bin/${name}" ]] || out+="missing: /usr/local/bin/${name}"$'\n'

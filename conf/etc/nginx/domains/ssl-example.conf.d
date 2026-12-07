@@ -1,7 +1,7 @@
 server {
     # Include configs
 
-    # Uncomment to reject requests that bypass Cloudflare (requires real IP setup).
+    # Uncomment to reject requests that bypass Cloudflare.
     # include public/access/cloudflare-only.conf;
     include public/headers/default.conf;
     include public/ssls/domain.conf;

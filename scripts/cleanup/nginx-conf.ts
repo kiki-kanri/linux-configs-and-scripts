@@ -10,8 +10,9 @@ import { replaceFile } from '../libs/fs';
 // WebSocket headers in their own snippet. Next to conf.d/default-servers.conf, the old default servers make nginx
 // refuse to start; a site still including the snippet next to the new proxies/default.conf sends both headers twice.
 // The replacements are installed here instead of left to install/nginx.ts, so the result also works with the old
-// binary. Run it before install/nginx.ts: until then the duplicate default servers fail that script's test. The GeoIP2 modules are no longer built; nginx.conf stops loading
-// them here, and they are removed once the configuration passes the test.
+// binary. Run it before install/nginx.ts: until then the duplicate default servers fail that script's test. The
+// GeoIP2 modules are no longer built; nginx.conf stops loading them here, and they are removed once the configuration
+// passes the test.
 const prefixDir = new Path('/etc/nginx');
 const domainsDir = prefixDir.join('domains');
 const mainPath = prefixDir.join('nginx.conf');
@@ -65,7 +66,6 @@ export const task: CleanupTask = {
         ...geoipModulePaths,
     ]) || (await stripLegacyLines()).size > 0,
     remove: async () => {
-        // Keyed by the path string; undefined for a file that did not exist.
         const previous = new Map<string, Uint8Array | undefined>();
 
         async function save(path: Path) {

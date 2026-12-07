@@ -13,4 +13,4 @@ assertRoot();
 await installConf('etc/vim/vimrc.local', 0o644);
 // What crontab -e, visudo and git open; Debian's default is nano. An EDITOR variable would not survive sudo.
 await run`update-alternatives --set editor /usr/bin/vim.basic`;
-logger.success('/etc/vim/vimrc.local installed: Vim is the default editor.');
+logger.success('/etc/vim/vimrc.local installed; Vim is now the default editor.');

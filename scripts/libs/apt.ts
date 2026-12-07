@@ -23,7 +23,6 @@ export interface AptRepository {
 }
 
 export async function configureAptRepository(repository: AptRepository) {
-    // A mismatch means the vendor rotated the key; verify the new key with the vendor before updating keyChecksum.
     const key = await downloadVerified(repository.keyUrl, repository.keyChecksum, `the ${repository.name} key`);
 
     const keyPath = new Path('/etc/apt/keyrings', `${repository.name}.asc`);
@@ -55,10 +54,7 @@ export async function updateAptIndex() {
     await run`apt-get update --error-on=any`;
 }
 
-/**
- * Downloads the package (`name` or `name=version`), extracts it into a temporary directory and passes the extraction
- * root to `callback`; the directory is always removed.
- */
+/** `spec` is `name` or `name=version`. */
 export async function withPackageFiles<T>(spec: string, callback: (root: Path) => Promise<T>) {
     const dir = new Path(await mkdtemp(new Path(tmpdir(), 'apt-package-').value));
     try {
@@ -70,7 +66,7 @@ export async function withPackageFiles<T>(spec: string, callback: (root: Path) =
 
         if (download.failed) {
             const name = spec.split('=')[0]!;
-            throw new Error(`Cannot download ${spec}: ${download.stderr}. If the mirrors only carry a newer version, run apt-get update and apt-get install --only-upgrade ${name}, then rerun.`);
+            throw new Error(`Failed to download ${spec}: ${download.stderr}. If the mirrors only carry a newer version, run apt-get update and apt-get install --only-upgrade ${name}, then rerun.`);
         }
 
         const [archive] = await dir.readdir();

@@ -33,16 +33,17 @@ export async function resolveValue({
         throw new Error(`${message} is required${env ? `; set ${env}` : ''}.`);
     }
 
+    const validateAnswer = (answer: string) => answer ? validate?.(answer) ?? true : 'Required';
     if (secret) {
         return await password({
             message,
-            validate: (answer: string) => answer ? validate?.(answer) ?? true : 'Required',
+            validate: validateAnswer,
         });
     }
 
     return await input({
         default: defaultValue,
         message,
-        validate: (answer: string) => answer ? validate?.(answer) ?? true : 'Required',
+        validate: validateAnswer,
     });
 }

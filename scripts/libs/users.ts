@@ -3,12 +3,11 @@ import { execa } from 'execa';
 
 import { execaParsed } from './exec';
 
-/** Regular accounts start at 1000; 65534 is nobody. */
+/** Debian's adduser gives regular accounts UIDs 1000 to 59999. */
 export function isRegularUid(uid: number) {
     return uid >= 1000 && uid < 60000;
 }
 
-/** root and the regular accounts that can log in and have a home directory. */
 export async function listLoginUsers() {
     const users: Array<{ home: Path; name: string }> = [];
     const { stdout } = await execaParsed`getent passwd`;

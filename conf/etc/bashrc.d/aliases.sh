@@ -17,7 +17,6 @@ alias l="lsd --color=auto --date '+%Y-%m-%d %H:%M:%S' -lA"
 alias ll="lsd --color=auto --date '+%Y-%m-%d %H:%M:%S' -l"
 alias ls='lsd --color=auto'
 
-# Ask before overwriting or removing.
 alias cp='cp -i'
 alias mv='mv -i'
 alias rm='rm -i'

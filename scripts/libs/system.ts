@@ -13,7 +13,7 @@ export function assertRoot() {
     if (process.getuid?.() !== 0) throw new Error('Root is required; rerun with sudo.');
 }
 
-/** The architecture as named by Debian and Go: amd64 or arm64. */
+/** Go names architectures the same way. */
 export function getDebianArch() {
     return getLinuxArch() === 'x64' ? 'amd64' : 'arm64';
 }

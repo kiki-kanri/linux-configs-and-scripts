@@ -14,7 +14,7 @@ const locale = 'en_US.UTF-8';
 const localeGenPath = new Path('/etc/locale.gen');
 const localeGenEntry = `${locale} UTF-8`;
 
-new Command().description(`Sets the system locale to ${locale}. LC_* overrides already in the locale file are kept. For another locale, use \`dpkg-reconfigure locales\`.`).parse();
+new Command().description(`Sets the system locale to ${locale}. LC_* overrides already in the locale file are kept. For another locale, use dpkg-reconfigure locales.`).parse();
 
 assertRoot();
 if (!await isPackageInstalled('locales')) throw new Error('The locales package is missing; run scripts/install/base-packages.ts first.');
@@ -36,7 +36,7 @@ if (updated !== config) await replaceFile(localeGenPath, updated);
 
 // locale -a prints normalized names such as en_US.utf8.
 const { stdout: available } = await execa`locale -a`;
-if (!available.split('\n').includes('en_US.utf8')) {
+if (!available.split('\n').includes(locale.replace('UTF-8', 'utf8'))) {
     logger.info(`Generating ${locale}...`);
     await run`locale-gen --keep-existing`;
 }

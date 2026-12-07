@@ -19,7 +19,7 @@ import { assertRoot } from '../libs/system';
 import { isRegularUid } from '../libs/users';
 
 const program = new Command()
-    .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers files. Files the user owns elsewhere are listed and left alone, since a later account that gets the same UID would own them.')
+    .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers files. Files the user owns elsewhere are left in place and listed, since a later account with the same UID would own them.')
     .argument('[name]', 'the user to remove; without it, a terminal offers the regular users to choose from')
     .option('-y, --yes', 'remove without asking')
     .parse();

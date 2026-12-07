@@ -13,6 +13,7 @@ import {
     updateAptIndex,
 } from '../libs/apt';
 import { installConf } from '../libs/conf';
+import { isPackageInstalled } from '../libs/dpkg';
 import { run } from '../libs/exec';
 import {
     makeDirectory,
@@ -42,9 +43,9 @@ const options = new Command()
 assertRoot();
 const arch = getDebianArch();
 const osRelease = await readSupportedOsRelease();
-if (Bun.which('docker') && !options.reinstall) {
+if (await isPackageInstalled('docker-ce') && !options.reinstall) {
     const { stdout } = await execa`docker --version`;
-    logger.info(`Docker is already installed: ${stdout}; use --reinstall to install the latest release.`);
+    logger.info(`Docker is already installed: ${stdout}; pass --reinstall to install the latest release.`);
 } else {
     // Not get.docker.com: Docker documents it as unsuitable for production.
     logger.info('Configuring the Docker repository...');
@@ -76,7 +77,7 @@ const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('ut
 const { stdout: daemonHelp } = await execa`dockerd --help`;
 const supportsNetworkDefaults = daemonHelp.includes('--default-network-opt ');
 const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
-if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; use --reinstall to update it.');
+if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; pass --reinstall to update it.');
 // Networks created before the pool was set keep their subnets until they are recreated.
 const addressPools = [dockerAddressPool];
 const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault || !isEqual(daemonConfig['default-address-pools'], addressPools);

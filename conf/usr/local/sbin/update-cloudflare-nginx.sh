@@ -60,7 +60,7 @@ if ! /usr/sbin/nginx -t; then
         rm -f -- "${CONF}"
     fi
 
-    echo 'nginx rejected the new Cloudflare ranges; the previous configuration is back.' >&2
+    echo 'nginx -t failed with the new Cloudflare ranges; the previous ranges are back. Fix the error it names, then rerun.' >&2
     exit 1
 fi
 
