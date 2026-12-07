@@ -91,9 +91,15 @@ for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /
     /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
     /etc/systemd/system/thp-tuning.service /etc/systemd/system/setup-thp.service \
     /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d/indentation.vim /etc/vim/vimrc.d/options.vim \
-    /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh /etc/profile.d/99-security-umask.sh; do
+    /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh /etc/profile.d/99-security-umask.sh \
+    /scripts/cleanup-system.sh /scripts/create-user.sh /scripts/ensure-ssh-host-keys.sh /scripts/expand-disk-space.sh \
+    /scripts/init.sh /scripts/libs/command.sh /scripts/libs/common.sh /scripts/libs/log.sh \
+    /scripts/purge-all-data-and-shutdown.sh /scripts/remove-user.sh /scripts/upgrade-packages.sh; do
     [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
 done
+if grep -qs '^[^#]*ensure-ssh-host-keys\.sh' /etc/rc.local; then
+    out+='/etc/rc.local still runs /scripts/ensure-ssh-host-keys.sh'$'\n'
+fi
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
 report 'no legacy files' "${out}"
 
