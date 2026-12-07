@@ -24,6 +24,8 @@ BOOTSTRAP
 - 無訂閱的 Proxmox VE 先把 APT 換成 no-subscription 套件庫，否則 `apt-get update` 會失敗。
 - 會詢問時區、主機名稱與 sshd 設定，其餘自動執行；完成後重開機。
 - UFW 只放行 sshd 的 port，不會啟用。
+- 系統 log 只留 journal（Ubuntu 的 rsyslog 會移除，`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
+- 會載入每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`），只拒絕主機與容器主動連往清單位址，外部連入及其回應不受影響；連往公網的 SMTP（port 25）只有 Postfix 能發出，不受 allow.list 影響；要放行某個目的地，把它加進 `/etc/nft-blocklist/allow.list`，再執行 `systemctl restart nft-blocklist.service`。
 
 ## 單獨執行
 

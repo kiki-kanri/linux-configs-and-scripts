@@ -82,8 +82,7 @@ async function addDomain(domain: string, newKey = false) {
 
     let oldRecords: string[] = [];
     if (newKey) {
-        // A signature made with the old key verifies for as long as its record is published. Named before the key is
-        // removed, so a run that fails later has still shown them.
+        // A signature made with the old key verifies for as long as its record is published. Named before the key is removed, so a run that fails later has still shown them.
         oldRecords = (await listDkimKeyFiles(domain)).map((file) => `${new Path(file).stem}._domainkey.${domain}`);
         if (oldRecords.length > 0) logger.warn(`Delete the old DKIM records once queued mail is delivered, or now if the key leaked: ${oldRecords.join(', ')}`);
         await keysDir.join(domain).rm({
@@ -162,8 +161,7 @@ async function check() {
 
         if (!resolvable.includes(true)) fail(`${domain} needs an A, AAAA or MX record; receivers commonly reject sender domains without one.`);
         if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf[2]}`);
-        // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds
-        // one record, so its strings are joined back.
+        // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds one record, so its strings are joined back.
         const published = parseTags((await getTxtRecords(dkim[1])).join('').replaceAll(/\s+/g, ''));
         if (published.get('p') !== parseTags(dkim[2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim[1]} does not publish the signing key: ${dkim[2]}`);
 
@@ -204,6 +202,8 @@ async function install(hostnameOption?: string) {
     await execa({ input: 'postfix postfix/main_mailer_type select No configuration\n' })`debconf-set-selections`;
     await updateAptIndex();
     await run({ env: { DEBIAN_FRONTEND: 'noninteractive' } })`apt-get install -y --no-install-recommends opendkim postfix`;
+    // security/blocklist.ts lets only the postfix user connect out on port 25, and reads its UID when the table loads.
+    if (await new Path('/etc/systemd/system/nft-blocklist.service').exists()) await run`systemctl restart nft-blocklist.service`;
 
     // With "No configuration", unset settings keep Postfix's built-in defaults.
     if (!await mainCfPath.exists()) await replaceFile(mainCfPath, '', 0o644);
@@ -233,8 +233,7 @@ async function install(hostnameOption?: string) {
     }
 
     await run`systemctl daemon-reload`;
-    // Restart OpenDKIM with the new socket once apply has written the tables the relay configuration opens, and
-    // Postfix because an earlier failed install can have left it on listeners that only a restart replaces.
+    // Restart OpenDKIM with the new socket once apply has written the tables the relay configuration opens, and Postfix because an earlier failed install can have left it on listeners that only a restart replaces.
     await applyRelay(hostname, 'restart');
     await run`systemctl enable opendkim postfix`;
 
@@ -242,8 +241,7 @@ async function install(hostnameOption?: string) {
     logDnsRecords(getRelayRecords(hostname, await resolve4(hostname).catch(() => [])));
     const zone = await connectCloudflare(hostname);
     if (zone) {
-        // DNS may answer through a proxied record or a wildcard, so the default only comes from the name's own DNS-only
-        // A record, and the operator confirms it.
+        // DNS may answer through a proxied record or a wildcard, so the default only comes from the name's own DNS-only A record, and the operator confirms it.
         const address = await input({
             default: (await listCloudflareRecords(zone, hostname, 'A')).find((record) => !record.proxied)?.content,
             message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',

@@ -1,0 +1,21 @@
+[Unit]
+Description=Load the nftables blocklist from the stored lists
+# Like the distribution's nftables.service: before any interface comes up.
+DefaultDependencies=no
+# After the distribution's loader, whose flush ruleset would otherwise remove the table.
+After=local-fs.target nftables.service
+# Its restarts and reloads flush the ruleset too.
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/update-nft-blocklist.sh --no-download
+ExecReload=/usr/local/sbin/update-nft-blocklist.sh --no-download
+
+[Install]
+WantedBy=sysinit.target

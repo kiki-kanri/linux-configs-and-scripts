@@ -60,8 +60,7 @@ if (!proxmox) {
         await replaceFile(hostsPath, hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
     }
 
-    // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts. Also rewritten
-    // when it exists, for a host renamed while this file set the hostname only.
+    // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts. Also rewritten when it exists, for a host renamed while this file set the hostname only.
     const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
     const cloudConfigPath = cloudConfigDir.join('99-linux-configs-hostname.cfg');
     if (await cloudConfigDir.exists() && (hostname !== currentHostname || await cloudConfigPath.exists())) {
@@ -69,8 +68,7 @@ if (!proxmox) {
     }
 }
 
-// The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port
-// rule, so no v6 copy of it is left behind. Enabling UFW is left to the administrator.
+// The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port rule, so no v6 copy of it is left behind. Enabling UFW is left to the administrator.
 const ufwDefaultsPath = new Path('/etc/default/ufw');
 const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
 const updatedUfwDefaults = ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no');
@@ -87,6 +85,9 @@ await runScript('system/motd.ts');
 await runScript('system/vim.ts');
 await runScript('security/fail2ban.ts');
 await runScript('security/kernel.ts');
+await runScript('security/privacy.ts');
+await runScript('security/permissions.ts');
+await runScript('security/blocklist.ts');
 await runScript('tuning/memory.ts');
 await runScript('tuning/network.ts');
 await runScript('install/7zip.ts');

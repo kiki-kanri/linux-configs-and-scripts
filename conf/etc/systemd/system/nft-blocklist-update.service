@@ -1,0 +1,8 @@
+[Unit]
+Description=Download the blocklists and reload the nftables blocklist
+Wants=network-online.target
+After=network-online.target nft-blocklist.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/update-nft-blocklist.sh

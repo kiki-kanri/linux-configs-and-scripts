@@ -29,13 +29,15 @@ interface DockerDaemonConfig {
     'default-address-pools'?: Array<typeof dockerAddressPool>;
     'default-network-opts'?: { bridge?: Record<string, string> };
     'ip'?: string;
+    'log-driver'?: string;
+    'log-opts'?: Record<string, string>;
 }
 
 const daemonConfigPath = new Path('/etc/docker/daemon.json');
 const loopback = '127.0.0.1';
 const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
 const options = new Command()
-    .description('Installs Docker Engine. Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one.')
+    .description('Installs Docker Engine. Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one. Containers created afterwards log with the rotating local driver unless logging is already configured.')
     .option('--reinstall', 'install the latest release over an existing installation')
     .parse()
     .opts();
@@ -69,8 +71,7 @@ logger.info('Keeping IPv4 forwarding enabled for Docker...');
 const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
 await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfig.value}`;
 
-// Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
-// Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
+// Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident. Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
 const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('utf8')) as DockerDaemonConfig : {};
 // ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
@@ -80,11 +81,14 @@ const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-net
 if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; pass --reinstall to update it.');
 // Networks created before the pool was set keep their subnets until they are recreated.
 const addressPools = [dockerAddressPool];
-const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault || !isEqual(daemonConfig['default-address-pools'], addressPools);
+// json-file, the default, grows without bound; local rotates and compresses. A driver or options chosen by the administrator stay: options written for json-file can be invalid for local.
+const setLogDriver = daemonConfig['log-driver'] === undefined && daemonConfig['log-opts'] === undefined;
+const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault || setLogDriver || !isEqual(daemonConfig['default-address-pools'], addressPools);
 if (daemonConfigChanged) {
-    logger.info(`Setting the default port binding (${loopback}) and the address pool (${dockerAddressPool.base}) in ${daemonConfigPath.value}...`);
+    logger.info(`Setting the default port binding (${loopback}), the address pool (${dockerAddressPool.base}) and the log driver in ${daemonConfigPath.value}...`);
     daemonConfig.ip = loopback;
     daemonConfig['default-address-pools'] = addressPools;
+    if (setLogDriver) daemonConfig['log-driver'] = 'local';
     if (changeBridgeDefault) {
         const networkDefaults = daemonConfig['default-network-opts'] ??= {};
         const bridgeDefaults = networkDefaults.bridge ??= {};
