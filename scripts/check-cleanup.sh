@@ -96,9 +96,16 @@ for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /
     /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh /etc/profile.d/99-security-umask.sh \
     /scripts/cleanup-system.sh /scripts/create-user.sh /scripts/ensure-ssh-host-keys.sh /scripts/expand-disk-space.sh \
     /scripts/init.sh /scripts/libs/command.sh /scripts/libs/common.sh /scripts/libs/log.sh \
-    /scripts/purge-all-data-and-shutdown.sh /scripts/remove-user.sh /scripts/upgrade-packages.sh; do
+    /scripts/purge-all-data-and-shutdown.sh /scripts/remove-user.sh /scripts/upgrade-packages.sh \
+    /etc/nginx/domains/default.conf /etc/nginx/public/proxies/websocket.conf /etc/nginx/public/ssls/example.conf \
+    /etc/apparmor.d/usr.sbin.nginx /usr/lib/nginx/build-info /usr/lib/nginx/modules/ngx_http_geoip2_module.so \
+    /usr/lib/nginx/modules/ngx_stream_geoip2_module.so /usr/local/sbin/update-cloudflare-nginx \
+    /etc/fail2ban/jail.d/10-linux-configs-services.local /etc/nginx.bak /etc/nginx.bak.[0-9]*; do
     [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
 done
+if grep -rqs '^[[:space:]]*include[[:space:]]\+public/proxies/websocket\.conf;' /etc/nginx/domains; then
+    out+='a site in /etc/nginx/domains still includes public/proxies/websocket.conf'$'\n'
+fi
 if grep -qs '^[^#]*ensure-ssh-host-keys\.sh' /etc/rc.local; then
     out+='/etc/rc.local still runs /scripts/ensure-ssh-host-keys.sh'$'\n'
 fi
@@ -269,7 +276,3 @@ for name in 7zz 7zzs shfmt ldu git-deep-gc; do
     [[ -x "/usr/local/bin/${name}" ]] || out+="missing: /usr/local/bin/${name}"$'\n'
 done
 report 'commands installed' "${out}"
-
-# Not a failure: the legacy jail file stays until nginx is migrated.
-legacy_jails='/etc/fail2ban/jail.d/10-linux-configs-services.local'
-[[ ! -e "${legacy_jails}" ]] || printf 'INFO     legacy Fail2Ban jail file still in use: %s\n' "${legacy_jails}"

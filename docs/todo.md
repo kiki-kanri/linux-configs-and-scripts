@@ -9,12 +9,9 @@
 - [ ] `bunfig.toml` 的 `minimumReleaseAgeExcludes` 中 `@kikiutils/eslint-config` 標有 `TODO: remove it`：不再需要即時取用新版時刪除。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
-- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert/index.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令。
+- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert/index.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令、`scripts/cleanup/nginx-*.ts`（需舊版 nginx 主機，於 `install/nginx.ts` 前後各跑）。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert/index.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
 - [ ] `scripts/issue/acme-cert/index.ts` 每次都從 `scripts/issue/acme-cert/ssl.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋；該檔很少手動改，有需要時再決定是否只在不存在時產生。
-- [ ] nginx 既有主機的 cleanup（尚未寫，`scripts/install/nginx.ts` 在這些主機上跑之前要先有）：預設 server 已從 `domains/default.conf` 搬到 `conf.d/default-servers.conf`；既有主機的舊檔要由 `scripts/cleanup/` 項目移除，否則兩份 `default_server` 會讓 nginx 啟動失敗。同一項目順手移除已無用的 `/etc/nginx/public/ssls/example.conf`（範本已搬到 `scripts/issue/acme-cert/ssl.conf`）。
-- [ ] nginx 既有主機的 cleanup（同上）：`public/proxies/websocket.conf` 已併入 `default.conf` 與 `default-no-host.conf`。既有主機要由 `scripts/cleanup/` 項目先刪掉各 site 檔（`/etc/nginx/domains/` 下）的 `include public/proxies/websocket.conf;` 再移除舊檔：只同步新檔而不刪 include 會讓 `Upgrade`／`Connection` 送兩次，只刪舊檔則 `nginx -t` 失敗。
-- [ ] nginx 既有主機的 cleanup（同上）：舊版的 AppArmor profile（`/etc/apparmor.d/usr.sbin.nginx`，新版不做 AppArmor，留著會繼續套在新 binary 上）、GeoIP2 模組檔（`/usr/lib/nginx/modules/`）與 `libmaxminddb0`、`/etc/nginx.bak*`、`/usr/lib/nginx/build-info`、`/usr/local/sbin/update-cloudflare-nginx`（新檔名有 `.sh`）、舊版 Fail2Ban 產生的 `/etc/fail2ban/jail.d/10-linux-configs-services.local`（刪掉後 `scripts/check-cleanup.sh` 結尾對它的 INFO 一併移除）。舊腳本在 git 歷史的 `olds/toolkit/`。
 - [ ] nginx：arm64 未支援（建置旗標只在 x86-64 驗證過）；有機器可驗證時再加。
 - [ ] nginx：systemd unit 的沙箱選項（`ProtectSystem` 等）未加，需逐項實測。
 - [ ] nginx：Ubuntu 26.10 借用 26.04（`resolute`）的 apt.llvm.org 來源；apt.llvm.org 有 `stonking` 後移除 `scripts/install/nginx.ts` 的 `llvmCodename` 對照。
