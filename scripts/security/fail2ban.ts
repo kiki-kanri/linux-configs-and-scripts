@@ -13,12 +13,12 @@ import {
     run,
 } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
+import { readSshdConfig } from '../libs/sshd';
 import {
     assertRoot,
     readSupportedOsRelease,
 } from '../libs/system';
 
-const sshdPath = new Path('/usr/sbin/sshd');
 const sshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
 
 new Command().description('Installs Fail2Ban with the sshd and recidive jails.').parse();
@@ -26,9 +26,9 @@ new Command().description('Installs Fail2Ban with the sshd and recidive jails.')
 async function buildSshdJail() {
     // The effective configuration covers Include directives; ListenAddress lines carry every listening port, including
     // ports set there instead of with Port.
-    const { stdout } = await execaParsed`${sshdPath.value} -T`;
-    const ports = [...new Set([...stdout.matchAll(/^listenaddress .*:(\d+)$/gim)].map((match) => match[1]!))];
-    if (!ports.length) throw new Error(`No listening port found in the output of ${sshdPath.value} -T; check the sshd configuration.`);
+    const addresses = (await readSshdConfig()).get('listenaddress') ?? [];
+    const ports = [...new Set(addresses.flatMap((address) => /:(\d+)$/.exec(address)?.[1] ?? []))];
+    if (!ports.length) throw new Error('No listening port found in the output of sshd -T; check the sshd configuration.');
     return `[sshd]\nenabled = true\nport = ${ports.join(',')}\nbackend = systemd\nmode = aggressive\n`;
 }
 

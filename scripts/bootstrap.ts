@@ -9,6 +9,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import {
     execaParsed,
     run,
+    runScript,
 } from './libs/exec';
 import { replaceFile } from './libs/fs';
 import { resolveValue } from './libs/prompt';
@@ -17,14 +18,7 @@ import {
     isProxmox,
 } from './libs/system';
 
-const scriptsDir = new Path(import.meta.dir);
-
 new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname and the sshd settings. Safe to rerun: every step brings the host to the same state.').parse();
-
-async function runScript(script: string, ...args: string[]) {
-    logger.info(`Running ${script}...`);
-    await run`${process.execPath} ${scriptsDir.join(script).value} ${args}`;
-}
 
 function validateHostname(value: string) {
     // Dots too: a host may carry its fully qualified name, and the one it has now is the default.
@@ -70,16 +64,18 @@ if (!proxmox) {
     }
 }
 
+// The hosts have no IPv6 connectivity, and the rules UFW would add for it are never the ones looked at. Before
+// ssh.ts, which adds the sshd port rule: a v6 rule would be left behind otherwise. Enabling UFW is left to the
+// administrator.
+const ufwDefaultsPath = new Path('/etc/default/ufw');
+const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
+const updatedUfwDefaults = ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no');
+if (updatedUfwDefaults !== ufwDefaults) await replaceFile(ufwDefaultsPath, updatedUfwDefaults);
+
 // The nodes of a cluster reach one another as root over SSH on port 22, for migrations among other things.
 if (proxmox) logger.warn('On a Proxmox VE cluster node, keep sshd on port 22 and root login allowed.');
 // Asks for the port and the login settings itself, with what sshd uses now as the defaults.
 await runScript('security/ssh.ts');
-
-// The hosts have no IPv6 connectivity, and the rules UFW would add for it are never the ones looked at. ssh.ts has
-// allowed the sshd port; enabling UFW is left to the administrator.
-const ufwDefaultsPath = new Path('/etc/default/ufw');
-const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
-if (/^IPV6=yes$/m.test(ufwDefaults)) await replaceFile(ufwDefaultsPath, ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no'));
 
 await runScript('system/shell.ts', '--yes');
 await runScript('security/js-package-managers.ts', '--yes');

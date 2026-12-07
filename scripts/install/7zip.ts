@@ -39,7 +39,6 @@ logger.info(`Downloading 7-Zip ${release.tag_name} for Linux ${arch}...`);
 const archive = await downloadGithubReleaseAsset(release, filename);
 
 // Extracted next to the install directory so the swap is a rename on one filesystem.
-await installDir.parent.mkdir({ recursive: true });
 const stagingDir = new Path(await mkdtemp(`${installDir.value}.tmp-`));
 try {
     const archivePath = stagingDir.join(filename);
@@ -66,6 +65,5 @@ try {
     });
 }
 
-await paths.system.localBin.mkdir({ recursive: true });
 for (const binary of binaries) await replaceSymlink(paths.system.localBin.join(binary), installDir.join(binary));
 logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);

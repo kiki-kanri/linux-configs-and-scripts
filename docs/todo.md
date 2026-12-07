@@ -2,10 +2,11 @@
 
 ## 從 olds/ 改寫
 
-- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/files/scripts/create-user.sh`（改寫為 `scripts/system/add-user.ts`，連同它的 `libs/`）優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
-- [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪，遷移檢查用的 `scripts/check-cleanup.sh` 也刪。刪 `scripts/cleanup/sshd-config.ts` 時，`scripts/security/ssh.ts` 驗證 port 的去重（`new Set`）一起拿掉。
-- [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告、`get.docker.com` 的註解，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
-- [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定。
+- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/files/scripts/create-user.sh`（改寫為 `scripts/system/add-user.ts`）優先，其次 `toolkit/install/*`、`toolkit/{security,service}`、`others/`；`libs/` 在沒有剩餘腳本引用後刪。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
+- [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪，遷移檢查用的 `scripts/check-cleanup.sh` 也刪，並刪 `.editorconfig` 中只對應 `scripts/cleanup/shell-files/` 的 `*.bash`、`*.bashrc`、`*.profile`、`profile`。刪 `scripts/cleanup/sshd-config.ts` 時，`scripts/security/ssh.ts` 驗證 port 的去重（`new Set`）一起拿掉。
+- [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
+- [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定，以及 `package.json` lint scripts 的 `--exclude olds`。
+- [ ] `bunfig.toml` 的 `minimumReleaseAgeExcludes` 中 `@kikiutils/eslint-config` 標有 `TODO: remove it`：不再需要即時取用新版時刪除。
 - [ ] README：`olds/README.md` 的 nginx「只允許 Cloudflare」說明，隨 nginx 腳本改寫時搬到根目錄 `README.md` 並更新路徑。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。

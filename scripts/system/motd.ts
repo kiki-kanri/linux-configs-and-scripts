@@ -15,7 +15,6 @@ import { assertRoot } from '../libs/system';
 
 const motdDir = new Path('/etc/update-motd.d');
 const keep = new Set([
-    '9999-cat',
     // Print only when a fsck or reboot is pending, e.g. after a kernel update.
     '98-fsck-at-reboot',
     '98-reboot-required',
@@ -51,7 +50,7 @@ for (const name of (await motdDir.readdir()).sort()) {
     await execa`dpkg-statoverride --update --add root root 0644 ${script.value}`;
 }
 
-// Ubuntu: the news script is now skipped at login, but its timer would still fetch the news from Canonical.
+// Ubuntu: the statoverride hides 50-motd-news, but its timer still fetches from Canonical.
 if (await new Path('/usr/lib/systemd/system/motd-news.timer').exists()) await run`systemctl disable --now motd-news.timer`;
 
 logger.success('MOTD configured.');

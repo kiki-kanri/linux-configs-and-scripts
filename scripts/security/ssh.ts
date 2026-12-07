@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/security/ssh.ts [options]
+// Usage: sudo scripts/kit/run.sh scripts/security/ssh.ts [--port <port>] [--permit-root-login <mode>] [--password-authentication <yes|no>]
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
@@ -9,11 +9,9 @@ import {
     execaParsed,
     run,
 } from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
+import { replaceFile } from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
+import { readSshdConfig } from '../libs/sshd';
 import { assertRoot } from '../libs/system';
 
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file
@@ -35,23 +33,6 @@ const options = new Command()
     .parse()
     .opts();
 
-async function readEffectiveConfig() {
-    const settings = new Map<string, string[]>();
-    const { stdout } = await execaParsed`sshd -T`;
-    for (const line of stdout.split('\n')) {
-        const [key, ...values] = line.split(' ');
-        settings.set(
-            key!,
-            [
-                ...settings.get(key!) ?? [],
-                values.join(' '),
-            ],
-        );
-    }
-
-    return settings;
-}
-
 async function restartSshd(usesSocket: boolean) {
     if (!usesSocket) return await run`systemctl restart ssh.service`;
     await run`systemctl daemon-reload`;
@@ -71,10 +52,7 @@ function validatePort(value: string) {
 assertRoot();
 await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
 await run`systemctl enable ssh-host-keys.service`;
-// sshd refuses even to print or check its configuration without this directory. On Ubuntu, where a socket starts
-// sshd, it only appears with the first connection, which a host set up from its console has not had.
-await makeDirectory(new Path('/run/sshd'), 0o755);
-const current = await readEffectiveConfig();
+const current = await readSshdConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a
 // restart that fails leaves the unit failed, and the rollback has to restart that same unit.
 const usesSocket = (await execaParsed({ reject: false })`systemctl is-active ssh.socket`).stdout === 'active';
@@ -136,7 +114,7 @@ try {
     // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well.
     // Temporary: a host not yet through cleanup/sshd-config.ts still has the same Port line in its main file, which
     // sshd reports a second time.
-    const ports = [...new Set((await readEffectiveConfig()).get('port'))];
+    const ports = [...new Set((await readSshdConfig()).get('port'))];
     if (ports.length !== 1 || ports[0] !== port) {
         throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port. Remove that line, then rerun.`);
     }

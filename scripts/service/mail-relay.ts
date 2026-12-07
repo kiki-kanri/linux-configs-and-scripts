@@ -1,92 +1,77 @@
 // Usage: sudo scripts/kit/run.sh scripts/service/mail-relay.ts <install|apply|add-domain|check>
 
 import {
-    createPublicKey,
-    generateKeyPairSync,
-} from 'node:crypto';
-import {
     resolve4,
     resolve6,
     resolveMx,
-    resolveTxt,
 } from 'node:dns/promises';
-import { once } from 'node:events';
-import { createConnection } from 'node:net';
 
 import { Command } from '@commander-js/extra-typings';
 import {
     confirm,
     input,
-    password,
 } from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
-import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 import {
     difference,
-    groupBy,
     minBy,
-    takeWhile,
-    uniq,
 } from 'es-toolkit';
 import { execa } from 'execa';
 import ipaddr from 'ipaddr.js';
-import {
-    objectEntries,
-    objectKeys,
-    objectValues,
-} from 'ts-extras';
+import { objectKeys } from 'ts-extras';
 
 import { updateAptIndex } from '../libs/apt';
-import type {
-    CloudflareRecord,
-    CloudflareZone,
-    DnsRecordSet,
-} from '../libs/cloudflare';
 import {
-    findCloudflareZone,
-    findCloudflareZoneName,
     listCloudflareRecords,
-    readTxtContent,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
-import { isDomain } from '../libs/domain';
 import { run } from '../libs/exec';
+import { replaceFile } from '../libs/fs';
 import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
+    addSenderAddress,
+    connectCloudflare,
+    dmarcRecord,
+    getDomainRecords,
+    getRelayRecords,
+    getSpfTerms,
+    getTxtRecords,
+    logDnsRecords,
+    mergeDmarcPolicy,
+    mergeDomainRecords,
+    offerApexBlock,
+    parseTags,
+    publishOnCloudflare,
+} from '../libs/mail-relay/dns';
+import {
+    applyRelay,
+    assertDomain,
+    assertSenderDomain,
+    canConnect,
+    domainsPath,
+    findDkimKey,
+    getPostfixSettings,
+    getRelayHostname,
+    keysDir,
+    listDkimKeyFiles,
+    mainCfPath,
+    milterPort,
+    networksPath,
+    postconf,
+    readNetworks,
+    readSenderDomains,
+    relayConfPath,
+} from '../libs/mail-relay/relay';
 import { assertRoot } from '../libs/system';
-
-type DnsRecord = [type: DnsRecordSet['type'], name: string, value: string];
-type DomainRecords = [spf: DnsRecord, dkim: DnsRecord, dmarc: DnsRecord];
-
-interface DkimKey {
-    domain: string;
-    path: Path;
-    selector: string;
-}
-
-const postfixDir = new Path('/etc/postfix');
-const mainCfPath = postfixDir.join('main.cf');
-const networksPath = postfixDir.join('allowed_networks');
-const domainsPath = postfixDir.join('allowed_sender_domains');
-const senderAccessPath = postfixDir.join('sender_access');
-const opendkimDir = new Path('/etc/opendkim');
-const relayConfPath = opendkimDir.join('relay.conf');
-const keysDir = opendkimDir.join('keys');
-const milterPort = 8891;
-const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
-const noMailSpfRecord = 'v=spf1 -all';
 
 async function addDomain(domain: string, newKey = false) {
     const hostname = await getRelayHostname();
     assertSenderDomain(domain, hostname);
     // Validate both lists first, so a typo fails before the domain is allowed or its key replaced.
     await readNetworks();
-    await readSenderDomains(hostname);
-    if ((await readList(domainsPath)).includes(domain)) {
+    const domains = await readSenderDomains(hostname);
+    if (domains.includes(domain)) {
         logger.info(`${domain} is already allowed.`);
     } else {
         const config = await domainsPath.readFile('utf8');
@@ -140,105 +125,6 @@ async function addDomain(domain: string, newKey = false) {
     if (domain !== zone.name) await offerApexBlock(zone);
 }
 
-async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: string) {
-    // A wildcard stops matching a name once it has records of its own, such as the TXT records just published, so only
-    // the name's own records count.
-    const addressTypes = [
-        'A',
-        'AAAA',
-        'CNAME',
-        'MX',
-    ];
-
-    if ((await listCloudflareRecords(zone, domain)).some((record) => addressTypes.includes(record.type))) return;
-    const [address] = await resolve4(hostname).catch(() => []);
-    if (!address) return;
-    // It only has to resolve; unlike the relay hostname, nothing connects to it for mail.
-    // TODO: a name that a wildcard A, CNAME or MX served before the TXT records were published now points at the relay
-    // instead; copy the wildcard's records once a sender domain also hosts a site or receives mail.
-    await replaceCloudflareRecords(
-        zone,
-        [
-            {
-                contents: [address],
-                name: domain,
-                proxied: true,
-                type: 'A',
-            },
-        ],
-    );
-
-    logger.info(`${domain} had no address or MX record, which receivers commonly reject; added a proxied A record to ${address}.`);
-}
-
-async function applyRelay(hostname: string, action: 'reload-or-restart' | 'restart' = 'reload-or-restart') {
-    const networks = await readNetworks();
-    const domains = await readSenderDomains(hostname);
-    if (domains.length === 0) logger.warn('No sender domains are allowed, so the relay rejects all mail; add one with add-domain.');
-
-    const keys = await Array.fromAsync(domains, ensureDkimKey);
-    // Also repairs a key left root-owned by an interrupted run.
-    if (keys.length > 0) await chown('opendkim:opendkim', ...keys.map((key) => key.path));
-    await writeTable(senderAccessPath, domains.map((domain) => `${domain} OK`), 0o644, 'root:root');
-    await writeTable(
-        opendkimDir.join('KeyTable'),
-        keys.map((key) => `${key.selector}._domainkey.${key.domain} ${key.domain}:${key.selector}:${key.path.value}`),
-        0o640,
-        'root:opendkim',
-    );
-
-    await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, 'root:opendkim');
-    await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
-
-    await run`systemctl ${action} opendkim`;
-    for (let attempt = 0; !await canConnect('127.0.0.1', milterPort, 500); attempt++) {
-        if (attempt === 20) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
-        await Bun.sleep(500);
-    }
-
-    // main.cf goes last: new smtpd processes read it without a reload, so the sender map and the milter must be ready.
-    const listenersBefore = await postconf('-h', 'inet_interfaces', 'inet_protocols');
-    await postconf('-e', ...objectEntries(getPostfixSettings(networks)).map(([name, value]) => `${name}=${value}`));
-    await run`postfix check`;
-    // Listener changes take effect only on a restart.
-    const postfixAction = await postconf('-h', 'inet_interfaces', 'inet_protocols') === listenersBefore ? action : 'restart';
-    await run`systemctl ${postfixAction} postfix`;
-    return keys;
-}
-
-function assertDomain(value: string) {
-    if (!isDomain(value)) throw new Error(`Invalid domain: ${value}.`);
-}
-
-// Postfix parses addresses with inet_pton, so leading zeros are rejected, and refuses CIDR entries with host bits set.
-function assertNetwork(value: string) {
-    const cidr = value.includes('/') ? value : `${value}/32`;
-    if (!ipaddr.IPv4.isValidCIDRFourPartDecimal(cidr)) throw new Error(`Invalid IPv4 address or CIDR in ${networksPath.value}: ${value}.`);
-    if (!cidr.startsWith(`${ipaddr.IPv4.networkAddressFromCIDR(cidr).toString()}/`)) throw new Error(`${value} in ${networksPath.value} has host bits set; use the network address.`);
-}
-
-function assertSenderDomain(domain: string, hostname: string) {
-    assertDomain(domain);
-    if (domain === hostname) throw new Error(`The relay hostname ${hostname} cannot be used as a sender domain.`);
-}
-
-async function canConnect(host: string, port: number, timeout: number) {
-    const socket = createConnection({
-        family: 4,
-        host,
-        port,
-    });
-
-    try {
-        await once(socket, 'connect', { signal: AbortSignal.timeout(timeout) });
-        return true;
-    } catch {
-        return false;
-    } finally {
-        socket.destroy();
-    }
-}
-
 async function check() {
     let failures = 0;
     const fail = (message: string) => {
@@ -252,11 +138,10 @@ async function check() {
 
     const hostname = await getRelayHostname();
     const addresses = await resolve4(hostname).catch(() => []);
-    const relayRecords = getRelayRecords(hostname, addresses);
     if (addresses.length === 0) fail(`${hostname} has no A record.`);
     const relayTerms = await getSpfTerms(hostname);
     if (!relayTerms || !addresses.every((address) => relayTerms.includes(`ip4:${address}`) || relayTerms.includes(`ip4:${address}/32`))) {
-        fail(`${hostname} needs one SPF record covering its A record, such as: ${relayRecords.at(-1)![2]}`);
+        fail(`${hostname} needs one SPF record covering its A record, such as: ${getRelayRecords(hostname, addresses).at(-1)![2]}`);
     }
 
     for (const domain of await readSenderDomains(hostname)) {
@@ -305,182 +190,6 @@ async function check() {
     logger.success('All checks passed.');
 }
 
-async function chown(owner: string, ...paths: Path[]) {
-    await execa`chown ${owner} ${paths.map((path) => path.value)}`;
-}
-
-async function connectCloudflare(name: string): Promise<CloudflareZone | undefined> {
-    if (!process.stdin.isTTY) return;
-    const zoneName = await findCloudflareZoneName(name);
-    if (!zoneName) return;
-    const token = process.env.CF_Token || await password({
-        mask: true,
-        message: `${zoneName} is on Cloudflare. API token with DNS Edit to publish the records (Enter to skip)`,
-    });
-
-    if (!token) return;
-    const zone = await findCloudflareZone(token, name);
-    if (zone) return zone;
-    const id = await input({ message: `Zone ID for ${name}; the token cannot list zones (Enter to skip)` });
-    if (!id) return;
-    return {
-        id,
-        name: zoneName,
-        token,
-    };
-}
-
-async function ensureDkimKey(domain: string): Promise<DkimKey> {
-    const existing = await findDkimKey(domain);
-    if (existing) return existing;
-
-    logger.info(`Generating the DKIM key for ${domain}...`);
-    const { privateKey, publicKey } = generateKeyPairSync(
-        'rsa',
-        {
-            modulusLength: 2048,
-            privateKeyEncoding: {
-                format: 'pem',
-                type: 'pkcs8',
-            },
-            publicKeyEncoding: {
-                format: 'der',
-                type: 'spki',
-            },
-        },
-    );
-
-    // A selector derived from the key gives a replacement key a new DNS name, so no resolver serves the old key cached
-    // under it.
-    const selector = `k${cryptoSha256(publicKey).slice(0, 8)}`;
-    const dir = keysDir.join(domain);
-    const path = dir.join(`${selector}.private`);
-    await makeDirectory(dir, 0o750);
-
-    // Root keeps the directories, so OpenDKIM cannot redirect a path that root later changes ownership through.
-    await chown('root:opendkim', keysDir, dir);
-    await replaceFile(path, privateKey, 0o600);
-    return {
-        domain,
-        path,
-        selector,
-    };
-}
-
-async function findDkimKey(domain: string): Promise<DkimKey | undefined> {
-    const dir = keysDir.join(domain);
-    const keys = await listDkimKeyFiles(domain);
-    if (keys.length > 1) throw new Error(`${dir.value} holds several DKIM keys (${keys.join(', ')}); keep only the one published in DNS.`);
-    if (!keys[0]) return;
-    return {
-        domain,
-        path: dir.join(keys[0]),
-        selector: new Path(keys[0]).stem,
-    };
-}
-
-async function getDomainRecords(key: DkimKey, hostname: string): Promise<DomainRecords> {
-    return [
-        [
-            'TXT',
-            key.domain,
-            `v=spf1 include:${hostname} -all`,
-        ],
-        [
-            'TXT',
-            `${key.selector}._domainkey.${key.domain}`,
-            `v=DKIM1; k=rsa; p=${await readDkimPublicKey(key)}`,
-        ],
-        [
-            'TXT',
-            `_dmarc.${key.domain}`,
-            dmarcRecord,
-        ],
-    ];
-}
-
-function getPostfixSettings(networks: string[]): Record<string, string> {
-    return {
-        compatibility_level: '3.6',
-        myorigin: '$myhostname',
-        smtpd_banner: '$myhostname ESMTP',
-        // Who may connect is up to the firewall; mynetworks decides who may send.
-        inet_interfaces: 'all',
-        // Mail sent over IPv6 would leave from an address outside the relay's SPF record.
-        inet_protocols: 'ipv4',
-        relayhost: '',
-        // No inbound or local delivery.
-        mydestination: '$myhostname, localhost',
-        local_transport: 'discard:',
-        local_recipient_maps: '',
-        alias_maps: '',
-        alias_database: '',
-        relay_domains: '',
-        // Local sendmail(1) submissions (cron, system notifications) are refused.
-        authorized_submit_users: '',
-        mynetworks: networks.join(' '),
-        smtpd_client_restrictions: 'permit_mynetworks, reject',
-        smtpd_relay_restrictions: 'permit_mynetworks, reject',
-        smtpd_sender_restrictions: `check_sender_access texthash:${senderAccessPath.value}, reject`,
-        // Sender domains match exactly; subdomains must be listed separately.
-        parent_domain_matches_subdomains: '',
-        smtpd_data_restrictions: 'reject_unauth_pipelining',
-        smtpd_helo_required: 'yes',
-        disable_vrfy_command: 'yes',
-        message_size_limit: '26214400',
-        // Clients are LAN services; a self-signed certificate would make clients such as Nodemailer fail STARTTLS
-        // verification by default.
-        smtpd_tls_security_level: 'none',
-        smtputf8_enable: 'no',
-        smtp_tls_security_level: 'may',
-        smtp_tls_CApath: '/etc/ssl/certs',
-        smtp_tls_loglevel: '1',
-        smtp_destination_concurrency_limit: '5',
-        smtp_header_checks: 'regexp:/etc/postfix/smtp_header_checks',
-        maximal_queue_lifetime: '1d',
-        bounce_queue_lifetime: '1h',
-        delay_warning_time: '0',
-        smtpd_milters: `inet:127.0.0.1:${milterPort}`,
-        // Ask the SMTP client to retry if OpenDKIM is down.
-        milter_default_action: 'tempfail',
-        // Converting 8-bit bodies for a server without 8BITMIME would break the DKIM body hash.
-        disable_mime_output_conversion: 'yes',
-    };
-}
-
-async function getRelayHostname() {
-    return (await postconf('-h', 'myhostname')).toLowerCase();
-}
-
-function getRelayRecords(hostname: string, addresses: string[]): DnsRecord[] {
-    const shown = addresses.length > 0 ? addresses : ['<public IPv4>'];
-    return [
-        ...shown.map((address): DnsRecord => [
-            'A',
-            hostname,
-            address,
-        ]),
-        [
-            'TXT',
-            hostname,
-            `v=spf1 ${shown.map((address) => `ip4:${address}`).join(' ')} -all`,
-        ],
-    ];
-}
-
-/** The terms of the name's only SPF record before its all mechanism, or undefined without exactly one record. */
-async function getSpfTerms(name: string) {
-    const records = (await getTxtRecords(name)).filter((record) => /^v=spf1(?: |$)/i.test(record));
-    if (records.length !== 1) return;
-    const terms = records[0]!.toLowerCase().split(/\s+/).slice(1);
-    return takeWhile(terms, (term) => !/^[+?~-]?all$/.test(term)).map((term) => term.replace(/^\+/, ''));
-}
-
-async function getTxtRecords(name: string) {
-    const records = await resolveTxt(name).catch(() => []);
-    return records.map((chunks) => chunks.join(''));
-}
-
 async function install(hostnameOption?: string) {
     const configuredHostname = await mainCfPath.exists() ? await postconf('-nh', 'myhostname') : '';
     const hostname = (hostnameOption ?? configuredHostname).toLowerCase();
@@ -499,7 +208,7 @@ async function install(hostnameOption?: string) {
     if (!await mainCfPath.exists()) await replaceFile(mainCfPath, '', 0o644);
     await postconf('-e', `myhostname=${hostname}`);
     await installConf('etc/postfix/smtp_header_checks', 0o644);
-    await installConf(relayConfPath.value.slice(1), 0o644);
+    await installConf('etc/opendkim/relay.conf', 0o644);
     await installConf('etc/systemd/system/opendkim.service.d/zz-postfix-relay.conf', 0o644);
     if (!await networksPath.exists()) {
         await replaceFile(
@@ -526,7 +235,6 @@ async function install(hostnameOption?: string) {
     // Restart OpenDKIM with the new socket once apply has written the tables the relay configuration opens, and
     // Postfix because an earlier failed install can have left it on listeners that only a restart replaces.
     await applyRelay(hostname, 'restart');
-    // Enabled only now: after a failed first install, Postfix would boot with its defaults and no sender restriction.
     await run`systemctl enable opendkim postfix`;
 
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
@@ -547,221 +255,8 @@ async function install(hostnameOption?: string) {
     logger.info(`Allow clients in ${networksPath.value}, then add sender domains with add-domain.`);
 }
 
-async function listDkimKeyFiles(domain: string) {
-    const dir = keysDir.join(domain);
-    return await dir.exists() ? (await dir.readdir()).filter((name) => name.endsWith('.private')) : [];
-}
-
-function logDnsRecords(records: DnsRecord[]) {
-    const nameWidth = Math.max(...records.map(([, name]) => name.length));
-    for (const [
-        type,
-        name,
-        value,
-    ] of records) logger.info(`${type.padEnd(4)} ${name.padEnd(nameWidth)}  ${value}`);
-}
-
-/** Keeps the record's other tags, such as the report addresses; a record that already has the policy is returned as is. */
-function mergeDmarcPolicy(record: string) {
-    const tags = parseTags(record);
-    if (tags.get('p') === 'reject' && tags.get('adkim') === 's' && tags.get('aspf') === 's') return record;
-    for (const tag of [
-        'v',
-        'p',
-        'adkim',
-        'aspf',
-    ]) tags.delete(tag);
-
-    return [
-        'v=DMARC1',
-        'p=reject',
-        ...[...tags].map(([tag, value]) => `${tag}=${value}`),
-        'adkim=s',
-        'aspf=s',
-    ].join('; ');
-}
-
-/**
- * A sender domain's SPF and DMARC records may already serve other senders, so the relay is merged into them instead of
- * replacing them. Changing or adding the DMARC policy of a domain with other senders is the operator's call.
- */
-async function mergeDomainRecords(
-    zone: CloudflareZone,
-    [
-        spf,
-        dkim,
-        dmarc]:
-    DomainRecords,
-    hostname: string,
-) {
-    const domain = spf[1];
-    const records: DnsRecord[] = [dkim];
-    const domainRecords = await listCloudflareRecords(zone, domain);
-    const spfRecords = domainRecords.filter((record) => record.type === 'TXT').map((record) => readTxtContent(record.content)).filter((content) => /^v=spf1(?: |$)/i.test(content));
-    if (spfRecords.length > 1) logger.warn(`${domain} has several SPF records, which receivers reject; merge them into one that includes ${hostname}.`);
-    else {
-        const merged = spfRecords[0] ? mergeSpfInclude(spfRecords[0], hostname) : spf[2];
-        if (merged !== spfRecords[0]) {
-            records.push([
-                'TXT',
-                domain,
-                merged,
-            ]);
-        }
-    }
-
-    const dmarcRecords = (await listCloudflareRecords(zone, dmarc[1], 'TXT')).map((record) => readTxtContent(record.content)).filter((content) => /^v=DMARC1/i.test(content));
-    if (dmarcRecords.length > 1) {
-        logger.warn(`${dmarc[1]} has several DMARC records, which receivers ignore; keep one: ${dmarc[2]}`);
-        return records;
-    }
-
-    const [current] = dmarcRecords;
-    const merged = current ? mergeDmarcPolicy(current) : dmarc[2];
-    const hasOtherSenders = spfRecords.some((record) => record !== spf[2]) || domainRecords.some((record) => record.type === 'MX' && record.content !== '.');
-    if (merged === current) return records;
-    const publish = (!current && !hasOtherSenders) || await confirm({
-        default: false,
-        message: `${domain} ${current ? `publishes the DMARC record "${current}"` : 'has an MX record or other SPF senders, and no DMARC record'}. Publish "${merged}"? Mail from its other senders is then rejected unless it passes strict SPF or DKIM alignment`,
-    });
-
-    if (publish) {
-        records.push([
-            'TXT',
-            dmarc[1],
-            merged,
-        ]);
-    } else logger.warn(`Left ${dmarc[1]} unchanged; check fails until it publishes: ${merged}`);
-
-    return records;
-}
-
-// SPF's limit of 10 DNS lookups is not counted; an existing record close to it needs the operator's review.
-function mergeSpfInclude(record: string, hostname: string) {
-    const terms = record.split(/\s+/);
-    const allIndex = terms.findIndex((term) => /^(?:[+?~-]?all|redirect=.*)$/i.test(term));
-    const end = allIndex === -1 ? terms.length : allIndex;
-    // An include after the all mechanism is never evaluated.
-    if (terms.slice(0, end).some((term) => term.replace(/^\+/, '').toLowerCase() === `include:${hostname}`)) return record;
-    terms.splice(end, 0, `include:${hostname}`);
-    return terms.join(' ');
-}
-
-/**
- * Offers to publish a no-mail SPF record and the DMARC policy for the zone apex, so mail spoofing it is rejected while
- * the senders use subdomains. Nothing is removed; an apex that handles its own mail is left alone.
- */
-async function offerApexBlock(zone: CloudflareZone) {
-    // The zone's current records, not a resolver's possibly cached or failed answer, decide what may be replaced.
-    const apex = zone.name;
-    const apexRecords = await listCloudflareRecords(zone, apex);
-    const spf = apexRecords.filter((record) => record.type === 'TXT' && /^v=spf1/i.test(readTxtContent(record.content)));
-    const dmarc = (await listCloudflareRecords(zone, `_dmarc.${apex}`, 'TXT')).filter((record) => /^v=DMARC1/i.test(readTxtContent(record.content)));
-    const isBlocked = (records: CloudflareRecord[], value: string) => records.length === 1 && readTxtContent(records[0]!.content) === value;
-    if (isBlocked(spf, noMailSpfRecord) && isBlocked(dmarc, dmarcRecord)) return;
-    if (apexRecords.some((record) => record.type === 'MX' && record.content !== '.') || spf.some((record) => readTxtContent(record.content) !== noMailSpfRecord)) {
-        logger.info(`${apex} has MX or SPF records of its own mail, so blocking mail sent as it is not offered.`);
-        return;
-    }
-
-    const block = await confirm({
-        default: false,
-        message: `Block mail sent as @${apex}? Publishes "${noMailSpfRecord}" and, at _dmarc.${apex}, "${dmarcRecord}", which subdomains without their own DMARC record inherit`,
-    });
-
-    if (!block) return;
-    await replaceCloudflareRecords(
-        zone,
-        [
-            {
-                contentPrefix: 'v=spf1',
-                contents: [noMailSpfRecord],
-                name: apex,
-                type: 'TXT',
-            },
-            {
-                contentPrefix: 'v=DMARC1',
-                contents: [dmarcRecord],
-                name: `_dmarc.${apex}`,
-                type: 'TXT',
-            },
-        ],
-    );
-
-    logger.success(`${apex} publishes "${noMailSpfRecord}" and _dmarc.${apex} publishes "${dmarcRecord}".`);
-}
-
-function parseTags(record: string) {
-    const tags = new Map<string, string>();
-    for (const tag of record.split(';')) {
-        const equals = tag.indexOf('=');
-        if (equals !== -1) tags.set(tag.slice(0, equals).trim(), tag.slice(equals + 1).trim());
-    }
-
-    return tags;
-}
-
-async function postconf(...args: string[]) {
-    return (await execa`postconf ${args}`).stdout;
-}
-
-async function publishOnCloudflare(zone: CloudflareZone, records: DnsRecord[]) {
-    const sets = objectValues(groupBy(records, ([type, name]) => `${type} ${name}`)).map((group): DnsRecordSet => {
-        const [
-            type,
-            name,
-            value,
-        ] = group[0]!;
-
-        return {
-            // Other TXT records on the same name, such as site verifications, are left alone.
-            contentPrefix: /^v=[^;\s]+/i.exec(value)?.[0],
-            contents: group.map((record) => record[2]),
-            name,
-            type,
-        };
-    });
-
-    await replaceCloudflareRecords(zone, sets);
-    logger.success(`Published the records on Cloudflare (${zone.name}); run check once they resolve.`);
-}
-
-async function readDkimPublicKey(key: DkimKey) {
-    return createPublicKey(await key.path.readFile('utf8')).export({
-        format: 'der',
-        type: 'spki',
-    }).toString('base64');
-}
-
-async function readList(path: Path) {
-    const entries = (await path.readFile('utf8'))
-        .split('\n')
-        .map((line) => line.replace(/#.*/, '').trim().toLowerCase())
-        .filter(Boolean);
-
-    return uniq(entries);
-}
-
-async function readNetworks() {
-    const networks = await readList(networksPath);
-    if (networks.length === 0) throw new Error(`${networksPath.value} lists no networks; add the clients that send through this relay.`);
-    networks.forEach(assertNetwork);
-    return networks;
-}
-
-async function readSenderDomains(hostname: string) {
-    const domains = await readList(domainsPath);
-    for (const domain of domains) assertSenderDomain(domain, hostname);
-    return domains;
-}
-
-async function writeTable(path: Path, lines: string[], mode: number, owner: string) {
-    await replaceFile(path, lines.map((line) => `${line}\n`).join(''), mode);
-    await chown(owner, path);
-}
-
 const program = new Command()
-    .description('A send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient\'s MX, and every allowed sender domain is signed with its own DKIM key. Each domain\'s SPF includes the relay hostname\'s record.')
+    .description('Runs a send-only SMTP relay: clients in allowed_networks send on port 25, mail goes straight to each recipient\'s MX, and every allowed sender domain is signed with its own DKIM key. Each domain\'s SPF includes the relay hostname\'s record.')
     .hook(
         'preAction',
         async (_, actionCommand) => {

@@ -15,5 +15,5 @@ for (const file of (await paths.repo.bin.readdir()).filter((file) => file.endsWi
     const name = new Path(file).stem;
     const target = paths.system.localBin.join(name);
     await replaceFile(target, await paths.repo.bin.join(file).readFile(), 0o755);
-    logger.success(`Installed ${name}: ${target.value}`);
+    logger.success(`${name} installed: ${target.value}`);
 }

@@ -12,7 +12,7 @@ const packagedMainPath = new Path('/usr/share/openssh/sshd_config');
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
 
 export const task: CleanupTask = {
-    description: 'the /etc/ssh/sshd_config earlier versions replaced, which sets Port',
+    description: 'the /etc/ssh/sshd_config earlier versions replaced and gave a Port line, restoring the packaged one',
     // A main file changed in other ways is the administrator's or the hosting provider's and stays.
     isPresent: async () => /^\s*Port\s/im.test(await mainPath.readFile('utf8')),
     remove: async ({ force }) => {

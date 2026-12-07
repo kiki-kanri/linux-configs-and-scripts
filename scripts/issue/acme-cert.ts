@@ -1,4 +1,4 @@
-// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts [options]
+// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';

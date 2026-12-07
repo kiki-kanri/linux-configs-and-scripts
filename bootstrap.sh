@@ -11,7 +11,7 @@ readonly REPO_URL='https://github.com/kiki-kanri/linux-configs-and-scripts'
 readonly REPO_DIR='/scripts/linux-configs-and-scripts'
 
 # Run
-if [[ "$(id -u)" != 0 ]]; then
+if (($(id -u) != 0)); then
     echo 'Root is required; rerun with sudo.' >&2
     exit 1
 fi

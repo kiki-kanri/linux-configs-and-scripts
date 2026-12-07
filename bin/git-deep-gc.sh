@@ -150,8 +150,7 @@ main() {
     local -a repositories=() pids=()
     local -A seen=()
 
-    # getconf works on both Linux and macOS; nproc is GNU-only.
-    cpu_count="$(getconf _NPROCESSORS_ONLN)"
+    cpu_count="$(nproc)"
     jobs=$((cpu_count > 4 ? 4 : cpu_count))
     while (($# > 0)); do
         case "$1" in

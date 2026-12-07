@@ -1,11 +1,8 @@
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import { withPackageFiles } from '../libs/apt';
 import type { CleanupTask } from '../libs/cleanup';
-import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { readSupportedOsRelease } from '../libs/system';
 import {
@@ -117,17 +114,10 @@ export const task: CleanupTask = {
     remove: async () => {
         const targets = await listLegacyTargets();
         const variantDir = referencesDir.join((await readSupportedOsRelease()).id === 'ubuntu' ? 'ubuntu' : 'pve');
-        const packageDir = new Path(await mkdtemp(new Path(tmpdir(), 'bash-package-').value));
-        try {
-            if (targets.some((target) => 'bashPackage' in target.stock)) {
-                // As root: the sandbox user cannot write into the temporary directory.
-                await run({ cwd: packageDir.value })`apt-get download --option APT::Sandbox::User=root bash`;
-                const [archive] = await packageDir.readdir();
-                await run`dpkg-deb --extract ${packageDir.join(archive!).value} ${packageDir.value}`;
-            }
 
+        async function restore(packageDir?: Path) {
             for (const target of targets) {
-                const stockPath = 'baseFiles' in target.stock ? baseFilesDir.join(target.stock.baseFiles) : packageDir.join(target.stock.bashPackage);
+                const stockPath = 'baseFiles' in target.stock ? baseFilesDir.join(target.stock.baseFiles) : packageDir!.join(target.stock.bashPackage);
                 const stock = await stockPath.readFile('utf8');
                 if (target.writesOld) {
                     const hostLines = await readHostLines(target.path, variantDir.join(target.legacy));
@@ -136,12 +126,10 @@ export const task: CleanupTask = {
 
                 await write(target, target.path, stock);
             }
-        } finally {
-            await packageDir.rm({
-                force: true,
-                recursive: true,
-            });
         }
+
+        if (targets.some((target) => 'bashPackage' in target.stock)) await withPackageFiles('bash', restore);
+        else await restore();
 
         // system/shell.ts installs umask.sh in its place.
         await legacyUmaskPath.rm({ force: true });

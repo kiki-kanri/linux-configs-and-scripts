@@ -46,7 +46,7 @@ if (Bun.which('docker') && !options.reinstall) {
     const { stdout } = await execa`docker --version`;
     logger.info(`Docker is already installed: ${stdout}; use --reinstall to install the latest release.`);
 } else {
-    // get.docker.com, which hosts set up by the previous script used, is documented as unsuitable for production.
+    // Not get.docker.com: Docker documents it as unsuitable for production.
     logger.info('Configuring the Docker repository...');
     await configureAptRepository({
         architecture: arch,
@@ -91,15 +91,13 @@ if (daemonConfigChanged) {
     }
 
     await makeDirectory(daemonConfigPath.parent, 0o755);
-    const mode = configStat ? configStat.mode & 0o777 : 0o644;
-    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, mode);
+    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, configStat ? undefined : 0o644);
     // Right after the write: a rerun only sees an unchanged file and would leave the daemon on the old settings.
     await run`systemctl restart docker`;
 }
 
 logger.info('Enabling and starting the Docker service...');
-await run`systemctl enable docker`;
-await run`systemctl start docker`;
+await run`systemctl enable --now docker`;
 const { stdout: dockerVersion } = await execa`docker --version`;
 const { stdout: composeVersion } = await execa`docker compose version`;
 logger.success(`Docker installed: ${dockerVersion}; ${composeVersion}`);

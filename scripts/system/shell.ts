@@ -71,4 +71,4 @@ for (const { home, name } of await listLoginUsers()) {
     logger.success(`${name}: loader written to ${bashrcPath.value}.`);
 }
 
-logger.info('/etc/profile.d applies from the next login, /etc/bashrc.d from the next shell.');
+logger.success('Shell settings installed: /etc/profile.d applies from the next login, /etc/bashrc.d from the next shell.');

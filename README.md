@@ -1,6 +1,6 @@
 # linux-configs-and-scripts
 
-Debian 12/13、Proxmox VE 8/9、Ubuntu 24.04/26.04 主機的設定檔與設定腳本。
+Debian 12/13、Proxmox VE 8/9、Ubuntu 24.04/26.04/26.10 主機的設定檔與設定腳本。
 
 ## 設定主機
 

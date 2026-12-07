@@ -21,10 +21,15 @@ const options = new Command()
 if (!/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(options.email)) throw new Error(`Invalid ACME account email: ${options.email}.`);
 
 assertRoot();
-if (!Bun.which('crontab')) {
-    logger.info('Installing cron for acme.sh renewals...');
+const missingPackages = [
+    ...Bun.which('crontab') ? [] : ['cron'],
+    ...Bun.which('git') ? [] : ['git'],
+];
+
+if (missingPackages.length > 0) {
+    logger.info(`Installing ${missingPackages.join(' and ')} for acme.sh...`);
     await updateAptIndex();
-    await run`apt-get install -y cron`;
+    await run`apt-get install -y ${missingPackages}`;
 }
 
 const cloneDir = new Path(await mkdtemp(new Path(tmpdir(), 'acme.sh-').value));

@@ -35,7 +35,6 @@ for (const { home, name } of await listLoginUsers()) {
         continue;
     }
 
-    // As the user: the files get its ownership, and nothing in its home directory can redirect a write made as root.
     // 0600 as these files are where registry tokens end up.
     for (const file of configFiles) {
         await run`runuser -u ${name} -- install -D -m 0600 ${skelDir.join(file).value} ${home.join(file).value}`;
@@ -44,4 +43,4 @@ for (const { home, name } of await listLoginUsers()) {
     logger.success(`${name}: configuration installed.`);
 }
 
-logger.info('The environment in /etc/profile.d/js-package-managers.sh applies from the next login.');
+logger.success('Package manager configuration installed: the environment in /etc/profile.d/js-package-managers.sh applies from the next login.');

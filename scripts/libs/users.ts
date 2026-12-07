@@ -3,6 +3,11 @@ import { execa } from 'execa';
 
 import { execaParsed } from './exec';
 
+/** Regular accounts start at 1000; 65534 is nobody. */
+export function isRegularUid(uid: number) {
+    return uid >= 1000 && uid < 60000;
+}
+
 /** root and the regular accounts that can log in and have a home directory. */
 export async function listLoginUsers() {
     const users: Array<{ home: Path; name: string }> = [];
@@ -13,8 +18,7 @@ export async function listLoginUsers() {
             shell,
         ] = line.split(':');
 
-        // Regular accounts start at 1000; 65534 is nobody.
-        if (uid !== '0' && (Number(uid) < 1000 || Number(uid) >= 60000)) continue;
+        if (uid !== '0' && !isRegularUid(Number(uid))) continue;
         if (shell!.endsWith('/nologin') || shell!.endsWith('/false')) continue;
         const homePath = new Path(home!);
         if (!await homePath.isDirectory()) continue;

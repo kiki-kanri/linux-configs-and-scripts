@@ -16,6 +16,7 @@ import {
     run,
 } from '../libs/exec';
 import { assertRoot } from '../libs/system';
+import { isRegularUid } from '../libs/users';
 
 const program = new Command()
     .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers files. Files the user owns elsewhere are listed and left alone, since a later account that gets the same UID would own them.')
@@ -37,8 +38,7 @@ const users = (await execaParsed`getent --service=files passwd`).stdout.split('\
     };
 });
 
-// Below 1000 are system accounts; 65534 is nobody.
-const regularUsers = users.filter(({ uid }) => uid >= 1000 && uid < 60000);
+const regularUsers = users.filter(({ uid }) => isRegularUid(uid));
 const invokerUid = Number(process.env.SUDO_UID);
 let user;
 if (nameArgument) {

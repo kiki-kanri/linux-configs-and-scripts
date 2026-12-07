@@ -1,7 +1,7 @@
 import { Path } from '@kikiutils/shared/classes/path';
 
+import { anyExists } from '../libs/cleanup';
 import type { CleanupTask } from '../libs/cleanup';
-import { isPackageInstalled } from '../libs/dpkg';
 import { rebuildDracutImagesOlderThan } from '../libs/dracut';
 import { run } from '../libs/exec';
 
@@ -16,10 +16,10 @@ const sysctlPath = new Path('/etc/sysctl.d/99-db-tuning.conf');
 
 export const task: CleanupTask = {
     description: 'the transparent huge page services and database sysctl file of earlier versions',
-    isPresent: async () => {
-        for (const path of unitPaths) if (await path.exists()) return true;
-        return await sysctlPath.exists();
-    },
+    isPresent: async () => await anyExists([
+        ...unitPaths,
+        sysctlPath,
+    ]),
     remove: async () => {
         for (const path of unitPaths) {
             if (!await path.exists()) continue;
@@ -31,6 +31,6 @@ export const task: CleanupTask = {
         await run`systemctl daemon-reload`;
         if (!await sysctlPath.exists()) return;
         await sysctlPath.rm();
-        if (await isPackageInstalled('dracut')) await rebuildDracutImagesOlderThan(Date.now());
+        await rebuildDracutImagesOlderThan(Date.now());
     },
 };

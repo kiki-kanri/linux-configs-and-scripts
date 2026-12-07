@@ -22,6 +22,8 @@ const available = (await itemsDir.readdir()).filter((file) => file.endsWith('.ts
 const unknown = difference(names, available);
 if (unknown.length > 0) throw new Error(`Unknown cleanup items: ${unknown.join(', ')}. Available: ${available.join(', ')}.`);
 
+if (options.force && names.length === 0) throw new Error('--force skips each item\'s safety check; name the items to force, for example: scripts/cleanup.ts --force <name>.');
+
 assertRoot();
 const failed: string[] = [];
 for (const name of names.length > 0 ? names : available) {

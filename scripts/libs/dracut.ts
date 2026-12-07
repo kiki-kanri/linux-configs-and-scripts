@@ -2,6 +2,7 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import { isPackageInstalled } from './dpkg';
 import { run } from './exec';
 
 /**
@@ -9,6 +10,8 @@ import { run } from './exec';
  * images are rebuilt. Rebuilds every installed kernel's image older than `mtimeMs`.
  */
 export async function rebuildDracutImagesOlderThan(mtimeMs: number) {
+    if (!await isPackageInstalled('dracut')) return;
+
     // dracut --regenerate-all includes leftover modules directories from removed kernels.
     const { stdout: kernels } = await execa`linux-version list`;
     for (const kernel of kernels.split('\n').filter(Boolean)) {

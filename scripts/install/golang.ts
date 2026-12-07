@@ -48,7 +48,6 @@ async function confirmUpdate(from: string, to: string) {
 
 assertRoot();
 const arch = getDebianArch();
-// Where `go install` puts a user's commands.
 await installConf('etc/profile.d/golang.sh', 0o644);
 logger.info('Resolving the latest Go release...');
 // Stable releases, newest first.
@@ -89,7 +88,6 @@ if (installed === release.version) {
         });
     }
 
-    await paths.system.localBin.mkdir({ recursive: true });
     for (const binary of binaries) await replaceSymlink(paths.system.localBin.join(binary), installDir.join('bin', binary));
     logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);
 }

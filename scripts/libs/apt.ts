@@ -1,3 +1,5 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Path } from '@kikiutils/shared/classes/path';
@@ -46,8 +48,38 @@ export async function configureAptRepository(repository: AptRepository) {
 
 /** A failed source fails here; otherwise the next install would silently use stale or distribution packages. */
 export async function updateAptIndex() {
-    // The distribution's timer updates the index too, soon after a first boot among other times, and apt fails on
-    // the lock that holds instead of waiting. A oneshot unit is `activating` for as long as it runs.
-    while ((await execa({ reject: false })`systemctl is-active apt-daily.service`).stdout === 'activating') await sleep(2000);
+    // The distribution's timers run apt too, soon after a first boot among other times, and apt fails on a held lock
+    // instead of waiting: apt-daily.service holds the index lock, apt-daily-upgrade.service the dpkg lock the install
+    // that follows needs. A oneshot unit is `activating` for as long as it runs.
+    while ((await execa({ reject: false })`systemctl is-active apt-daily.service apt-daily-upgrade.service`).stdout.split('\n').includes('activating')) await sleep(2000);
     await run`apt-get update --error-on=any`;
+}
+
+/**
+ * Downloads the package (`name` or `name=version`), extracts it into a temporary directory and passes the extraction
+ * root to `callback`; the directory is always removed.
+ */
+export async function withPackageFiles<T>(spec: string, callback: (root: Path) => Promise<T>) {
+    const dir = new Path(await mkdtemp(new Path(tmpdir(), 'apt-package-').value));
+    try {
+        // As root: the sandbox user cannot write into the temporary directory.
+        const download = await execa({
+            cwd: dir.value,
+            reject: false,
+        })`apt-get download --option APT::Sandbox::User=root ${spec}`;
+
+        if (download.failed) {
+            const name = spec.split('=')[0]!;
+            throw new Error(`Cannot download ${spec}: ${download.stderr}. If the mirrors only carry a newer version, run apt-get update and apt-get install --only-upgrade ${name}, then rerun.`);
+        }
+
+        const [archive] = await dir.readdir();
+        await execa`dpkg-deb --extract ${dir.join(archive!).value} ${dir.value}`;
+        return await callback(dir);
+    } finally {
+        await dir.rm({
+            force: true,
+            recursive: true,
+        });
+    }
 }
