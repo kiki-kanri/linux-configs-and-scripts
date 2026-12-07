@@ -85,7 +85,7 @@ for path in /etc/sysctl.d/99-disable-ipv6.conf /etc/sysctl.d/disable-ipv6.conf /
     /etc/sysctl.d/99-zz-database.conf /etc/tmpfiles.d/99-zz-database.conf \
     /etc/systemd/system/thp-tuning.service /etc/systemd/system/setup-thp.service \
     /etc/systemd/system/disable-thp.service /etc/vim/vimrc.d/indentation.vim /etc/vim/vimrc.d/options.vim \
-    /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh; do
+    /etc/vim/vimrc.d/workflow.vim /etc/profile.d/99-node-security.sh /etc/profile.d/99-security-umask.sh; do
     [[ ! -e "${path}" ]] || out+="still present: ${path}"$'\n'
 done
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
@@ -99,6 +99,22 @@ for pair in /etc/skel=755 /etc/skel/.bashrc=644 /etc/skel/.config=755 /etc/skel/
 done
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts'
 report '/etc/skel is readable by every user' "${out}"
+
+out=''
+# The same accounts as listLoginUsers in scripts/libs/users.ts.
+while IFS=: read -r _ _ uid _ _ home shell; do
+    [[ "${uid}" == 0 || ("${uid}" -ge 1000 && "${uid}" -lt 60000) ]] || continue
+    [[ "${shell}" != */nologin && "${shell}" != */false ]] || continue
+    if grep -qs 'lsd --color=auto' "${home}/.bashrc"; then
+        out+="still the earlier versions' file: ${home}/.bashrc"$'\n'
+    fi
+done < <(getent passwd)
+grep -qs 'lsd --color=auto' /etc/skel/.bashrc && out+="still the earlier versions' file: /etc/skel/.bashrc"$'\n'
+grep -qs 'CUDA Environment Variables' /etc/bash.bashrc && out+="still the earlier versions' file: /etc/bash.bashrc"$'\n'
+grep -qs 'tabs -4\|/bin:/usr/local/sbin' /etc/profile && out+="still the earlier versions' file: /etc/profile"$'\n'
+grep -qs 'HOME/\.local/bin' /root/.profile && out+="still the earlier versions' file: /root/.profile"$'\n'
+[[ -z "${out}" ]] || out+='run scripts/cleanup.ts, then scripts/system/shell.ts'
+report 'shell startup files are the distribution'"'"'s' "${out}"
 
 out=''
 if [[ ! -e /etc/ssh/sshd_config.d/00-linux-configs.conf ]]; then
