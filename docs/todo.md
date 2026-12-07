@@ -3,13 +3,11 @@
 ## 從 olds/ 改寫
 
 - [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/files/scripts/create-user.sh`（改寫為 `scripts/system/add-user.ts`）優先，其次 `others/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
-- [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪，遷移檢查用的 `scripts/check-cleanup.sh` 也刪，並刪 `.editorconfig` 中只對應 `scripts/cleanup/shell-files/` 的 `*.bash`、`*.bashrc`、`*.profile`、`profile`。刪 `scripts/cleanup/sshd-config.ts` 時，`scripts/security/ssh.ts` 驗證 port 的去重（`new Set`）一起拿掉。
-- [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定，以及 `package.json` lint scripts 的 `--exclude olds`。
 - [ ] `bunfig.toml` 的 `minimumReleaseAgeExcludes` 中 `@kikiutils/eslint-config` 標有 `TODO: remove it`：不再需要即時取用新版時刪除。
 - [ ] `@kikiutils/shared` 的 `Path` 加入 `mkdtemp` 後，`scripts/install/{7zip,acme}.ts` 改用，移除 `node:fs/promises` 的 `mkdtemp` 匯入。
 - [ ] 抽共用：`scripts/libs/github-release.ts` 在第二個 repo 需要時搬到 scripts-kit；`scripts/libs/fs.ts` 的暫存檔再 rename 寫法有其他專案需要時，提案到 `@kikiutils/shared` 的 `Path`。
-- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert/index.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令、`scripts/cleanup/nginx-*.ts`（需舊版 nginx 主機，於 `install/nginx.ts` 前後各跑）。
+- [ ] VM 實測（LXD VM，`lxc restore <vm> clean` 還原）：改用 commander、ipaddr.js 與 Docker 位址池（`default-address-pools`）之後，`install/*`、`bin/` 與 `base-packages.ts` 尚未重測；重測範圍為 Debian 12、13 與 Ubuntu 24.04、26.04、26.10，含重跑與 `--reinstall`。另待測：`issue/acme-cert/index.ts` 實際簽發（需 Cloudflare 測試網域與 Let's Encrypt staging）、`service/mail-relay.ts` 各子命令。
 - [ ] Let's Encrypt 的 ML-DSA Merkle Tree Certificates 開放（目標 2027 年 2 月初）且 acme.sh 支援後：`scripts/issue/acme-cert/index.ts` 加入 profile 選項，並確認 nginx／OpenSSL 能使用。傳統憑證維持 `ec-384`（Let's Encrypt 2026-12-03 的建議）。
 - [ ] `scripts/issue/acme-cert/index.ts` 每次都從 `scripts/issue/acme-cert/ssl.conf` 重新產生 `/etc/nginx/public/ssls/<domain>.conf`，管理者的手動修改會被覆蓋；該檔很少手動改，有需要時再決定是否只在不存在時產生。
 - [ ] nginx：arm64 未支援（建置旗標只在 x86-64 驗證過）；有機器可驗證時再加。

@@ -111,8 +111,7 @@ let restartAttempted = false;
 try {
     await run`sshd -t`;
     // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well.
-    // Temporary: a host not yet through cleanup/sshd-config.ts still has the same Port line in its main file, which sshd reports a second time.
-    const ports = [...new Set((await readSshdConfig()).get('port'))];
+    const ports = (await readSshdConfig()).get('port')!;
     if (ports.length !== 1 || ports[0] !== port) {
         throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port. Remove that line, then rerun.`);
     }

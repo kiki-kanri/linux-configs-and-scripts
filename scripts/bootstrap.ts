@@ -60,10 +60,10 @@ if (!proxmox) {
         await replaceFile(hostsPath, hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
     }
 
-    // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts. Also rewritten when it exists, for a host renamed while this file set the hostname only.
+    // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts.
     const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
     const cloudConfigPath = cloudConfigDir.join('99-linux-configs-hostname.cfg');
-    if (await cloudConfigDir.exists() && (hostname !== currentHostname || await cloudConfigPath.exists())) {
+    if (await cloudConfigDir.exists() && hostname !== currentHostname) {
         await replaceFile(cloudConfigPath, 'preserve_hostname: true\nmanage_etc_hosts: false\n', 0o644);
     }
 }

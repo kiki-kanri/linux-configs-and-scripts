@@ -71,15 +71,11 @@ logger.info('Keeping IPv4 forwarding enabled for Docker...');
 const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
 await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfig.value}`;
 
-// Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident. Existing containers and networks keep their bindings until they are recreated (`docker compose down` then `up`).
+// Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
 const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('utf8')) as DockerDaemonConfig : {};
 // ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
-const { stdout: daemonHelp } = await execa`dockerd --help`;
-const supportsNetworkDefaults = daemonHelp.includes('--default-network-opt ');
-const changeBridgeDefault = supportsNetworkDefaults && daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
-if (!supportsNetworkDefaults) logger.warn('This Docker Engine only supports setting loopback on the built-in bridge; pass --reinstall to update it.');
-// Networks created before the pool was set keep their subnets until they are recreated.
+const changeBridgeDefault = daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
 const addressPools = [dockerAddressPool];
 // json-file, the default, grows without bound; local rotates and compresses. A driver or options chosen by the administrator stay: options written for json-file can be invalid for local.
 const setLogDriver = daemonConfig['log-driver'] === undefined && daemonConfig['log-opts'] === undefined;
