@@ -183,10 +183,16 @@ fi
 out=''
 for path in /etc/sysctl.d/99-zz-kernel-security.conf /etc/sysctl.d/99-zz-memory.conf \
     /etc/sysctl.d/99-zz-network.conf /etc/tmpfiles.d/99-zz-memory.conf /etc/vim/vimrc.local \
-    /etc/update-motd.d/9999-cat; do
+    /etc/update-motd.d/9999-cat /etc/update-motd.d/97-security-updates \
+    /etc/apt/apt.conf.d/99-linux-configs-updates; do
     [[ -e "${path}" ]] || out+="missing: ${path}"$'\n'
 done
 report 'configuration files installed' "${out}"
+
+out=''
+value="$(apt-config dump APT::Periodic::Unattended-Upgrade)" || true
+[[ "${value}" == 'APT::Periodic::Unattended-Upgrade "0";' ]] || out="${value:-unset}; rerun scripts/install/base-packages.ts"
+report 'automatic upgrades are off' "${out}"
 
 report 'kernel security baseline applied' \
     "$(check_sysctls kernel.dmesg_restrict=1 kernel.kptr_restrict=2 kernel.unprivileged_bpf_disabled=2)"
@@ -222,7 +228,7 @@ out=''
 scripts="$(run-parts --test /etc/update-motd.d)" || true
 for script in ${scripts}; do
     case "${script##*/}" in
-    9999-cat | 98-fsck-at-reboot | 98-reboot-required) ;;
+    9999-cat | 97-security-updates | 98-fsck-at-reboot | 98-reboot-required) ;;
     *)
         # motd.ts also handles these two, which no package owns: a link made by landscape-common and an image-built file.
         if dpkg -S "${script}" >/dev/null 2>&1 || [[ "${script##*/}" == @(50-landscape-sysinfo|60-unminimize) ]]; then
@@ -240,7 +246,7 @@ script='/etc/update-motd.d/98-reboot-required'
 
 state="$(systemctl is-enabled motd-news.timer 2>/dev/null)" || true
 [[ "${state}" != enabled ]] || out+='motd-news.timer is enabled'$'\n'
-report 'MOTD shows only the cat and the pending fsck or reboot notices' "${out}"
+report 'MOTD shows only the cat and the pending update, fsck or reboot notices' "${out}"
 
 # Vim
 out=''

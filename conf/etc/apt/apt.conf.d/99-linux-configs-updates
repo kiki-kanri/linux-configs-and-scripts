@@ -1,0 +1,11 @@
+// Nothing is installed automatically; updates are applied by hand. The lists are still refreshed daily, so that
+// /etc/update-motd.d/97-security-updates can say how many security updates are waiting.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "0";
+APT::Periodic::Unattended-Upgrade "0";
+
+// Counted after the lists change and after packages are installed: the updates whose new version comes from a
+// -security suite, which the part in parentheses names. The simulation takes no lock: the apt that runs
+// the second hook still holds it.
+APT::Update::Post-Invoke-Success { "apt-get --simulate --option Debug::NoLocking=true dist-upgrade 2>/dev/null | grep --count '^Inst [^(]*([^)]*-security[] ,]' >/var/lib/misc/linux-configs-security-updates || true"; };
+DPkg::Post-Invoke { "apt-get --simulate --option Debug::NoLocking=true dist-upgrade 2>/dev/null | grep --count '^Inst [^(]*([^)]*-security[] ,]' >/var/lib/misc/linux-configs-security-updates || true"; };

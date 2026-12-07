@@ -3,7 +3,6 @@
 ## 從 olds/ 改寫
 
 - [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/setup/workflow.sh` 優先，其次 `toolkit/install/*`、`toolkit/{init,service,security,bin}`、`others/`、`old/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
-- [ ] `scripts/install/base-packages.ts` 確保安裝並啟用 `unattended-upgrades`（只裝安全更新）：最小安裝與自建 VM 不一定預設啟用；kernel 更新要重開機才生效，重開機策略另定（預設不自動重開）。
 - [ ] 新增 `scripts/install/go.ts`：官方 tarball 驗 SHA-256（先解析最新版本，再驗 go.dev 提供的 checksum）後解壓到 `/usr/local/go`，`go`、`gofmt` 以 symlink 放 `/usr/local/bin`（同 `7zip.ts`）。不用 `/etc/profile.d` 改 PATH：只有登入 shell 讀，cron、systemd、`ssh host cmd` 讀不到。toolchain 全系統一份即可，專案要求的新版由 `GOTOOLCHAIN` 自動下載到使用者模組快取；使用者工具以 `go env -w GOBIN=$HOME/.local/bin` 放進 `~/.profile` 已加入的 PATH。
 - [ ] 新增 `scripts/install/bun.ts`：全系統一份，從 GitHub release 解析最新版、驗 `SHASUMS256.txt` 後放 `/usr/local/bin/bun`，`bunx` 為指向它的 symlink；x64 無 AVX2 時改用 `-baseline`（判斷同 `kit/run.sh`）。與 `kit/run.sh` 快取的固定版 Bun 無關（那份只給腳本用）。更新靠重跑，不用 `bun upgrade`（root 擁有的檔案）。使用者的 `bun install -g` 以 `~/.bunfig.toml` 的 `[install] globalBinDir = "~/.local/bin"` 放進 `~/.profile` 已加入的 PATH。
 - [ ] 新增 `scripts/install/rust.ts`：rustup 本來就按使用者安裝，腳本以目標使用者身分執行、不需要 root。直接下載 `static.rust-lang.org/rustup/dist/<target>/rustup-init` 並驗同處的 `.sha256`，不 pipe `sh.rustup.rs`；PATH 交給 rustup 寫入的 `~/.cargo/env`。已安裝則 `rustup update`。`olds/toolkit/install/install-rust-recommend-tools.sh` 的工具清單改為選項或獨立腳本，評估改用 `cargo-binstall` 省去編譯。

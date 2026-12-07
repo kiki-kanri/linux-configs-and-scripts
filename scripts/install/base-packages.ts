@@ -4,6 +4,7 @@ import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 
 import { updateAptIndex } from '../libs/apt';
+import { installConf } from '../libs/conf';
 import { run } from '../libs/exec';
 import {
     assertRoot,
@@ -52,13 +53,15 @@ const basePackages = [
 ];
 
 const options = new Command()
-    .description('Installs the base packages.')
+    .description('Installs the base packages and turns automatic upgrades off: the package lists are still refreshed daily, but updates are only installed by hand.')
     .option('--initial-setup', 'also upgrade installed packages and remove open-vm-tools')
     .parse()
     .opts();
 
 assertRoot();
 const { release } = await readSupportedOsRelease();
+// Before the index update, whose hook then writes the count of waiting security updates for the MOTD.
+await installConf('etc/apt/apt.conf.d/99-linux-configs-updates', 0o644);
 logger.info('Updating the package index...');
 await updateAptIndex();
 if (options.initialSetup) {

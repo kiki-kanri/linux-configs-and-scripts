@@ -27,6 +27,7 @@ const imageScripts = new Set(['60-unminimize']);
 new Command().description('Installs the MOTD and disables the package-provided update-motd.d scripts with dpkg-statoverride, which package upgrades respect, unlike chmod. Rerun after installing packages that add new scripts.').parse();
 
 assertRoot();
+await installConf('etc/update-motd.d/97-security-updates', 0o755);
 await installConf('etc/update-motd.d/9999-cat', 0o755);
 
 if (await isPackageInstalled('landscape-common')) {

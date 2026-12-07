@@ -1,0 +1,7 @@
+#!/bin/sh
+
+# The count is written by the hooks in /etc/apt/apt.conf.d/99-linux-configs-updates.
+count="$(cat /var/lib/misc/linux-configs-security-updates 2>/dev/null)"
+if [ "${count:-0}" -gt 0 ]; then
+    printf '\n%s security updates are waiting; install them with apt upgrade.\n' "${count}"
+fi
