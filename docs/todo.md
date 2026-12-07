@@ -2,7 +2,7 @@
 
 ## 從 olds/ 改寫
 
-- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/files/scripts/create-user.sh`（改寫為 `scripts/system/add-user.ts`）優先，其次 `toolkit/install/install-rust-recommend-tools.sh`、`others/`；`libs/` 在沒有剩餘腳本引用後刪。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
+- [ ] 依序改寫為 TypeScript（`scripts/`，以 `scripts/kit/run.sh` 執行），改完刪除 `olds/` 對應檔：`bootstrap/ubuntu/files/scripts/create-user.sh`（改寫為 `scripts/system/add-user.ts`）優先，其次 `others/`。只留仍在使用的；設定檔（`olds/toolkit/conf/`）照安裝路徑放根目錄 `conf/`（`conf/etc/x` → `/etc/x`），以 `scripts/libs/conf.ts` 的 `installConf` 安裝；會被腳本加工的範本、簽章金鑰放使用它的腳本旁。
 - [ ] 跑過舊版的主機都執行過 `scripts/cleanup.ts` 後：刪除 `scripts/cleanup/` 下的對應項目。項目都刪完就連同 `scripts/cleanup.ts`、`scripts/libs/cleanup.ts` 與 `eslint.config.mjs` 的 `scripts/cleanup/**` 一起刪，遷移檢查用的 `scripts/check-cleanup.sh` 也刪，並刪 `.editorconfig` 中只對應 `scripts/cleanup/shell-files/` 的 `*.bash`、`*.bashrc`、`*.profile`、`profile`。刪 `scripts/cleanup/sshd-config.ts` 時，`scripts/security/ssh.ts` 驗證 port 的去重（`new Set`）一起拿掉。
 - [ ] 所有舊主機都遷移完（Docker 位址池、新版 ufw-docker 清單）後：刪 `scripts/install/docker.ts` 為舊引擎保留的 `supportsNetworkDefaults` 分支與警告，以及「既有網路要重建」的兩則註解。`scripts/install/ufw-docker.ts` 的網段涵蓋檢查不是遷移用的，保留。
 - [ ] `olds/` 清空後：刪 `eslint.config.mjs` 與 `tsconfig.json` 中排除 `olds` 的 TODO 設定，以及 `package.json` lint scripts 的 `--exclude olds`。
@@ -25,7 +25,7 @@
 本 repo 相關位置：
 
 - `scripts/libs/nginx/build.ts`（nginx 與所有相依：LLVM 23、ccache、ThinLTO；C/C++ 項目已套用）
-- `olds/toolkit/install/install-rust-recommend-tools.sh` 安裝 kache；`kache init` 裝的全域 `cc`／`clang` shim 影響本機所有 C 建置，決定是否保留 C shim
+- `scripts/install/rust-tools.ts` 安裝 kache；`kache init` 裝的全域 `cc`／`clang` shim 影響本機所有 C 建置，決定是否保留 C shim
 
 - [ ] 實測基準：冷、熱建置各跑一次，記錄各步驟時間與快取命中率（kache 用 `kache explain`，ccache 用 `ccache -z` 後 `ccache -s`，Docker 用 `--progress=plain` 看每步 `DONE` 秒數）；只看設定不算數。
 - [ ] C/C++ 編譯快取：kache 2.5 遇到未分類旗標整條 passthrough（不快取、不報錯），已確認 `-flto=thin`、`-fno-plt`、`-mtune=*`、`-mno-mwaitx`、`-mno-rdpru`；`kache explain` 最後的 Not cached 區塊會列出 `unsupported: cc unsupported flag(s)`。本機 PATH 有 kache 的 `cc`／`gcc`／`clang` shim（`~/.local/lib/kache/shims`），以這些名稱呼叫的 C 建置都會經過它。命中率低就改 ccache（以完整參數算 key，不挑旗標）：CMake 用 `CMAKE_<LANG>_COMPILER_LAUNCHER=ccache`，autotools／make 用 `CC="ccache /usr/bin/clang"`，編譯器寫絕對路徑以免再經過 kache shim。OME 實測 Release 重建 86s→10.9s，ccache 冷建置多約 8%。
