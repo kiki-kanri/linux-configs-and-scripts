@@ -1,19 +1,21 @@
-// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert.ts [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
+// Usage: sudo --preserve-env=CF_Token,CF_Account_ID,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert/index.ts [--domain <domain>] [--cf-account-id <id>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
-import * as paths from '../constants/paths';
-import { isDomain } from '../libs/domain';
-import { run } from '../libs/exec';
-import { replaceFile } from '../libs/fs';
-import { resolveValue } from '../libs/prompt';
-import { assertRoot } from '../libs/system';
+import * as paths from '../../constants/paths';
+import { isDomain } from '../../libs/domain';
+import { run } from '../../libs/exec';
+import { replaceFile } from '../../libs/fs';
+import { resolveValue } from '../../libs/prompt';
+import { assertRoot } from '../../libs/system';
 
 const renewSkippedExitCode = 2;
-const sslTemplatePath = new Path('/etc/nginx/public/ssls/example.conf');
+// Where a server block includes its certificate from; only an nginx set up from this repository has it.
+const sslConfigDir = new Path('/etc/nginx/public/ssls');
+const sslTemplatePath = new Path(import.meta.dir, 'ssl.conf');
 const options = new Command()
     .description('Issues a wildcard certificate through Cloudflare DNS. The account ID, zone ID and token fall back to CF_Account_ID, CF_Zone_ID and CF_Token; what is still missing is prompted.')
     .option('-d, --domain <domain>', 'apex domain of the certificate')
@@ -75,13 +77,13 @@ if (exitCode === renewSkippedExitCode) {
 }
 
 // acme.sh runs the reload command inside --install-cert. nginx needs the domain include by then.
-if (await sslTemplatePath.exists()) {
-    const sslConfig = sslTemplatePath.withName(`${domain}.conf`);
+if (await sslConfigDir.exists()) {
+    const sslConfig = sslConfigDir.join(`${domain}.conf`);
     const template = await sslTemplatePath.readFile('utf8');
     await replaceFile(sslConfig, template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
     logger.info(`Installed the nginx SSL config: ${sslConfig.value}`);
 } else {
-    logger.info(`Skipped the nginx SSL config; template not found: ${sslTemplatePath.value}`);
+    logger.info(`Skipped the nginx SSL config; ${sslConfigDir.value} does not exist.`);
 }
 
 logger.info(`Installing the certificate to ${certDir.value}...`);
