@@ -1,13 +1,10 @@
-# For machines cloned from a template whose host keys were removed: without keys sshd does not start. Newer OpenSSH
-# packages ship sshd-keygen.service for this, but it only runs on what systemd considers a first boot.
+# For machines cloned from a template whose host keys were removed: without keys sshd does not start. Newer OpenSSH packages ship sshd-keygen.service for this, but it only runs on what systemd considers a first boot.
 
 [Unit]
 Description=Generate missing sshd host keys
-# cloud-init replaces the host keys on an instance's first boot and fails on a key that appears meanwhile. The
-# package's own generator, where there is one, would write the same files at the same moment.
+# cloud-init replaces the host keys on an instance's first boot and fails on a key that appears meanwhile. The package's own generator, where there is one, would write the same files at the same moment.
 After=cloud-init.service cloud-init-network.service sshd-keygen.service
-# Not before ssh.socket: sockets come up ahead of the services this unit waits for, and the order would loop. A
-# connection the socket accepts starts ssh.service, which waits for this unit.
+# Not before ssh.socket: sockets come up ahead of the services this unit waits for, and the order would loop. A connection the socket accepts starts ssh.service, which waits for this unit.
 Before=ssh.service
 
 [Service]

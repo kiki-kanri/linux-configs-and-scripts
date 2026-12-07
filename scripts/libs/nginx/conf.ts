@@ -12,8 +12,7 @@ const prefixDir = new Path('/etc/nginx');
 const mainPath = prefixDir.join('nginx.conf');
 const repoDir = paths.repo.conf.join('etc/nginx');
 
-// What an administrator adjusts per host. Their values survive a reinstall; every other line of nginx.conf follows the
-// repository, and a setting the new file no longer has is dropped.
+// What an administrator adjusts per host. Their values survive a reinstall; every other line of nginx.conf follows the repository, and a setting the new file no longer has is dropped.
 const tunables = [
     'client_body_timeout',
     'client_header_timeout',
@@ -51,9 +50,7 @@ export async function installNginxJails() {
 }
 
 /**
- * Installs the configuration the repository manages and the files from the nginx source. The sites in domains/,
- * public/ssls/<domain>.conf and certs/ belong to the host: their directories are only created. Returns a function
- * that puts every file back as it was.
+ * Installs the configuration the repository manages and the files from the nginx source. The sites in domains/, public/ssls/<domain>.conf and certs/ belong to the host: their directories are only created. Returns a function that puts every file back as it was.
  */
 export async function syncNginxConf(upstreamConfDir: Path) {
     // Keyed by the path string: nginx.conf is set twice, and two Path objects of one file are two keys.

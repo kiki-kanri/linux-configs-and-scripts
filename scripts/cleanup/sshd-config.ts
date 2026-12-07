@@ -4,8 +4,7 @@ import type { CleanupTask } from '../libs/cleanup';
 import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 
-// Earlier versions replaced the main file with their own settings. security/ssh.ts sets every one of them in its
-// drop-in, but the Port line left in the main file would keep that port open after ssh.ts moves sshd to another.
+// Earlier versions replaced the main file with their own settings. security/ssh.ts sets every one of them in its drop-in, but the Port line left in the main file would keep that port open after ssh.ts moves sshd to another.
 const mainPath = new Path('/etc/ssh/sshd_config');
 // The copy the package installs the main file from.
 const packagedMainPath = new Path('/usr/share/openssh/sshd_config');

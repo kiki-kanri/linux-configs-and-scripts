@@ -8,9 +8,7 @@ import {
 } from './fs';
 
 /**
- * conf/ mirrors the root file system: conf/<path> is installed as /<path>. The mode is passed in because
- * modify-files-permissions.sh resets repository files to 0600. An identical file is left untouched, so its mtime still
- * tells when the content last changed.
+ * conf/ mirrors the root file system: conf/<path> is installed as /<path>. The mode is passed in because modify-files-permissions.sh resets repository files to 0600. An identical file is left untouched, so its mtime still tells when the content last changed.
  */
 export async function installConf(path: string, mode: number) {
     const target = new Path('/', path);

@@ -83,12 +83,10 @@ if (!options.yes) {
 }
 
 logger.info(`Ending the sessions of ${name}...`);
-// Lingering would keep the user's service manager alive after the sessions end. logind may know neither.
-// By UID: logind would read a name made of digits as one.
+// Lingering would keep the user's service manager alive after the sessions end. logind may know neither. By UID: logind would read a name made of digits as one.
 await execa({ reject: false })`loginctl disable-linger ${uid}`;
 await execa({ reject: false })`loginctl terminate-user ${uid}`;
-// Processes started outside a session, such as by cron, survive that, and userdel refuses a user that has any. Only
-// this PID namespace: a privileged container shares the host's UIDs, and its processes are not this user's.
+// Processes started outside a session, such as by cron, survive that, and userdel refuses a user that has any. Only this PID namespace: a privileged container shares the host's UIDs, and its processes are not this user's.
 const ownNamespace = [
     '--ns',
     String(process.pid),
@@ -103,8 +101,7 @@ for (let attempt = 0; attempt < 20 && (await execa({ reject: false })`pgrep ${ow
 logger.info(`Removing ${name}...`);
 // userdel leaves the crontab behind, where a later account of the same name would run it.
 await execa({ reject: false })`crontab -r -u ${name}`;
-// Before userdel: it can delete the account and still fail, on a home directory it may not remove, and the rules
-// would then wait for the next account of this name.
+// Before userdel: it can delete the account and still fail, on a home directory it may not remove, and the rules would then wait for the next account of this name.
 for (const path of sudoersPaths) await path.rm({ force: true });
 await run`userdel --remove ${name}`;
 

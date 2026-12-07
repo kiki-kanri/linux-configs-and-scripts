@@ -5,8 +5,7 @@ import { anyExists } from '../libs/cleanup';
 import type { CleanupTask } from '../libs/cleanup';
 import { run } from '../libs/exec';
 
-// What the earlier nginx installer left that install/nginx.ts no longer uses. Removable only after install/nginx.ts has
-// run: until then the updater unit runs the old updater and the old jail file holds the nginx jails.
+// What the earlier nginx installer left that install/nginx.ts no longer uses. Removable only after install/nginx.ts has run: until then the updater unit runs the old updater and the old jail file holds the nginx jails.
 const libDir = new Path('/usr/lib/nginx');
 const modulesDir = libDir.join('modules');
 const legacyPaths = [

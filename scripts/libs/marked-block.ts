@@ -1,7 +1,5 @@
 /**
- * The block these scripts own inside a file that others also edit, such as ~/.bashrc. The markers follow what conda
- * and similar installers write, and let a rerun replace the block where it stands instead of adding a second one.
- * Every such block uses this style.
+ * The block these scripts own inside a file that others also edit, such as ~/.bashrc. The markers follow what conda and similar installers write, and let a rerun replace the block where it stands instead of adding a second one. Every such block uses this style.
  */
 export function setMarkedBlock(text: string, name: string, body: string) {
     const begin = `# >>> linux-configs-and-scripts: ${name} >>>`;

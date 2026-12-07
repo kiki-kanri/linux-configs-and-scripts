@@ -4,9 +4,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import type { CleanupTask } from '../libs/cleanup';
 import { run } from '../libs/exec';
 
-// Earlier versions copied their helper scripts into /scripts, next to the clone of this repository, and ran one of them
-// at boot from /etc/rc.local. The scripts here replace them and run from the clone. Anything else in /scripts is the
-// administrator's and stays.
+// Earlier versions copied their helper scripts into /scripts, next to the clone of this repository, and ran one of them at boot from /etc/rc.local. The scripts here replace them and run from the clone. Anything else in /scripts is the administrator's and stays.
 const scriptsDir = new Path('/scripts');
 const legacyFiles = [
     'cleanup-system.sh',
@@ -70,8 +68,7 @@ export const task: CleanupTask = {
         // Before the script it runs, so that a boot in between does not fail on a missing file.
         if (rcLocalState === 'legacy') {
             await rcLocalPath.rm();
-            // The unit is systemd's own and a generator starts it for an executable /etc/rc.local, so there is no
-            // unit file to remove: the reload drops it from the next boots and the stop from this one.
+            // The unit is systemd's own and a generator starts it for an executable /etc/rc.local, so there is no unit file to remove: the reload drops it from the next boots and the stop from this one.
             await run`systemctl daemon-reload`;
             await run`systemctl stop rc-local.service`;
             for (const path of rcLocalUnitOverrides) {

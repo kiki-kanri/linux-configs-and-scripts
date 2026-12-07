@@ -1,6 +1,5 @@
 # Managed by linux-configs-and-scripts.
-# jail.d/*.local files load in name order after the packaged *.conf files; each jail lives in its own file, so removing
-# the file and reloading removes the jail. Local additions such as an ignoreip allowlist belong in files of their own.
+# jail.d/*.local files load in name order after the packaged *.conf files; each jail lives in its own file, so removing the file and reloading removes the jail. Local additions such as an ignoreip allowlist belong in files of their own.
 [DEFAULT]
 ignoreip = 127.0.0.1/8 ::1
 bantime = 24h

@@ -9,8 +9,7 @@ const variables = [
     'LC_ALL',
 ];
 
-// Which one update-locale writes depends on the release, and on newer ones the second is a link to the first; a host
-// upgraded across that change can hold both as separate files.
+// Which one update-locale writes depends on the release, and on newer ones the second is a link to the first; a host upgraded across that change can hold both as separate files.
 const localePaths = [
     new Path('/etc/locale.conf'),
     new Path('/etc/default/locale'),

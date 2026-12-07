@@ -31,8 +31,7 @@ new Command().description('Builds nginx from source with HTTP/3 on a static Open
 assertRoot();
 const osRelease = await readSupportedOsRelease();
 if (getDebianArch() !== 'amd64') throw new Error('Only x86-64 is supported: the build flags are not verified on other architectures.');
-// apt.llvm.org has no repository for Ubuntu 26.10 yet, and the packages for 26.04 install on it. They are only there
-// for the build, so one that stops installing fails the run before anything of the running nginx is touched.
+// apt.llvm.org has no repository for Ubuntu 26.10 yet, and the packages for 26.04 install on it. They are only there for the build, so one that stops installing fails the run before anything of the running nginx is touched.
 const llvmCodename = osRelease.release === 'ubuntu:26.10' ? 'resolute' : osRelease.versionCodename;
 
 const {

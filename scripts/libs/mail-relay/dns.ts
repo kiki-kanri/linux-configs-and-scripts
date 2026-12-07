@@ -38,8 +38,7 @@ export const dmarcRecord = 'v=DMARC1; p=reject; adkim=s; aspf=s';
 const noMailSpfRecord = 'v=spf1 -all';
 
 export async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: string) {
-    // A wildcard stops matching a name once it has records of its own, such as the TXT records just published, so only
-    // the name's own records count.
+    // A wildcard stops matching a name once it has records of its own, such as the TXT records just published, so only the name's own records count.
     const addressTypes = [
         'A',
         'AAAA',
@@ -51,8 +50,7 @@ export async function addSenderAddress(zone: CloudflareZone, domain: string, hos
     const [address] = await resolve4(hostname).catch(() => []);
     if (!address) return;
     // It only has to resolve; unlike the relay hostname, nothing connects to it for mail.
-    // TODO: a name that a wildcard A, CNAME or MX served before the TXT records were published now points at the relay
-    // instead; copy the wildcard's records once a sender domain also hosts a site or receives mail.
+    // TODO: a name that a wildcard A, CNAME or MX served before the TXT records were published now points at the relay instead; copy the wildcard's records once a sender domain also hosts a site or receives mail.
     await replaceCloudflareRecords(
         zone,
         [
@@ -184,8 +182,7 @@ export function mergeDmarcPolicy(record: string) {
 }
 
 /**
- * A sender domain's SPF and DMARC records may already serve other senders, so the relay is merged into them instead of
- * replacing them. Changing or adding the DMARC policy of a domain with other senders is the operator's call.
+ * A sender domain's SPF and DMARC records may already serve other senders, so the relay is merged into them instead of replacing them. Changing or adding the DMARC policy of a domain with other senders is the operator's call.
  */
 export async function mergeDomainRecords(
     zone: CloudflareZone,
@@ -250,8 +247,7 @@ function mergeSpfInclude(record: string, hostname: string) {
 }
 
 /**
- * Offers to publish a no-mail SPF record and the DMARC policy for the zone apex, so mail spoofing it is rejected while
- * the senders use subdomains. Nothing is removed; an apex that handles its own mail is left alone.
+ * Offers to publish a no-mail SPF record and the DMARC policy for the zone apex, so mail spoofing it is rejected while the senders use subdomains. Nothing is removed; an apex that handles its own mail is left alone.
  */
 export async function offerApexBlock(zone: CloudflareZone) {
     // The zone's current records, not a resolver's possibly cached or failed answer, decide what may be replaced.

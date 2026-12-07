@@ -6,13 +6,7 @@ import { installConf } from '../libs/conf';
 import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 
-// Earlier versions kept the default servers in domains/default.conf, the ssls/ template as ssls/example.conf and the
-// WebSocket headers in their own snippet. Next to conf.d/default-servers.conf, the old default servers make nginx
-// refuse to start; a site still including the snippet next to the new proxies/default.conf sends both headers twice.
-// The replacements are installed here instead of left to install/nginx.ts, so the result also works with the old
-// binary. Run it before install/nginx.ts: until then the duplicate default servers fail that script's test. The
-// GeoIP2 modules are no longer built; nginx.conf stops loading them here, and they are removed once the configuration
-// passes the test.
+// Earlier versions kept the default servers in domains/default.conf, the ssls/ template as ssls/example.conf and the WebSocket headers in their own snippet. Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here instead of left to install/nginx.ts, so the result also works with the old binary. Run it before install/nginx.ts: until then the duplicate default servers fail that script's test. The GeoIP2 modules are no longer built; nginx.conf stops loading them here, and they are removed once the configuration passes the test.
 const prefixDir = new Path('/etc/nginx');
 const domainsDir = prefixDir.join('domains');
 const mainPath = prefixDir.join('nginx.conf');

@@ -1,7 +1,5 @@
 # Managed by linux-configs-and-scripts.
-# Installed by scripts/install/nginx.ts. The nginx-deny action has nginx refuse the address instead of the firewall,
-# where a visitor behind Cloudflare only shows as Cloudflare. The access log is written in batches, so nginx-botsearch
-# reacts up to a minute late.
+# Installed by scripts/install/nginx.ts. The nginx-deny action has nginx refuse the address instead of the firewall, where a visitor behind Cloudflare only shows as Cloudflare. The access log is written in batches, so nginx-botsearch reacts up to a minute late.
 [nginx-http-auth]
 enabled = true
 backend = auto

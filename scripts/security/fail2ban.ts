@@ -25,8 +25,7 @@ const sshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
 new Command().description('Installs Fail2Ban with the sshd and recidive jails, and the nginx jails where nginx is installed.').parse();
 
 async function buildSshdJail() {
-    // The effective configuration covers Include directives; ListenAddress lines carry every listening port, including
-    // ports set there instead of with Port.
+    // The effective configuration covers Include directives; ListenAddress lines carry every listening port, including ports set there instead of with Port.
     const addresses = (await readSshdConfig()).get('listenaddress') ?? [];
     const ports = [...new Set(addresses.flatMap((address) => /:(\d+)$/.exec(address)?.[1] ?? []))];
     if (!ports.length) throw new Error('No listening port found in the output of sshd -T; check the sshd configuration.');

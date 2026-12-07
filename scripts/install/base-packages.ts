@@ -67,8 +67,7 @@ logger.info('Updating the package index...');
 await updateAptIndex();
 if (options.initialSetup) {
     logger.info('Upgrading installed packages...');
-    // Proxmox VE only supports dist-upgrade: its packages add and drop dependencies between releases, which upgrade
-    // holds back.
+    // Proxmox VE only supports dist-upgrade: its packages add and drop dependencies between releases, which upgrade holds back.
     await run`apt-get ${await isProxmox() ? 'dist-upgrade' : 'upgrade'} -y`;
 }
 

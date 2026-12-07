@@ -3,8 +3,7 @@ import { execa } from 'execa';
 
 import type { CleanupTask } from '../libs/cleanup';
 
-// Earlier versions disabled these with chmod, which a package upgrade undoes. system/motd.ts uses dpkg-statoverride
-// and keeps some of them enabled, so whatever has no override gets its mode back.
+// Earlier versions disabled these with chmod, which a package upgrade undoes. system/motd.ts uses dpkg-statoverride and keeps some of them enabled, so whatever has no override gets its mode back.
 const scriptPaths = [
     '00-header',
     '10-help-text',

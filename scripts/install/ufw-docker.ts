@@ -20,8 +20,7 @@ import { assertRoot } from '../libs/system';
 const commit = '020a8699f95592561f254d8d4ad1bb40d401dfc7';
 const checksum = '643e56b080567c567b4aa28650196849b2a2da5dd0473fd3e5216b0886035ab0';
 
-// ufw-docker both trusts these as sources and filters them as destinations, so the list holds container subnets only;
-// its default, the private ranges, would also trust the hosts of a LAN or VPC. fd00::/8 is the upstream IPv6 default.
+// ufw-docker both trusts these as sources and filters them as destinations, so the list holds container subnets only; its default, the private ranges, would also trust the hosts of a LAN or VPC. fd00::/8 is the upstream IPv6 default.
 const dockerSubnets = [
     dockerAddressPool.base,
     'fd00::/8',

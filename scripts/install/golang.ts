@@ -23,8 +23,7 @@ interface GoRelease {
     version: string;
 }
 
-// Linked into /usr/local/bin rather than put on PATH by a profile script, which only login shells read: cron, systemd
-// units and `ssh host command` would not find them.
+// Linked into /usr/local/bin rather than put on PATH by a profile script, which only login shells read: cron, systemd units and `ssh host command` would not find them.
 const binaries = [
     'go',
     'gofmt',

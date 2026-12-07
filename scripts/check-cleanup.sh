@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 
-# Temporary: checks a host after the migration from the old scripts. Read-only; run as root with
-# `bash scripts/check-cleanup.sh`. Each item prints OK, FAILED with the reason, or PENDING when the setting was
-# installed after the last boot and only applies at the next one.
+# Temporary: checks a host after the migration from the old scripts. Read-only; run as root with `bash scripts/check-cleanup.sh`. Each item prints OK, FAILED with the reason, or PENDING when the setting was installed after the last boot and only applies at the next one.
 
 set -euo pipefail
 shopt -s inherit_errexit
@@ -153,8 +151,7 @@ elif grep -qiE '^[[:space:]]*Port[[:space:]]' /etc/ssh/sshd_config; then
 fi
 report 'sshd port is set by the drop-in only' "${out}"
 
-# The CVE-2026-98432 mitigation stays until the kernel is confirmed fixed, so its presence is not a failure; a
-# half-installed one is. The MPTCP file is added by hand where security/kernel.ts replaced the old sysctl block.
+# The CVE-2026-98432 mitigation stays until the kernel is confirmed fixed, so its presence is not a failure; a half-installed one is. The MPTCP file is added by hand where security/kernel.ts replaced the old sysctl block.
 cve_unit='/etc/systemd/system/cve-2026-98432.service'
 cve_rules='/etc/nftables.d/cve-2026-98432.nft'
 cve_sysctl='/etc/sysctl.d/99-zz-cve-2026-98432.conf'

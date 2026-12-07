@@ -2,8 +2,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import type { CleanupTask } from '../libs/cleanup';
 
-// Earlier versions closed /etc/skel to everyone but root. The scripts that copy from it into a home directory do so as
-// that user, who then cannot read it.
+// Earlier versions closed /etc/skel to everyone but root. The scripts that copy from it into a home directory do so as that user, who then cannot read it.
 const modes = new Map([
     [
         '/etc/skel',

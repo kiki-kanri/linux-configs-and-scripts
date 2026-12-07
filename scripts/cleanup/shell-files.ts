@@ -10,9 +10,7 @@ import {
     writeFileAsUser,
 } from '../libs/users';
 
-// Earlier versions replaced the distribution's shell startup files with their own. system/shell.ts now installs those
-// settings into /etc/profile.d and /etc/bashrc.d, so the files go back to what the distribution ships. Run
-// system/shell.ts afterwards: it adds its loader to the restored ~/.bashrc files.
+// Earlier versions replaced the distribution's shell startup files with their own. system/shell.ts now installs those settings into /etc/profile.d and /etc/bashrc.d, so the files go back to what the distribution ships. Run system/shell.ts afterwards: it adds its loader to the restored ~/.bashrc files.
 
 interface Target {
     /** The file earlier versions installed here, relative to the reference directory. */

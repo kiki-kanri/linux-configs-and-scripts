@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 
-# Installed alone to /usr/local/sbin by scripts/install/nginx.ts and run daily by cloudflare-nginx-update.timer, so it
-# cannot use anything from the repository. Writes Cloudflare's address ranges to conf.d/cloudflare-nginx.conf: nginx
-# takes the visitor address from CF-Connecting-IP only on connections from those ranges, and $from_cloudflare tells a
-# server block whether a request came through Cloudflare (public/access/cloudflare-only.conf).
+# Installed alone to /usr/local/sbin by scripts/install/nginx.ts and run daily by cloudflare-nginx-update.timer, so it cannot use anything from the repository. Writes Cloudflare's address ranges to conf.d/cloudflare-nginx.conf: nginx takes the visitor address from CF-Connecting-IP only on connections from those ranges, and $from_cloudflare tells a server block whether a request came through Cloudflare (public/access/cloudflare-only.conf).
 # --no-reload only writes the file, for the installer, which tests and starts nginx itself.
 
 set -euo pipefail
@@ -23,8 +20,7 @@ for version in v4 v6; do
 done
 
 grep -v '^$' "${tmp_dir}/response" | sort -u >"${tmp_dir}/ranges"
-# An error page served with status 200 must not end up in the nginx configuration, and a list missing one address
-# family would make public/access/cloudflare-only.conf refuse every visitor Cloudflare forwards over it.
+# An error page served with status 200 must not end up in the nginx configuration, and a list missing one address family would make public/access/cloudflare-only.conf refuse every visitor Cloudflare forwards over it.
 if ! grep -q '\.' "${tmp_dir}/ranges" || ! grep -q ':' "${tmp_dir}/ranges" || grep -qvE '^[0-9a-fA-F:.]+/[0-9]+$' "${tmp_dir}/ranges"; then
     echo 'Cloudflare did not return its IPv4 and IPv6 address ranges; the configuration is unchanged.' >&2
     exit 1

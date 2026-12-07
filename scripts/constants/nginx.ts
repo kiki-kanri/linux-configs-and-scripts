@@ -1,8 +1,7 @@
 // apt.llvm.org keeps only the latest point release of a major, so the toolchain is pinned by major alone.
 export const llvmMajor = 23;
 
-// Everything nginx is linked with is built from these. `directory` is the top-level directory of the archive. GitHub
-// archives are pinned by commit: a tag can be moved.
+// Everything nginx is linked with is built from these. `directory` is the top-level directory of the archive. GitHub archives are pinned by commit: a tag can be moved.
 export const nginxSources = {
     brotli: {
         directory: 'brotli-db24a98aed38a16de78cc05ca15cdd8dc2a0d92d',
@@ -54,8 +53,7 @@ export const nginxSources = {
     },
 };
 
-// One set for nginx and every library linked into it. The hardening flags stay whatever they cost; -march=native ties
-// the binary to this machine's CPU, so a host moved to an older one reruns the script.
+// One set for nginx and every library linked into it. The hardening flags stay whatever they cost; -march=native ties the binary to this machine's CPU, so a host moved to an older one reruns the script.
 export const nginxCompileFlags = [
     '-O3',
     '-march=native',

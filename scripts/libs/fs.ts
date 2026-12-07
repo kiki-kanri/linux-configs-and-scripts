@@ -6,8 +6,7 @@ function getTemporaryPath(path: Path) {
 }
 
 /**
- * Sets `mode` on every directory it creates. A root umask such as 077 would otherwise leave them unreadable to the
- * services that drop privileges after start.
+ * Sets `mode` on every directory it creates. A root umask such as 077 would otherwise leave them unreadable to the services that drop privileges after start.
  */
 export async function makeDirectory(path: Path, mode: number) {
     const first = await path.mkdir({ recursive: true });

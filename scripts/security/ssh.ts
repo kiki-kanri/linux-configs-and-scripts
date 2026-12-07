@@ -15,8 +15,7 @@ import { resolveValue } from '../libs/prompt';
 import { readSshdConfig } from '../libs/sshd';
 import { assertRoot } from '../libs/system';
 
-// sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file
-// decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
+// sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
 const mainPath = new Path('/etc/ssh/sshd_config');
 const fail2banSshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
@@ -38,8 +37,7 @@ const options = new Command()
 async function restartSshd(usesSocket: boolean) {
     if (!usesSocket) return await run`systemctl restart ssh.service`;
     await run`systemctl daemon-reload`;
-    // The service too: once the socket has failed to bind, restarting the socket alone leaves the service stopped,
-    // and without its runtime directory sshd -T fails until the next connection starts it.
+    // The service too: once the socket has failed to bind, restarting the socket alone leaves the service stopped, and without its runtime directory sshd -T fails until the next connection starts it.
     await run`systemctl restart ssh.socket ssh.service`;
 }
 
@@ -55,8 +53,7 @@ assertRoot();
 await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
 await run`systemctl enable ssh-host-keys.service`;
 const current = await readSshdConfig();
-// Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a
-// restart that fails leaves the unit failed, and the rollback has to restart that same unit.
+// Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a restart that fails leaves the unit failed, and the rollback has to restart that same unit.
 const usesSocket = (await execaParsed({ reject: false })`systemctl is-active ssh.socket`).stdout === 'active';
 const currentPort = current.get('port')![0]!;
 // sshd -T still prints the old name of prohibit-password.
@@ -114,16 +111,14 @@ let restartAttempted = false;
 try {
     await run`sshd -t`;
     // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well.
-    // Temporary: a host not yet through cleanup/sshd-config.ts still has the same Port line in its main file, which
-    // sshd reports a second time.
+    // Temporary: a host not yet through cleanup/sshd-config.ts still has the same Port line in its main file, which sshd reports a second time.
     const ports = [...new Set((await readSshdConfig()).get('port'))];
     if (ports.length !== 1 || ports[0] !== port) {
         throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port. Remove that line, then rerun.`);
     }
 
     if (Bun.which('ufw')) {
-        // Before sshd moves, so the new port is reachable the moment it listens. Enabling UFW is left to the
-        // administrator.
+        // Before sshd moves, so the new port is reachable the moment it listens. Enabling UFW is left to the administrator.
         logger.info(`Allowing port ${port} in UFW...`);
         await run`ufw allow ${port}/tcp comment ssh`;
     }

@@ -24,8 +24,7 @@ import {
 } from '../exec';
 import { makeDirectory } from '../fs';
 
-// Kept between runs: the compiler cache and the ThinLTO cache, which make a rebuild with unchanged sources a matter of
-// seconds. The build directory has a fixed path because ccache finds nothing when the paths in a command change.
+// Kept between runs: the compiler cache and the ThinLTO cache, which make a rebuild with unchanged sources a matter of seconds. The build directory has a fixed path because ccache finds nothing when the paths in a command change.
 const cacheDir = new Path('/var/cache/linux-configs/nginx');
 const buildDir = cacheDir.join('build');
 const llvmBinDir = new Path(`/usr/lib/llvm-${llvmMajor}/bin`);
@@ -38,8 +37,7 @@ const linkFlags = [
     '-Wl,--thinlto-cache-policy=cache_size_bytes=1g',
 ].join(' ');
 
-// The absolute compiler path keeps wrappers that sit on PATH under the name clang out of the build. The archive tools
-// are LLVM's because the objects are bitcode, which binutils cannot index.
+// The absolute compiler path keeps wrappers that sit on PATH under the name clang out of the build. The archive tools are LLVM's because the objects are bitcode, which binutils cannot index.
 const buildEnv = {
     AR: llvmBinDir.join('llvm-ar').value,
     CC: `ccache ${llvmBinDir.join('clang').value}`,
@@ -56,8 +54,7 @@ const runBuild = execa({
 });
 
 async function buildBrotli() {
-    // Upstream builds with CMake only; compiling its sources directly saves installing CMake and Ninja. ngx_brotli
-    // looks for the sources in deps/brotli/c and for the archives in deps/brotli/out.
+    // Upstream builds with CMake only; compiling its sources directly saves installing CMake and Ninja. ngx_brotli looks for the sources in deps/brotli/c and for the archives in deps/brotli/out.
     const brotliDir = sourceDir('brotliModule').join('deps/brotli');
     await brotliDir.rm({
         force: true,
@@ -82,8 +79,7 @@ async function buildBrotli() {
 }
 
 /**
- * Builds nginx with its libraries and returns the stripped binary and the directory of the configuration files the
- * source ships. Both are in the returned build directory, which the caller removes when done with them.
+ * Builds nginx with its libraries and returns the stripped binary and the directory of the configuration files the source ships. Both are in the returned build directory, which the caller removes when done with them.
  */
 export async function buildNginx(versionCodename: string) {
     logger.info('Installing the build tools...');
@@ -113,8 +109,7 @@ export async function buildNginx(versionCodename: string) {
             await updateAptIndex();
         }
 
-        // Compared right around the installation: a difference taken over the whole build would also hold what an
-        // unattended upgrade installed meanwhile, and purge it.
+        // Compared right around the installation: a difference taken over the whole build would also hold what an unattended upgrade installed meanwhile, and purge it.
         const installedBefore = await listInstalledPackages();
         try {
             await run`apt-get install -y --no-install-recommends clang-${llvmMajor} lld-${llvmMajor} llvm-${llvmMajor} libc6-dev`;
@@ -141,8 +136,7 @@ export async function buildNginx(versionCodename: string) {
         const nginxDir = sourceDir('nginx');
         const runInNginxDir = runBuild({
             cwd: nginxDir.value,
-            // Where the zstd module looks for zstd.h. Its ZSTD_LIB would also record the directory as an rpath, so the
-            // library path goes to the linker options instead.
+            // Where the zstd module looks for zstd.h. Its ZSTD_LIB would also record the directory as an rpath, so the library path goes to the linker options instead.
             env: {
                 ...buildEnv,
                 ZSTD_INC: zstdLibDir.value,

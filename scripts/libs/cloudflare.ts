@@ -42,9 +42,7 @@ export async function findCloudflareZone(token: string, name: string): Promise<C
 }
 
 /**
- * The closest enclosing name with NS records when Cloudflare serves them. A CNAME, including one from a wildcard, can
- * make a name below the zone apex answer with its target's NS records, so the result only tells whether Cloudflare is
- * involved.
+ * The closest enclosing name with NS records when Cloudflare serves them. A CNAME, including one from a wildcard, can make a name below the zone apex answer with its target's NS records, so the result only tells whether Cloudflare is involved.
  */
 export async function findCloudflareZoneName(name: string) {
     const labels = name.split('.');
@@ -56,8 +54,7 @@ export async function findCloudflareZoneName(name: string) {
     }
 }
 
-// The dashboard warns about unquoted TXT content. A DNS string holds at most 255 bytes, so longer values such as DKIM
-// keys are split into several quoted strings, which resolvers join back together.
+// The dashboard warns about unquoted TXT content. A DNS string holds at most 255 bytes, so longer values such as DKIM keys are split into several quoted strings, which resolvers join back together.
 function formatContent(type: DnsRecordSet['type'], value: string) {
     if (type !== 'TXT') return value;
     const escaped = value.replaceAll(/["\\]/g, '\\$&');

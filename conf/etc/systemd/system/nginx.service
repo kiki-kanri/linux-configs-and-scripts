@@ -10,8 +10,7 @@ PIDFile=/run/nginx.pid
 ExecStartPre=/usr/sbin/nginx -t -q
 ExecStart=/usr/sbin/nginx
 ExecReload=/bin/kill -s HUP $MAINPID
-# TERM, not the graceful QUIT: worker_shutdown_timeout would keep workers with open WebSockets past systemd's stop
-# timeout.
+# TERM, not the graceful QUIT: worker_shutdown_timeout would keep workers with open WebSockets past systemd's stop timeout.
 ExecStop=/bin/kill -s TERM $MAINPID
 # Matches worker_rlimit_nofile, which the master could otherwise only raise because it runs as root.
 LimitNOFILE=65536

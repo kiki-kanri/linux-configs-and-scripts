@@ -3,8 +3,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import type { CleanupTask } from '../libs/cleanup';
 import { run } from '../libs/exec';
 
-// Earlier versions confined nginx with this profile; it attaches to /usr/sbin/nginx and would keep confining the new
-// build, whose files it does not describe. Unloading leaves the running nginx unconfined.
+// Earlier versions confined nginx with this profile; it attaches to /usr/sbin/nginx and would keep confining the new build, whose files it does not describe. Unloading leaves the running nginx unconfined.
 const profilePath = new Path('/etc/apparmor.d/usr.sbin.nginx');
 // Created empty for the administrator's additions; kept when it has some.
 const localPath = new Path('/etc/apparmor.d/local/usr.sbin.nginx');

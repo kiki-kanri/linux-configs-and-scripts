@@ -129,8 +129,7 @@ async function ensureDkimKey(domain: string): Promise<DkimKey> {
         },
     );
 
-    // A selector derived from the key gives a replacement key a new DNS name, so no resolver serves the old key cached
-    // under it.
+    // A selector derived from the key gives a replacement key a new DNS name, so no resolver serves the old key cached under it.
     const selector = `k${cryptoSha256(publicKey).slice(0, 8)}`;
     const dir = keysDir.join(domain);
     const path = dir.join(`${selector}.private`);
@@ -187,8 +186,7 @@ export function getPostfixSettings(networks: string[]): Record<string, string> {
         smtpd_helo_required: 'yes',
         disable_vrfy_command: 'yes',
         message_size_limit: '26214400',
-        // Clients are LAN services; a self-signed certificate would make clients such as Nodemailer fail STARTTLS
-        // verification by default.
+        // Clients are LAN services; a self-signed certificate would make clients such as Nodemailer fail STARTTLS verification by default.
         smtpd_tls_security_level: 'none',
         smtputf8_enable: 'no',
         smtp_tls_security_level: 'may',

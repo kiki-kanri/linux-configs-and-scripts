@@ -6,8 +6,7 @@ import { anyExists } from '../libs/cleanup';
 import type { CleanupTask } from '../libs/cleanup';
 import { replaceFile } from '../libs/fs';
 
-// Every earlier version replaced the package's /etc/vim/vimrc, each with different content, so it either skipped
-// system/vim.ts's vimrc.local or overrode it; the last one also added /etc/vim/vimrc.d.
+// Every earlier version replaced the package's /etc/vim/vimrc, each with different content, so it either skipped system/vim.ts's vimrc.local or overrode it; the last one also added /etc/vim/vimrc.d.
 const packageName = 'vim-common';
 const vimrcPath = new Path('/etc/vim/vimrc');
 const modulesDir = new Path('/etc/vim/vimrc.d');
@@ -24,8 +23,7 @@ async function isVimrcChanged() {
 }
 
 /**
- * Copies the file out of the installed version's archive. Reinstalling the package instead would upgrade it when a
- * newer version is available, and does nothing, successfully, when the installed one can no longer be downloaded.
+ * Copies the file out of the installed version's archive. Reinstalling the package instead would upgrade it when a newer version is available, and does nothing, successfully, when the installed one can no longer be downloaded.
  */
 async function restoreVimrc() {
     // Prints "<package>\t<version>".

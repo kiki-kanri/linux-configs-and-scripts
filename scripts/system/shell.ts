@@ -25,8 +25,7 @@ const confFiles = [
     'etc/profile.d/umask.sh',
 ];
 
-// Nothing reads /etc/bashrc.d by itself. The loader sits at the end of each ~/.bashrc rather than in /etc/bash.bashrc,
-// which bash reads first: the distributions' ~/.bashrc define ls and ll after that and would win over aliases.sh.
+// Nothing reads /etc/bashrc.d by itself. The loader sits at the end of each ~/.bashrc rather than in /etc/bash.bashrc, which bash reads first: the distributions' ~/.bashrc define ls and ll after that and would win over aliases.sh.
 const loaderName = 'bashrc.d loader';
 const loader = `
 # Settings for every user, then this user's own.
