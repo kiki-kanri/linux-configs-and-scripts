@@ -23,6 +23,12 @@ failed() {
     printf '%s\n' "${2%$'\n'}" | sed 's/^/           /'
 }
 
+# Nothing is wrong, but the administrator has something to look at.
+notice() {
+    printf 'NOTICE   %s\n' "$1"
+    printf '%s\n' "${2%$'\n'}" | sed 's/^/           /'
+}
+
 report() {
     if [[ -z "$2" ]]; then
         ok "$1"
@@ -101,6 +107,7 @@ done
 report '/etc/skel is readable by every user' "${out}"
 
 out=''
+old_files=''
 # The same accounts as listLoginUsers in scripts/libs/users.ts.
 while IFS=: read -r _ _ uid _ _ home shell; do
     [[ "${uid}" == 0 || ("${uid}" -ge 1000 && "${uid}" -lt 60000) ]] || continue
@@ -108,6 +115,7 @@ while IFS=: read -r _ _ uid _ _ home shell; do
     if grep -qs 'lsd --color=auto' "${home}/.bashrc"; then
         out+="still the earlier versions' file: ${home}/.bashrc"$'\n'
     fi
+    [[ "${uid}" == 0 || ! -e "${home}/.bashrc.old" ]] || old_files+="${home}/.bashrc.old"$'\n'
 done < <(getent passwd)
 grep -qs 'lsd --color=auto' /etc/skel/.bashrc && out+="still the earlier versions' file: /etc/skel/.bashrc"$'\n'
 grep -qs 'CUDA Environment Variables' /etc/bash.bashrc && out+="still the earlier versions' file: /etc/bash.bashrc"$'\n'
@@ -115,6 +123,15 @@ grep -qs 'tabs -4\|/bin:/usr/local/sbin' /etc/profile && out+="still the earlier
 grep -qs 'HOME/\.local/bin' /root/.profile && out+="still the earlier versions' file: /root/.profile"$'\n'
 [[ -z "${out}" ]] || out+='run scripts/cleanup.ts, then scripts/system/shell.ts'
 report 'shell startup files are the distribution'"'"'s' "${out}"
+
+# scripts/cleanup/shell-files.ts keeps what a host had added to a file it restored; nothing loads these.
+for path in /etc/bash.bashrc.old /etc/profile.old /root/.bashrc.old /root/.profile.old; do
+    [[ ! -e "${path}" ]] || old_files+="${path}"$'\n'
+done
+if [[ -n "${old_files}" ]]; then
+    notice 'lines the restored shell startup files had before' \
+        "${old_files}move what is still needed into the file beside it or into ~/.bashrc.d, then delete the .old file"
+fi
 
 out=''
 if [[ ! -e /etc/ssh/sshd_config.d/00-linux-configs.conf ]]; then
