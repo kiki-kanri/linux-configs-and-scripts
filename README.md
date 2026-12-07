@@ -33,3 +33,17 @@ repo 位於 `/scripts/linux-configs-and-scripts`，僅 root 可讀；每個步�
 cd /scripts/linux-configs-and-scripts
 scripts/kit/run.sh scripts/security/ssh.ts --help
 ```
+
+## nginx：讓指定的站只接受 Cloudflare
+
+`scripts/install/nginx.ts` 會裝好每日更新 Cloudflare 網段的 timer，產生 `/etc/nginx/conf.d/cloudflare-nginx.conf`：同一份網段同時用於還原訪客 IP 與判斷連線是否來自 Cloudflare。
+
+不該被繞過 Cloudflare 直連的站，在它的 `server {}` 內、任何無條件 `return` 之前加：
+
+```nginx
+include public/access/cloudflare-only.conf;
+```
+
+- 非 Cloudflare 的連線回 444；沒加的站不受影響。
+- 同一個站的每個 `server` 區塊都要加（含其他主機名稱與 listen），否則仍可從沒加的那個直連。
+- 這是站台層級的 HTTP 存取控制，不是防火牆：TCP／TLS 連線仍會到達主機，其他 Cloudflare 客戶也能從受信任的 Cloudflare IP 送流量。需要更強的保證時用防火牆或 Authenticated Origin Pulls。

@@ -1,9 +1,9 @@
 [Unit]
-Description=Update Cloudflare IP ranges for nginx real IP and origin access
+Description=Update Cloudflare address ranges for nginx
 Documentation=https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/update-cloudflare-nginx
+ExecStart=/usr/local/sbin/update-cloudflare-nginx.sh

@@ -80,7 +80,7 @@ report 'Fail2Ban is active with the sshd and recidive jails' "${out}"
 jail_ports="$(sed -n 's/^port = //p' /etc/fail2ban/jail.d/20-sshd.local 2>/dev/null | tr ',' '\n' | sort -u | paste -sd,)" || true
 # sshd -T needs this directory; on Ubuntu it only appears with the first connection.
 install -d -m 755 /run/sshd
-sshd_ports="$(sshd -T 2>/dev/null | sed -n 's/^listenaddress .*:\([0-9]*\)$/\1/p' | sort -u | paste -sd,)" || true
+sshd_ports="$(sshd -T 2>/dev/null | sed -n 's/^listenaddress .*:\([0-9]*\)$/\1/Ip' | sort -u | paste -sd,)" || true
 out=''
 if [[ -z "${sshd_ports}" || "${jail_ports}" != "${sshd_ports}" ]]; then
     out="jail: ${jail_ports:-none}; sshd: ${sshd_ports:-unreadable}; rerun scripts/security/fail2ban.ts"

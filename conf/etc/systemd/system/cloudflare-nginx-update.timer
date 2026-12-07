@@ -1,12 +1,11 @@
 [Unit]
-Description=Daily Cloudflare IP range update for nginx
+Description=Daily update of Cloudflare address ranges for nginx
 
 [Timer]
 OnBootSec=5m
 OnUnitActiveSec=1d
 RandomizedDelaySec=30m
 Persistent=true
-Unit=cloudflare-nginx-update.service
 
 [Install]
 WantedBy=timers.target
