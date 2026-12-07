@@ -184,7 +184,7 @@ out=''
 for path in /etc/sysctl.d/99-zz-kernel-security.conf /etc/sysctl.d/99-zz-memory.conf \
     /etc/sysctl.d/99-zz-network.conf /etc/tmpfiles.d/99-zz-memory.conf /etc/vim/vimrc.local \
     /etc/update-motd.d/9999-cat /etc/update-motd.d/97-security-updates \
-    /etc/apt/apt.conf.d/99-linux-configs-updates; do
+    /etc/apt/apt.conf.d/99-linux-configs-updates /etc/systemd/system/ssh-host-keys.service; do
     [[ -e "${path}" ]] || out+="missing: ${path}"$'\n'
 done
 report 'configuration files installed' "${out}"

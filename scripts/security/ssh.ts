@@ -4,6 +4,7 @@ import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
+import { installConf } from '../libs/conf';
 import {
     execaParsed,
     run,
@@ -24,7 +25,7 @@ const rootLoginModes = [
 ];
 
 const options = new Command()
-    .description('Configures sshd through one drop-in file and allows the port in UFW. What is not given keeps its current value; a terminal is asked to confirm it.')
+    .description('Configures sshd through one drop-in file and allows the port in UFW. What is not given keeps its current value; a terminal is asked to confirm it. Also enables a unit that generates missing host keys at boot, for machines cloned from a template without them.')
     .option('-p, --port <port>', 'port sshd listens on')
     .option('--permit-root-login <mode>', `root login: ${rootLoginModes.join(', ')}`)
     .option('--password-authentication <yes|no>', 'whether passwords are accepted')
@@ -65,6 +66,8 @@ function validatePort(value: string) {
 }
 
 assertRoot();
+await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
+await run`systemctl enable ssh-host-keys.service`;
 const current = await readEffectiveConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a
 // restart that fails leaves the unit failed, and the rollback has to restart that same unit.
