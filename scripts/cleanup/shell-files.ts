@@ -8,7 +8,10 @@ import type { CleanupTask } from '../libs/cleanup';
 import { run } from '../libs/exec';
 import { replaceFile } from '../libs/fs';
 import { readSupportedOsRelease } from '../libs/system';
-import { listLoginUsers } from '../libs/users';
+import {
+    listLoginUsers,
+    writeFileAsUser,
+} from '../libs/users';
 
 // Earlier versions replaced the distribution's shell startup files with their own. system/shell.ts now installs those
 // settings into /etc/profile.d and /etc/bashrc.d, so the files go back to what the distribution ships. Run
@@ -105,14 +108,7 @@ async function readHostLines(path: Path, legacyPath: Path) {
 
 async function write(target: Target, path: Path, data: string) {
     if (!target.user) return await replaceFile(path, data, 0o644);
-    await execa({
-        input: data,
-        stdio: [
-            'pipe',
-            'inherit',
-            'inherit',
-        ],
-    })`runuser -u ${target.user} -- sh -c ${'cat >"$1"'} sh ${path.value}`;
+    await writeFileAsUser(target.user, path, data);
 }
 
 export const task: CleanupTask = {

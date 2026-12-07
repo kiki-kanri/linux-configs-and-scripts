@@ -1,4 +1,5 @@
 import { Path } from '@kikiutils/shared/classes/path';
+import { execa } from 'execa';
 
 import { execaParsed } from './exec';
 
@@ -24,4 +25,16 @@ export async function listLoginUsers() {
     }
 
     return users;
+}
+
+/** As the user: a new file gets its ownership, and nothing in its home directory can redirect a write made as root. */
+export async function writeFileAsUser(name: string, path: Path, data: string) {
+    await execa({
+        input: data,
+        stdio: [
+            'pipe',
+            'inherit',
+            'inherit',
+        ],
+    })`runuser -u ${name} -- sh -c ${'cat >"$1"'} sh ${path.value}`;
 }
