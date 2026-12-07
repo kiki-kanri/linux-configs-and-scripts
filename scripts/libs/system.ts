@@ -24,6 +24,11 @@ export function getLinuxArch() {
     return process.arch;
 }
 
+/** Proxmox VE keeps its cluster file system here. */
+export async function isProxmox() {
+    return await new Path('/etc/pve').exists();
+}
+
 export async function readSupportedOsRelease() {
     const fields = new Map<string, string>();
     for (const line of (await new Path('/etc/os-release').readFile('utf8')).split('\n')) {

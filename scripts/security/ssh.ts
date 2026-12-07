@@ -9,7 +9,10 @@ import {
     execaParsed,
     run,
 } from '../libs/exec';
-import { replaceFile } from '../libs/fs';
+import {
+    makeDirectory,
+    replaceFile,
+} from '../libs/fs';
 import { resolveValue } from '../libs/prompt';
 import { assertRoot } from '../libs/system';
 
@@ -68,6 +71,9 @@ function validatePort(value: string) {
 assertRoot();
 await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
 await run`systemctl enable ssh-host-keys.service`;
+// sshd refuses even to print or check its configuration without this directory. On Ubuntu, where a socket starts
+// sshd, it only appears with the first connection, which a host set up from its console has not had.
+await makeDirectory(new Path('/run/sshd'), 0o755);
 const current = await readEffectiveConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a
 // restart that fails leaves the unit failed, and the rollback has to restart that same unit.

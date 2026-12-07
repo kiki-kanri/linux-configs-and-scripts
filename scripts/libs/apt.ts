@@ -1,4 +1,7 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import { Path } from '@kikiutils/shared/classes/path';
+import { execa } from 'execa';
 
 import { downloadVerified } from './download';
 import { run } from './exec';
@@ -43,5 +46,8 @@ export async function configureAptRepository(repository: AptRepository) {
 
 /** A failed source fails here; otherwise the next install would silently use stale or distribution packages. */
 export async function updateAptIndex() {
+    // The distribution's timer updates the index too, soon after a first boot among other times, and apt fails on
+    // the lock that holds instead of waiting. A oneshot unit is `activating` for as long as it runs.
+    while ((await execa({ reject: false })`systemctl is-active apt-daily.service`).stdout === 'activating') await sleep(2000);
     await run`apt-get update --error-on=any`;
 }

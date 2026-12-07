@@ -8,6 +8,7 @@ import { installConf } from '../libs/conf';
 import { run } from '../libs/exec';
 import {
     assertRoot,
+    isProxmox,
     readSupportedOsRelease,
 } from '../libs/system';
 
@@ -66,7 +67,9 @@ logger.info('Updating the package index...');
 await updateAptIndex();
 if (options.initialSetup) {
     logger.info('Upgrading installed packages...');
-    await run`apt-get upgrade -y`;
+    // Proxmox VE only supports dist-upgrade: its packages add and drop dependencies between releases, which upgrade
+    // holds back.
+    await run`apt-get ${await isProxmox() ? 'dist-upgrade' : 'upgrade'} -y`;
 }
 
 logger.info('Installing base packages...');
