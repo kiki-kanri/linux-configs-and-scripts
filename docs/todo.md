@@ -16,6 +16,7 @@
 - [ ] nginx 改寫時：nginx 的 Fail2Ban jail（`nginx-http-auth`、`nginx-botsearch`，以 `nginx-deny` action 寫 deny 檔）由 nginx 腳本安裝成 `/etc/fail2ban/jail.d/` 下自己的檔案；邏輯在 `olds/toolkit/security/setup-fail2ban.sh` 的 `write_nginx_jails`，連同 `olds/toolkit/conf/fail2ban/action.d/nginx-deny.conf`、`olds/toolkit/conf/systemd/fail2ban.service.d/10-nginx-ordering.conf` 搬完後刪，並加一個 cleanup 項目移除舊版產生的 `/etc/fail2ban/jail.d/10-linux-configs-services.local`（在那之前舊主機的 nginx jail 仍靠它）。
 - [ ] nginx 改寫時：TLS 金鑰交換加入 `X25519MLKEM768`（需 OpenSSL 3.5+），防止流量被截存後日後解密。
 - [ ] nginx 改寫時：預設 server 已從 `domains/default.conf` 搬到 `conf.d/default-servers.conf`；既有主機的舊檔要由 `scripts/cleanup/` 項目移除，否則兩份 `default_server` 會讓 nginx 啟動失敗。同一項目順手移除已無用的 `/etc/nginx/public/ssls/example.conf`（範本已搬到 `scripts/issue/acme-cert/ssl.conf`）。
+- [ ] nginx 改寫時：`public/proxies/websocket.conf` 已併入 `default.conf` 與 `default-no-host.conf`。既有主機要由 `scripts/cleanup/` 項目先刪掉各 site 檔（`/etc/nginx/domains/` 下）的 `include public/proxies/websocket.conf;` 再移除舊檔：只同步新檔而不刪 include 會讓 `Upgrade`／`Connection` 送兩次，只刪舊檔則 `nginx -t` 失敗。
 - [ ] `bin/` 下有邏輯的指令（`git-deep-gc.sh`）目前維持 Bash：TS 版需編譯成單一執行檔才能單獨安裝，而 `bun build --compile` 每個約 60–100MB，Perry（v0.5）與 scriptc（實驗性）尚未說明 `child_process` 支援。等其中一個成熟或 Bun 執行檔明顯變小再評估。
 
 ## 建置速度、編譯快取與旗標整理
