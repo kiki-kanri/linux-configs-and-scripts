@@ -4,6 +4,7 @@ import { Command } from '@commander-js/extra-typings';
 import {
     execaParsed,
     run,
+    runScript,
 } from '@kikiutils/scripts-kit/exec';
 import {
     isPackageOwnedPath,
@@ -16,16 +17,19 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { selectPurgeable } from '../libs/packages';
+import { listLoginUsers } from '../libs/users';
 
 interface VendorPrune {
-    packages: string[];
+    packages?: string[];
     /** Removed recursively. */
-    paths: string[];
-    snaps: string[];
+    paths?: string[];
+    snaps?: string[];
     /** Run before anything else is removed, as they stop the agents and drop the cron and boot hooks pointing at them. */
-    uninstallers: string[];
+    uninstallers?: string[];
     /** Disabled; their files removed unless a package owns them. */
-    units: string[];
+    units?: string[];
+    /** Default accounts the image creates; removed with their home directories. */
+    users?: string[];
 }
 
 // Packages the bootstrap's own steps remove (open-vm-tools, the reporting ones) are left to them.
@@ -67,10 +71,12 @@ const vendors: Record<string, VendorPrune> = {
             'ec2-instance-connect',
             'hibagent',
         ],
-        paths: [],
+        // The SSM agent's registration and logs, which its snap leaves behind.
+        paths: [
+            '/var/lib/amazon',
+            '/var/log/amazon',
+        ],
         snaps: ['amazon-ssm-agent'],
-        uninstallers: [],
-        units: [],
     },
     'Google': {
         packages: [
@@ -78,13 +84,10 @@ const vendors: Record<string, VendorPrune> = {
             'google-cloud-sdk',
             'google-osconfig-agent',
         ],
-        paths: [],
         snaps: [
             'google-cloud-cli',
             'google-cloud-sdk',
         ],
-        uninstallers: [],
-        units: [],
     },
     'Tencent Cloud': {
         packages: ['qcloud-python'],
@@ -94,7 +97,6 @@ const vendors: Record<string, VendorPrune> = {
             '/qcloud_init',
             '/usr/local/qcloud',
         ],
-        snaps: [],
         uninstallers: [
             '/usr/local/qcloud/monitor/barad/admin/uninstall.sh',
             '/usr/local/qcloud/stargate/admin/uninstall.sh',
@@ -108,15 +110,15 @@ const vendors: Record<string, VendorPrune> = {
         ],
     },
     'Vultr': {
-        packages: [],
         paths: [
             '/opt/vultr',
             '/var/lib/vultr',
         ],
         snaps: ['hwctl'],
-        uninstallers: [],
         // Shows the cloud-init log on tty4.
         units: ['cloud-init-log-reader.service'],
+        // In sudo with a locked password and no keys; the bootstrap adds the accounts used.
+        users: ['linuxuser'],
     },
 };
 
@@ -125,16 +127,22 @@ const rcLocalPath = new Path('/etc/rc.local');
 
 new Command().description('Strips what a cloud provider\'s image ships beyond the system: unused server packages, the provider\'s management agents and snaps, the leftovers of the first boot, and every log and cache so far. cloud-init and snapd stay installed; cloud-init is turned off from the next boot. Meant for a new machine, once, before the bootstrap: it clears the logs and cannot be undone, so it asks three times and has no --yes.').parse();
 
+/** Its contents, except the names in `kept`. */
+async function emptyDirectory(dir: Path, kept: string[] = []) {
+    if (!await dir.exists()) return;
+    for (const name of await dir.readdir()) if (!kept.includes(name)) await removeTree(dir.join(name));
+}
+
 async function existingPaths(paths: string[]) {
     const existing: Path[] = [];
     for (const path of paths.map((path) => new Path(path))) if (await path.exists()) existing.push(path);
     return existing;
 }
 
-/** Name and Notes columns; `snap list` needs snapd running. */
+/** Every revision, with the Name, Rev and Notes columns; `snap list` needs snapd running. */
 async function listSnaps() {
     if (!Bun.which('snap')) return [];
-    const { exitCode, stdout } = await execaParsed({ reject: false })`snap list`;
+    const { exitCode, stdout } = await execaParsed({ reject: false })`snap list --all`;
     if (exitCode !== 0) {
         logger.warn('snap list failed; snaps are left alone.');
         return [];
@@ -143,9 +151,26 @@ async function listSnaps() {
     return stdout.split('\n').slice(1).filter(Boolean).map((line) => {
         const columns = line.split(/\s+/);
         return {
+            disabled: columns.at(-1)!.split(',').includes('disabled'),
             name: columns[0]!,
             notes: columns.at(-1)!,
+            revision: columns[2]!,
         };
+    });
+}
+
+async function removeTree(path: Path) {
+    return await path.rm({
+        force: true,
+        recursive: true,
+    });
+}
+
+function scanFiles(dir: string) {
+    return new Bun.Glob('**').scan({
+        absolute: true,
+        cwd: dir,
+        dot: true,
     });
 }
 
@@ -205,11 +230,20 @@ if (Bun.which('cloud-init') && !await cloudInitDisabledPath.exists()) {
 const dmiDir = new Path('/sys/class/dmi/id');
 // Xen-based EC2 instance types report Xen, with an Amazon BIOS.
 const vendorName = (await dmiDir.join('bios_version').readFileIfExists('utf8'))?.includes('amazon') ? 'Amazon EC2' : (await dmiDir.join('sys_vendor').readFileIfExists('utf8'))?.trim() ?? '';
-const vendor = vendors[vendorName];
+const vendor: Required<VendorPrune> = {
+    packages: [],
+    paths: [],
+    snaps: [],
+    uninstallers: [],
+    units: [],
+    users: [],
+    ...vendors[vendorName],
+};
+
 const installed = await listInstalledPackages();
 const purgeCandidates = [
     ...genericPackages,
-    ...vendor?.packages ?? [],
+    ...vendor.packages,
 ];
 
 if (await storageInUse()) logger.warn('LVM, RAID, dm-crypt, multipath or iSCSI is in use; the storage tools are kept.');
@@ -220,18 +254,24 @@ if ((await execaParsed({ reject: false })`findmnt --raw --noheadings --types xfs
 const packages = await selectPurgeable(purgeCandidates, installed);
 // What apt would remove beyond them: their unused dependencies, and whatever was unused already.
 const purged = packages.length > 0 ? [...(await execaParsed`apt-get -s purge --autoremove ${packages}`).stdout.matchAll(/^Purg (\S+)/gm)].map((match) => match[1]!) : [];
-const snaps = await listSnaps();
-const removedSnaps = snaps.filter((snap) => vendor?.snaps.includes(snap.name)).map((snap) => snap.name);
+const allRevisions = await listSnaps();
+const snaps = allRevisions.filter((snap) => !snap.disabled);
+const removedSnaps = snaps.filter((snap) => vendor.snaps.includes(snap.name)).map((snap) => snap.name);
 const keptApps = snaps.filter((snap) => !removedSnaps.includes(snap.name) && !snap.notes.includes('base') && !snap.notes.includes('snapd'));
 // Removing a base another snap runs on fails, so they go only when no app is left.
 const removedBases = keptApps.length === 0 ? snaps.filter((snap) => snap.notes.includes('base')).map((snap) => snap.name) : [];
-const uninstallers = await existingPaths(vendor?.uninstallers ?? []);
-const units = await vendorUnits(vendor?.units ?? []);
-const paths = await existingPaths(vendor?.paths ?? []);
+// The revisions a refresh left behind for rolling back, of the snaps that stay. A disabled snap with no active revision is not one: removing its only revision removes the snap.
+const keptActive = snaps.map((snap) => snap.name).filter((name) => !removedSnaps.includes(name) && !removedBases.includes(name));
+const oldRevisions = allRevisions.filter((snap) => snap.disabled && keptActive.includes(snap.name));
+const uninstallers = await existingPaths(vendor.uninstallers);
+const units = await vendorUnits(vendor.units);
+const paths = await existingPaths(vendor.paths);
+const users: string[] = [];
+for (const user of vendor.users) if ((await execaParsed({ reject: false })`getent --service=files passwd ${user}`).exitCode === 0) users.push(user);
 const rcLocal = vendorName === 'Tencent Cloud' ? await strippedRcLocal() : undefined;
 const disableCloudInit = installed.has('cloud-init') && !await cloudInitDisabledPath.exists();
 
-logger.info(`Platform: ${vendor ? vendorName : `unknown (${vendorName || 'no DMI vendor'}); only the steps common to every image run`}.`);
+logger.info(`Platform: ${vendorName in vendors ? vendorName : `unknown (${vendorName || 'no DMI vendor'}); only the steps common to every image run`}.`);
 const plan = [
     `Run the vendor uninstallers: ${uninstallers.map((path) => path.value).join(', ')}`,
     `Disable and remove the units: ${units.map(({ unit }) => unit).join(', ')}`,
@@ -239,13 +279,15 @@ const plan = [
         ...removedSnaps,
         ...removedBases,
     ].join(', ')}`,
+    `Remove the old snap revisions: ${oldRevisions.map(({ name, revision }) => `${name} ${revision}`).join(', ')}`,
     `Purge the packages with what no longer needs them: ${purged.join(', ')}`,
     `Remove: ${paths.map((path) => path.value).join(', ')}`,
+    `Remove the users with their home directories: ${users.join(', ')}`,
 ].filter((line) => !line.endsWith(': '));
 
 if (rcLocal !== undefined) plan.push(rcLocal === null ? 'Remove /etc/rc.local, which only starts qcloud agents' : 'Remove the qcloud lines from /etc/rc.local');
 if (disableCloudInit) plan.push('Turn cloud-init off from the next boot and remove its logs; its instance state stays, so it can be turned back on');
-plan.push('Clear every log under /var/log and the journal, the APT cache, crash dumps and expired temporary files');
+plan.push('Clear every log under /var/log and the journal; the APT cache and package lists, /var/backups, the man cache, cached snaps, crash dumps and expired temporary files; superseded configuration files under /etc; and the caches and shell histories in the homes');
 for (const line of plan) logger.info(`- ${line}`);
 
 for (const question of [
@@ -284,18 +326,33 @@ for (const snap of [
     await run`snap remove --purge ${snap}`;
 }
 
+for (const { name, revision } of oldRevisions) {
+    logger.info(`Removing revision ${revision} of the ${name} snap...`);
+    await run`snap remove --purge --revision=${revision} ${name}`;
+}
+
 if (packages.length > 0) {
     logger.info(`Purging ${purged.join(', ')}...`);
     await run`apt-get purge --autoremove -y ${packages}`;
+    // The state, caches and logs they created at runtime, which dpkg does not own and so leaves behind.
+    for (const name of purged) {
+        for (const dir of [
+            'cache',
+            'lib',
+            'log',
+        ]) {
+            const path = new Path('/var', dir, name);
+            if (await path.exists() && !await isPackageOwnedPath(path.value)) await removeTree(path);
+        }
+    }
 }
 
 for (const path of paths) {
     logger.info(`Removing ${path.value}...`);
-    await path.rm({
-        force: true,
-        recursive: true,
-    });
+    await removeTree(path);
 }
+
+for (const user of users) await runScript('system/remove-user.ts', user, '--yes');
 
 if (rcLocal === null) await rcLocalPath.rm();
 else if (rcLocal !== undefined) await rcLocalPath.replaceFile(rcLocal);
@@ -303,35 +360,67 @@ else if (rcLocal !== undefined) await rcLocalPath.replaceFile(rcLocal);
 if (disableCloudInit) {
     logger.info('Turning cloud-init off...');
     await cloudInitDisabledPath.replaceFile('', 0o644);
-    for (const name of await new Path('/var/log').readdir()) if (name.startsWith('cloud-init')) await new Path('/var/log', name).rm({ force: true });
 }
 
 await run`systemctl daemon-reload`;
 
 logger.info('Clearing the logs and caches...');
-// Rotated copies go; the logs still written to are emptied in place, keeping their owner, mode and the handles open on them.
-for await (const file of new Bun.Glob('**').scan({
-    absolute: true,
-    cwd: '/var/log',
-    dot: true,
-})) {
+// Rotated copies and cloud-init's logs, which nothing writes to any more, go; the rest are emptied in place, keeping their owner, mode and the handles open on them.
+for await (const file of scanFiles('/var/log')) {
     if (file.startsWith('/var/log/journal/')) continue;
-    if (/\.(?:\d+|gz|old|xz|zst)$/.test(file)) await new Path(file).rm({ force: true });
+    if (/\.(?:\d+|gz|old|xz|zst)$/.test(file) || (disableCloudInit && file.startsWith('/var/log/cloud-init'))) await new Path(file).rm({ force: true });
     else await new Path(file).truncate(0);
 }
 
 await run`journalctl --rotate`;
 await run`journalctl --vacuum-time=1s`;
 await run`apt-get clean`;
-for (const dir of await existingPaths([
+// All regenerated: apt-get update fetches the package lists, which the bootstrap runs first, and dpkg-db-backup refills /var/backups daily.
+for (const dir of [
+    '/var/backups',
+    '/var/cache/man',
     '/var/crash',
+    '/var/lib/snapd/cache',
     '/var/lib/systemd/coredump',
-])) {
-    for (const name of await dir.readdir()) {
-        await dir.join(name).rm({
-            force: true,
-            recursive: true,
-        });
+]) {
+    await emptyDirectory(new Path(dir));
+}
+
+// An apt-daily update still running holds the lock and downloads into partial; unlinking them would let the next apt-get update run beside it.
+await emptyDirectory(
+    new Path('/var/lib/apt/lists'),
+    [
+        'lock',
+        'partial',
+    ],
+);
+
+// Superseded configuration files that dpkg, ucf, debconf and the image installer keep beside the live ones.
+for (const [dir, pattern] of [
+    [
+        '/etc',
+        /\.(?:curtin\.(?:old|orig)|dpkg-(?:bak|dist|old)|ucf-(?:bak|dist|old))$/,
+    ],
+    [
+        '/var/cache/debconf',
+        /-old$/,
+    ],
+] as const) {
+    for await (const file of scanFiles(dir)) if (pattern.test(file)) await new Path(file).rm({ force: true });
+}
+
+// The image build and first logins leave these in the homes. The Bun that scripts-kit downloads stays for the bootstrap.
+for (const { home } of await listLoginUsers()) {
+    await emptyDirectory(home.join('.cache'), ['scripts-kit']);
+    for (const name of [
+        '.bash_history',
+        '.lesshst',
+        '.python_history',
+        '.sudo_as_admin_successful',
+        '.viminfo',
+        '.wget-hsts',
+    ]) {
+        await home.join(name).rm({ force: true });
     }
 }
 
