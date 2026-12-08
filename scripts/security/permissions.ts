@@ -77,5 +77,5 @@ for (const { home, name } of await listLoginUsers()) {
 
 // Container storage is skipped: its directories belong to the containers, and host users cannot reach them through the root-only parent.
 const { stdout: unstickyDirs } = await execaParsed({ reject: false })`find / -xdev ( -path /var/lib/containers -o -path /var/lib/docker ) -prune -o -type d -perm -0002 ! -perm -1000 -print`;
-if (unstickyDirs.trim()) logger.warn(`World-writable directories on the root filesystem without the sticky bit, where any user can delete others' files:\n${unstickyDirs.trim()}`);
+if (unstickyDirs.trim()) logger.warn(`World-writable directories on the root file system without the sticky bit, where any user who can reach them can delete others' files:\n${unstickyDirs.trim()}`);
 logger.success(`Permissions tightened: new home directories closed to other users, ${suRestricted || sudoMembers ? 'su limited to the sudo group, ' : ''}core dumps off.`);

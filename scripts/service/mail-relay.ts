@@ -197,10 +197,10 @@ async function install(hostnameOption?: string) {
     if (await domainsPath.exists()) await readSenderDomains(hostname);
 
     logger.info('Installing Postfix and OpenDKIM...');
-    // Without this, the package would write its own main.cf for a mail type chosen interactively.
+    // Without this, the package would write its own main.cf for debconf's default mail type.
     await execa({ input: 'postfix postfix/main_mailer_type select No configuration\n' })`debconf-set-selections`;
     await updateAptIndex();
-    await run({ env: { DEBIAN_FRONTEND: 'noninteractive' } })`apt-get install -y --no-install-recommends opendkim postfix`;
+    await run`apt-get install -y --no-install-recommends opendkim postfix`;
     // security/blocklist.ts lets only the postfix user connect out on port 25, and reads its UID when the table loads.
     if (await new Path('/etc/systemd/system/nft-blocklist.service').exists()) await run`systemctl restart nft-blocklist.service`;
 

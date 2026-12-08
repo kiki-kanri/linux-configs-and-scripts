@@ -20,7 +20,7 @@ import * as paths from '../constants/paths';
 import { isRegularUid } from '../libs/users';
 
 const program = new Command()
-    .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers files. Files the user owns elsewhere are left in place and listed, since a later account with the same UID would own them.')
+    .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers file. Files the user owns on the other local ext, XFS, Btrfs and ZFS file systems are left in place and listed, up to 50, since a later account with the same UID would own them.')
     .argument('[name]', 'the user to remove; without it, a terminal offers the regular users to choose from')
     .option('-y, --yes', 'remove without asking')
     .parse();
@@ -95,7 +95,7 @@ await execa({ reject: false })`crontab -r -u ${name}`;
 await sudoersPath.rm({ force: true });
 await run`userdel --remove ${name}`;
 
-// Real filesystems only, each searched on its own, so that /proc, network mounts and the like are skipped.
+// Real file systems only, each searched on its own, so that /proc, network mounts and the like are skipped.
 const { filesystems } = JSON.parse((await execaParsed`findmnt --json --list --output TARGET --types ext2,ext3,ext4,xfs,btrfs,zfs`).stdout) as { filesystems: Array<{ target: string }> };
 const mountPoints = filesystems.map(({ target }) => target);
 // Stopped after 51 lines: the user may own a data directory's worth of files.

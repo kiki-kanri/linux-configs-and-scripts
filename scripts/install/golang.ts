@@ -56,7 +56,7 @@ if (installed === release.version) {
     // The checksum comes from go.dev, the archive from the download host it redirects to.
     const archive = await downloadVerified(`https://go.dev/dl/${file.filename}`, file.sha256, file.filename);
 
-    // Extracted next to the install directory so the swap is a rename on one filesystem.
+    // Extracted next to the install directory so the swap is a rename on one file system.
     {
         await using stagingDir = await Path.mkdtempDisposable(`${installDir.value}.tmp-`);
         const archivePath = stagingDir.join(file.filename);

@@ -46,7 +46,7 @@ const buildEnv = {
     RANLIB: llvmBinDir.join('llvm-ranlib').value,
 };
 
-// Compiler warnings stay visible; the commands make echoes appear only when a step fails.
+// As with run, standard output appears only in the error of a failed step and compiler warnings reach the terminal; not run itself, whose ignored standard input rules out the input xargs reads.
 const runBuild = execa({
     env: buildEnv,
     stderr: 'inherit',

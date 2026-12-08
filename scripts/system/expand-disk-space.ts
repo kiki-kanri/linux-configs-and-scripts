@@ -21,8 +21,8 @@ interface BlockDevice {
 }
 
 const program = new Command()
-    .description('Grows a mounted filesystem into the space its disk gained, for a virtual machine or cloud instance whose disk was enlarged: the partition, the LVM physical and logical volume, then the filesystem, whichever of them the mount point sits on. Works while mounted; ext2/3/4, XFS and Btrfs. Nothing changes when there is no new space.')
-    .argument('[mount-point]', 'the filesystem to grow', '/')
+    .description('Grows a mounted file system into the space its disk gained, for a virtual machine or cloud instance whose disk was enlarged: the partition, the LVM physical and logical volume, then the file system, whichever of them the mount point sits on. Works while mounted; ext2/3/4, XFS and Btrfs. On LVM, the logical volume also takes the free extents the volume group already had.')
+    .argument('[mount-point]', 'the file system to grow', '/')
     .parse();
 
 const [mountPoint] = program.processedArgs;
@@ -91,7 +91,7 @@ const growFilesystem = {
     xfs: () => run`xfs_growfs ${mountPoint}`,
 }[fsType!];
 
-// Before anything is grown, so that an unsupported filesystem does not leave a larger volume under it.
+// Before anything is grown, so that an unsupported file system does not leave a larger volume under it.
 if (!growFilesystem) throw new Error(`${mountPoint} is ${fsType}, which this script does not grow; grow it by hand.`);
 
 const sizeBefore = await readSize();

@@ -32,7 +32,7 @@ const filename = `7z${release.tag_name.replace('.', '')}-linux-${arch}.tar.xz`;
 logger.info(`Downloading 7-Zip ${release.tag_name} for Linux ${arch}...`);
 const archive = await downloadGithubReleaseAsset(release, filename);
 
-// Extracted next to the install directory so the swap is a rename on one filesystem.
+// Extracted next to the install directory so the swap is a rename on one file system.
 {
     await using stagingDir = await Path.mkdtempDisposable(`${installDir.value}.tmp-`);
     const archivePath = stagingDir.join(filename);

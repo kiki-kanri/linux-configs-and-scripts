@@ -39,7 +39,7 @@ for (const { home, name } of await listLoginUsers()) {
         continue;
     }
 
-    // Passed in by root, since the user cannot read the skel copy.
+    // Read as root and passed in: the user may be unable to read the repository or the skel copy.
     for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.repo.conf.join('etc/skel', file).readFile(), '600');
 
     logger.success(`${name}: configuration installed.`);
