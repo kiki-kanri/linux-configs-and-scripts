@@ -1,5 +1,4 @@
-// How to run an entry file (sudo, run.sh, arguments) cannot be read from its code; everything else belongs in the
-// command description, which --help shows.
+// How to run an entry file (sudo, run.sh, arguments) cannot be read from its code; everything else belongs in the command description, which --help shows.
 export const entryHeader = {
     meta: {
         schema: [],

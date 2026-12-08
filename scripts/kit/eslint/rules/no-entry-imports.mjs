@@ -24,8 +24,7 @@ export const noEntryImports = {
     create: (context) => {
         const [{ files, modules }] = context.options;
         const matches = (globs, path) => globs.some((glob) => matchesGlob(path, glob));
-        // The globs are relative to the directory of the ESLint config, which is the working directory or, when ESLint
-        // was started below it, one of its parents: the one from which this file matches them.
+        // The globs are relative to the directory of the ESLint config, which is the working directory or, when ESLint was started below it, one of its parents: the one from which this file matches them.
         let baseDir = context.cwd;
         while (!matches(files, relative(baseDir, context.filename)) && dirname(baseDir) !== baseDir) baseDir = dirname(baseDir);
         const check = (source) => {

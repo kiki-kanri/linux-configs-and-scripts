@@ -26,6 +26,14 @@ export const runtimeRestrictions = [
         selector: 'MemberExpression[object.name="process"][property.name=/^(?:chdir|cwd)$/]',
     },
     {
+        message: 'Look up a home directory with os.userInfo().homedir, or write it out; HOME still names the caller\'s under sudo -E or a preserved environment.',
+        selector: [
+            String.raw`ImportDeclaration[source.value=/^(?:node:)?os$/] > ImportSpecifier[imported.name="homedir"]`,
+            'MemberExpression[property.name="homedir"]:not([object.type="CallExpression"])',
+            'MemberExpression[property.name="HOME"]:matches([object.object.name="process"], [object.object.name="Bun"])[object.property.name="env"]',
+        ].join(', '),
+    },
+    {
         message: 'Log through the logger from @kikiutils/scripts-kit/logger, so every script shares one output format.',
         selector: 'MemberExpression[object.name="console"]',
     },
