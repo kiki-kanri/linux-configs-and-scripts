@@ -31,19 +31,14 @@ if (missingPackages.length > 0) {
     await run`apt-get install -y ${missingPackages}`;
 }
 
-const cloneDir = await Path.mkdtemp(new Path(tmpdir(), 'acme.sh-'));
-try {
+{
+    await using cloneDir = await Path.mkdtempDisposable(new Path(tmpdir(), 'acme.sh-'));
     logger.info('Cloning acme.sh...');
     await run`git clone --depth=1 https://github.com/acmesh-official/acme.sh.git ${cloneDir.value}`;
 
     logger.info(`Installing acme.sh for ${options.email}...`);
     // The installer copies itself from its working directory.
     await run({ cwd: cloneDir.value })`./acme.sh --install -m ${options.email}`;
-} finally {
-    await cloneDir.rm({
-        force: true,
-        recursive: true,
-    });
 }
 
 logger.info('Setting Let\'s Encrypt as the default CA...');

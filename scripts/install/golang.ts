@@ -45,7 +45,7 @@ const file = release?.files.find((file) => file.kind === 'archive' && file.os ==
 if (!release || !file) throw new Error(`go.dev lists no Linux ${arch} archive for the latest release.`);
 
 const versionPath = installDir.join('VERSION');
-const installed = await versionPath.exists() ? (await versionPath.readFile('utf8')).split('\n')[0] : undefined;
+const installed = (await versionPath.readFileIfExists('utf8'))?.split('\n')[0];
 if (installed && installed !== release.version) assertCanConfirm(options.yes, `update ${installed} to ${release.version}`);
 if (installed === release.version) {
     logger.success(`${installed} is already the latest.`);
@@ -57,8 +57,8 @@ if (installed === release.version) {
     const archive = await downloadVerified(`https://go.dev/dl/${file.filename}`, file.sha256, file.filename);
 
     // Extracted next to the install directory so the swap is a rename on one filesystem.
-    const stagingDir = await Path.mkdtemp(`${installDir.value}.tmp-`);
-    try {
+    {
+        await using stagingDir = await Path.mkdtempDisposable(`${installDir.value}.tmp-`);
         const archivePath = stagingDir.join(file.filename);
         await archivePath.writeFile(archive);
         await execa`tar -xf ${archivePath.value} -C ${stagingDir.value} --no-same-owner`;
@@ -69,11 +69,6 @@ if (installed === release.version) {
         });
 
         await stagingDir.join('go').rename(installDir);
-    } finally {
-        await stagingDir.rm({
-            force: true,
-            recursive: true,
-        });
     }
 
     for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join('bin', binary));

@@ -98,7 +98,7 @@ PrintMotd no
 AcceptEnv LANG LC_* COLORTERM NO_COLOR
 `;
 
-const previousDropIn = await dropInPath.exists() ? await dropInPath.readFile('utf8') : undefined;
+const previousDropIn = await dropInPath.readFileIfExists('utf8');
 if (previousDropIn === dropIn) {
     logger.info(`${dropInPath.value} is up to date.`);
 } else {

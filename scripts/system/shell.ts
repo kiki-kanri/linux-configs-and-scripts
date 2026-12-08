@@ -62,7 +62,7 @@ const nextSkelBashrc = setMarkedBlock(skelBashrc, loaderName, loader);
 if (nextSkelBashrc !== skelBashrc) await skelBashrcPath.replaceFile(nextSkelBashrc);
 for (const { home, name } of await listLoginUsers()) {
     const bashrcPath = home.join('.bashrc');
-    const bashrc = await bashrcPath.exists() ? await bashrcPath.readFile('utf8') : '';
+    const bashrc = await bashrcPath.readFileIfExists('utf8') ?? '';
     const nextBashrc = setMarkedBlock(bashrc, loaderName, loader);
     if (nextBashrc === bashrc) {
         logger.info(`${name}: the loader in ${bashrcPath.value} is up to date.`);

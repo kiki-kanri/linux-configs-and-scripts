@@ -62,7 +62,7 @@ export async function syncNginxConf(upstreamConfDir: Path) {
 
     for (const file of upstreamFiles) files.set(prefixDir.join(file).value, await upstreamConfDir.join(file).readFile());
 
-    const previousMain = await mainPath.exists() ? await mainPath.readFile('utf8') : undefined;
+    const previousMain = await mainPath.readFileIfExists('utf8');
     if (previousMain !== undefined) {
         const main = carryOverTunables(await repoDir.join('nginx.conf').readFile('utf8'), previousMain);
         files.set(mainPath.value, main);
@@ -85,7 +85,7 @@ export async function syncNginxConf(upstreamConfDir: Path) {
     const previous = new Map<Path, Uint8Array | undefined>();
     for (const [file, data] of files) {
         const path = new Path(file);
-        previous.set(path, await path.exists() ? await path.readFile() : undefined);
+        previous.set(path, await path.readFileIfExists());
         await path.parent.makeDirectory(0o755);
         await path.replaceFile(data, 0o644);
     }

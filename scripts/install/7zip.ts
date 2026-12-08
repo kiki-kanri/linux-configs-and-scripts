@@ -33,8 +33,8 @@ logger.info(`Downloading 7-Zip ${release.tag_name} for Linux ${arch}...`);
 const archive = await downloadGithubReleaseAsset(release, filename);
 
 // Extracted next to the install directory so the swap is a rename on one filesystem.
-const stagingDir = await Path.mkdtemp(`${installDir.value}.tmp-`);
-try {
+{
+    await using stagingDir = await Path.mkdtempDisposable(`${installDir.value}.tmp-`);
     const archivePath = stagingDir.join(filename);
     await archivePath.writeFile(archive);
     await execa`tar -xf ${archivePath.value} -C ${stagingDir.value} --no-same-owner`;
@@ -52,11 +52,6 @@ try {
     });
 
     await stagingDir.rename(installDir);
-} finally {
-    await stagingDir.rm({
-        force: true,
-        recursive: true,
-    });
 }
 
 for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join(binary));
