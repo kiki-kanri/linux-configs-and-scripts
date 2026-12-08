@@ -41,7 +41,11 @@ const timezone = await resolveValue({
     validate: (value) => timezones.has(value) ? undefined : 'No such time zone; see timedatectl list-timezones.',
 });
 
-if (timezone !== currentTimezone) await run`timedatectl set-timezone ${timezone}`;
+if (timezone !== currentTimezone) {
+    await run`timedatectl set-timezone ${timezone}`;
+    // This process read the old zone at start; the steps it runs next would log in the new one.
+    process.env.TZ = timezone;
+}
 
 // Not on Proxmox VE, where the node's configuration is stored under its hostname.
 if (!proxmox) {

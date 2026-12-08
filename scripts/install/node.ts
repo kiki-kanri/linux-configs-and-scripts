@@ -62,7 +62,7 @@ if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)
 
 logger.info('Updating npm...');
 // Root's ~/.npmrc, once security/js-package-managers.ts has run, points the prefix at its home directory.
-await run`npm install -g --prefix /usr npm@latest`;
+await run`npm install -g --no-audit --prefix /usr npm@latest`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
 await runScript('security/js-package-managers.ts', ...options.yes ? ['--yes'] : []);

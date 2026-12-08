@@ -15,20 +15,21 @@ const prebuiltCrates = [
     'cargo-shear',
     'cargo-zigbuild',
     'dylint-link',
-    'jscpd',
     'kache',
     'release-plz',
 ];
 
-// No release binaries.
+// No release binaries binstall can use: jscpd's crate metadata names a binary path its archives do not have.
 const sourceCrates = [
     'cargo-cache',
     'cargo-edit',
+    'jscpd',
 ];
 
 new Command().description('Installs or updates the recommended Cargo tools for the current user: release binaries through cargo-binstall where upstream publishes them, the rest built from crates.io. Run as the user whose ~/.cargo gets them.').parse();
 
 if (!Bun.which('cargo')) throw new Error('cargo is missing; install Rust with rustup first.');
+if (!Bun.which('cc')) throw new Error('No C compiler for the crates built from source; install build-essential (apt-get install build-essential) first.');
 
 if (Bun.which('cargo-binstall')) {
     logger.info('Updating cargo-binstall...');

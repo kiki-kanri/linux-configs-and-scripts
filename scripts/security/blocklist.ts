@@ -40,6 +40,7 @@ await installConf('usr/local/sbin/update-nft-blocklist.sh', 0o755);
 await installConf('etc/systemd/system/nft-blocklist.service', 0o644);
 await installConf('etc/systemd/system/nft-blocklist-update.service', 0o644);
 await installConf('etc/systemd/system/nft-blocklist-update.timer', 0o644);
+await installConf('etc/systemd/system/nftables.service.d/zz-nft-blocklist.conf', 0o644);
 if (!await allowListPath.exists()) {
     await makeDirectory(allowListPath.parent, 0o755);
     await replaceFile(
