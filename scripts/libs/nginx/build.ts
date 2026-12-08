@@ -10,7 +10,6 @@ import {
     removeAptRepository,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
-import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -106,11 +105,11 @@ export async function buildNginx(versionCodename: string) {
         }
 
         // Compared right around the installation: a difference taken over the whole build would also hold what an unattended upgrade installed meanwhile, and purge it.
-        const installedBefore = await listInstalledPackages();
+        const installedBefore = await listPresentPackages();
         try {
             await run`apt-get install -y --no-install-recommends clang-${llvmMajor} lld-${llvmMajor} llvm-${llvmMajor} libc6-dev`;
         } finally {
-            installedByBuild = [...(await listInstalledPackages()).difference(installedBefore)];
+            installedByBuild = [...(await listPresentPackages()).difference(installedBefore)];
         }
 
         await buildDir.rm({
@@ -166,6 +165,12 @@ async function fetchSources() {
         const archive = await downloadVerified(source.url, source.sha256, name);
         await execa({ input: archive })`tar --extract --gzip --directory ${buildDir.value}`;
     }
+}
+
+/** Any state with files on disk, so packages an interrupted installation left unpacked or half-configured are purged too. */
+async function listPresentPackages() {
+    const { stdout } = await execaParsed`dpkg-query --show --showformat ${`\${binary:Package}\t\${db:Status-Status}\n`}`;
+    return new Set(stdout.split('\n').filter((line) => !/\t(?:config-files|not-installed)$/.test(line)).map((line) => line.split('\t')[0]!));
 }
 
 function sourceDir(name: keyof typeof nginxSources) {
