@@ -1,10 +1,13 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/golang.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import { confirm } from '@inquirer/prompts';
 import { downloadVerified } from '@kikiutils/scripts-kit/download';
 import { getDebianArch } from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import {
+    assertCanConfirm,
+    confirmUnlessYes,
+} from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import axios from 'axios';
@@ -32,30 +35,21 @@ const options = new Command()
     .parse()
     .opts();
 
-async function confirmUpdate(from: string, to: string) {
-    if (!process.stdin.isTTY) throw new Error(`${from} is installed and ${to} is out; no terminal to ask on, so pass --yes to update.`);
-    return await confirm({
-        default: true,
-        message: `Update ${from} to ${to}?`,
-    });
-}
-
 assertRoot();
 const arch = getDebianArch();
 await installConf('etc/profile.d/golang.sh', 0o644);
 logger.info('Resolving the latest Go release...');
 // Stable releases, newest first.
-const response = await axios.get<GoRelease[]>('https://go.dev/dl/?mode=json', { validateStatus: null });
-if (response.status < 200 || response.status >= 300) throw new Error(`Failed to list the Go releases: HTTP ${response.status}.`);
-const [release] = response.data;
+const [release] = (await axios.get<GoRelease[]>('https://go.dev/dl/?mode=json')).data;
 const file = release?.files.find((file) => file.kind === 'archive' && file.os === 'linux' && file.arch === arch);
 if (!release || !file) throw new Error(`go.dev lists no Linux ${arch} archive for the latest release.`);
 
 const versionPath = installDir.join('VERSION');
 const installed = await versionPath.exists() ? (await versionPath.readFile('utf8')).split('\n')[0] : undefined;
+if (installed && installed !== release.version) assertCanConfirm(options.yes, `update ${installed} to ${release.version}`);
 if (installed === release.version) {
     logger.success(`${installed} is already the latest.`);
-} else if (installed && !options.yes && !await confirmUpdate(installed, release.version)) {
+} else if (installed && !await confirmUnlessYes(options.yes, `Update ${installed} to ${release.version}?`, true)) {
     logger.info(`Kept ${installed}.`);
 } else {
     logger.info(`Downloading ${release.version} for Linux ${arch}...`);

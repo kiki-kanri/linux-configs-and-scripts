@@ -7,11 +7,13 @@ import {
     confirmUnlessYes,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
-import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { listLoginUsers } from '../libs/users';
+import {
+    listLoginUsers,
+    writeFileAsUser,
+} from '../libs/users';
 
 // npm, pnpm and Bun each read these from the home directory only; none has a system-wide file that every way of running them picks up. /etc/skel covers users created later.
 const configFiles = [
@@ -37,10 +39,8 @@ for (const { home, name } of await listLoginUsers()) {
         continue;
     }
 
-    // Passed in by root, since the user cannot read the skel copy. cat reads standard input directly: execa connects it through a socket, which /dev/stdin cannot reopen.
-    for (const file of configFiles) {
-        await execa({ input: await paths.repo.conf.join('etc/skel', file).readFile() })`runuser -u ${name} -- sh -c ${'mkdir -p -- "$(dirname -- "$1")" && cat >"$1" && chmod 600 -- "$1"'} sh ${home.join(file).value}`;
-    }
+    // Passed in by root, since the user cannot read the skel copy.
+    for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.repo.conf.join('etc/skel', file).readFile(), '600');
 
     logger.success(`${name}: configuration installed.`);
 }

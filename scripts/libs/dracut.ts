@@ -1,5 +1,4 @@
 import { run } from '@kikiutils/scripts-kit/exec';
-import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -8,8 +7,6 @@ import { execa } from 'execa';
  * Locally built dracut images embed /etc/sysctl.d, so a changed or removed setting keeps applying at boot until the images are rebuilt.
  */
 export async function rebuildDracutImagesOlderThan(mtimeMs: number) {
-    if (!await isPackageInstalled('dracut')) return;
-
     // dracut --regenerate-all includes leftover modules directories from removed kernels.
     const { stdout: kernels } = await execa`linux-version list`;
     for (const kernel of kernels.split('\n').filter(Boolean)) {

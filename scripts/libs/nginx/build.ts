@@ -7,6 +7,7 @@ import {
 } from '@kikiutils/scripts-kit/exec';
 import {
     configureAptRepository,
+    removeAptRepository,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
 import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
@@ -22,7 +23,6 @@ import {
     nginxLinkFlags,
     nginxSources,
 } from '../../constants/nginx';
-import * as paths from '../../constants/paths';
 
 // Kept between runs: the compiler cache and the ThinLTO cache, which make a rebuild with unchanged sources a matter of seconds. The build directory has a fixed path because ccache finds nothing when the paths in a command change.
 const cacheDir = new Path('/var/cache/linux-configs/nginx');
@@ -88,10 +88,6 @@ export async function buildNginx(versionCodename: string) {
     await run`apt-get install -y --no-install-recommends ccache make perl`;
     // An administrator's own apt.llvm.org source stays the only one: a second one with another key fails apt-get update.
     const addsRepository = !/Candidate: \d/.test((await execaParsed`apt-cache policy clang-${llvmMajor}`).stdout);
-    const repositoryPaths = [
-        paths.apt.sources.join(`${llvmRepositoryName}.sources`),
-        paths.apt.keyrings.join(`${llvmRepositoryName}.asc`),
-    ];
 
     let installedByBuild: string[] = [];
     try {
@@ -160,7 +156,7 @@ export async function buildNginx(versionCodename: string) {
                 await run`apt-get remove --purge -y ${installedByBuild}`;
             }
         } finally {
-            if (addsRepository) for (const path of repositoryPaths) await path.rm({ force: true });
+            if (addsRepository) await removeAptRepository(llvmRepositoryName);
         }
     }
 }

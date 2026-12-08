@@ -29,8 +29,10 @@ export async function listLoginUsers() {
     return users;
 }
 
-/** As the user: a new file gets its ownership, and nothing in its home directory can redirect a write made as root. */
-export async function writeFileAsUser(name: string, path: Path, data: string) {
+/**
+ * As the user: a new file gets its ownership, and nothing in its home directory can redirect a write made as root. New files and directories are private to the user; `mode` also applies to an existing file, which keeps its own otherwise. cat reads standard input directly: execa connects it through a socket, which /dev/stdin cannot reopen.
+ */
+export async function writeFileAsUser(name: string, path: Path, data: string | Uint8Array, mode?: string) {
     await execa({
         input: data,
         stdio: [
@@ -38,5 +40,5 @@ export async function writeFileAsUser(name: string, path: Path, data: string) {
             'inherit',
             'inherit',
         ],
-    })`runuser -u ${name} -- sh -c ${'cat >"$1"'} sh ${path.value}`;
+    })`runuser -u ${name} -- sh -c ${`umask 077 && mkdir -p -- "$(dirname -- "$1")" && cat >"$1"${mode ? ` && chmod ${mode} -- "$1"` : ''}`} sh ${path.value}`;
 }

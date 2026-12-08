@@ -9,11 +9,5 @@ export default antfu(
         typescript: true,
     },
     createBaseConfigs('bun', { tsconfigRootDir: import.meta.dirname }),
-    createScriptsConfigs(
-        ['scripts/**/*.ts'],
-        [
-            'scripts/constants/**/*.ts',
-            'scripts/libs/**/*.ts',
-        ],
-    ),
+    createScriptsConfigs(),
 );

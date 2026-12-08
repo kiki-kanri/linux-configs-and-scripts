@@ -19,7 +19,6 @@
         "execa": "^10.2.1",
         "ipaddr.js": "^2.5.0",
         "ts-extras": "^3.0.0",
-        "type-fest": "^6.0.3",
         "typescript": "^6.0.3",
       },
     },

@@ -16,6 +16,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
+import { writeFileAsUser } from '../libs/users';
 
 const dataDir = new Path('/data');
 const nginxSitesDir = new Path('/etc/nginx/domains');
@@ -83,12 +84,8 @@ for (const database of [
 // adduser would reuse a home directory userdel left behind, with its keys.
 if (await new Path('/home', name).exists()) throw new Error(`/home/${name} already exists; remove it or choose another name.`);
 // sudo would apply rules left from an earlier account of this name, without any option here.
-for (const path of [
-    paths.system.sudoers.join(name),
-    paths.system.sudoers.join(`90-${name}`),
-]) {
-    if (await path.exists()) throw new Error(`${path.value} already exists; remove it or choose another name.`);
-}
+const sudoersPath = paths.system.sudoers.join(name);
+if (await sudoersPath.exists()) throw new Error(`${sudoersPath.value} already exists; remove it or choose another name.`);
 
 if (options.ownNginxSites && !await nginxSitesDir.isDirectory()) throw new Error(`${nginxSitesDir.value} does not exist; install nginx with scripts/install/nginx.ts first, or leave out --own-nginx-sites.`);
 for (const [index, key] of options.sshKey.entries()) {
@@ -119,11 +116,10 @@ if (sshKeys.length === 0 && interactive) {
 logger.info(`Adding ${name}...`);
 await run`adduser --disabled-password --comment ${''} ${name}`;
 const home = (await execaParsed`getent passwd ${name}`).stdout.split(':')[5]!;
-// As the user, so nothing in the new home directory can redirect a write made as root.
-await execa({ input: sshKeys.map((key) => `${key}\n`).join('') })`runuser -u ${name} -- sh -c ${'umask 077 && mkdir -p -- "$1/.ssh" && cat >"$1/.ssh/authorized_keys"'} sh ${home}`;
+await writeFileAsUser(name, new Path(home, '.ssh/authorized_keys'), sshKeys.map((key) => `${key}\n`).join(''));
 if (sudo) await run`usermod --append --groups sudo ${name}`;
 // The name has no dot, which would make sudo skip the file; the temporary file replaceFile writes first has one.
-if (nopasswd) await paths.system.sudoers.join(name).replaceFile(`${name} ALL=(ALL:ALL) NOPASSWD: ALL\n`, 0o440);
+if (nopasswd) await sudoersPath.replaceFile(`${name} ALL=(ALL:ALL) NOPASSWD: ALL\n`, 0o440);
 if (data) {
     await dataDir.makeDirectory(0o755);
     await run`chown ${name}: ${dataDir.value}`;

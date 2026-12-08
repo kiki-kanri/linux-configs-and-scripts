@@ -67,11 +67,7 @@ const {
     uid,
 } = user;
 
-// What scripts/system/add-user.ts and its Bash predecessor wrote.
-const sudoersPaths = [
-    paths.system.sudoers.join(name),
-    paths.system.sudoers.join(`90-${name}`),
-];
+const sudoersPath = paths.system.sudoers.join(name);
 
 assertCanConfirm(options.yes, 'remove the user');
 if (!await confirmUnlessYes(options.yes, `Remove ${name} (UID ${uid}) and delete ${home}?`, false)) throw new Error('Cancelled.');
@@ -96,7 +92,7 @@ logger.info(`Removing ${name}...`);
 // userdel leaves the crontab behind, where a later account of the same name would run it.
 await execa({ reject: false })`crontab -r -u ${name}`;
 // Before userdel: it can delete the account and still fail, on a home directory it may not remove, and the rules would then wait for the next account of this name.
-for (const path of sudoersPaths) await path.rm({ force: true });
+await sudoersPath.rm({ force: true });
 await run`userdel --remove ${name}`;
 
 // Real filesystems only, each searched on its own, so that /proc, network mounts and the like are skipped.
