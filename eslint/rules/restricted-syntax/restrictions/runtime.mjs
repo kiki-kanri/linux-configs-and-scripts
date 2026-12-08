@@ -52,7 +52,7 @@ export const runtimeRestrictions = [
         ].join(', '),
     },
     {
-        message: 'The umask masks a mode given here, and a recursive mkdir creates the parent directories with the umask alone; create directories with makeDirectory(mode) and write files with replaceFile(data, mode) from Path. A mkdir that must fail on an existing directory, such as a lock, chmods after it instead.',
+        message: 'The umask, or a default ACL on the parent, masks a mode given here, and without one they decide it alone; create directories with makeDirectory(mode) and write files with replaceFile(data, mode) from Path. A mkdir that must fail on an existing directory, such as a lock, chmods after it instead.',
         // A write with a flag, such as wx or a, must not become a replace.
         selector: [
             'CallExpression:matches([callee.property.name=/^(?:mkdir|writeFile)(?:Sync)?$/], [callee.name=/^(?:mkdir|writeFile)(?:Sync)?$/]) > ObjectExpression:not(:has(Property[key.name="flag"]:not([value.value="w"]))):has(> Property[key.name=/^(?:mode|recursive)$/]:not([value.value=false]))',
