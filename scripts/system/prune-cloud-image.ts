@@ -175,25 +175,26 @@ async function listSnaps() {
     });
 }
 
-/** The distribution's deb822 sources with a provider's mirror replaced by the archive the distribution's own images use. A provider's mirror may be reachable only from inside its network, and lags or diverges at its discretion; the regional mirrors under ubuntu.com and debian.org are the distribution's own and stay. */
-async function officialSources() {
+/** The distribution's deb822 sources with a provider's mirror for the security suite replaced by the distribution's security archive, which is where its fixes are published first; a mirror may lag behind it, and APT cannot tell a stale one from a current one. The other suites keep the image's mirror, usually the fastest from inside the provider's network, and any URI under ubuntu.com or debian.org stays. */
+async function officialSecuritySources() {
     const architecture = (await execaParsed`dpkg --print-architecture`).stdout;
-    const ports = ![
+    // Ubuntu publishes the other architectures, security suite included, only on its ports archive.
+    const ubuntuSecurityUri = [
         'amd64',
         'i386',
-    ].includes(architecture);
+    ].includes(architecture)
+        ? 'http://security.ubuntu.com/ubuntu'
+        : 'http://ports.ubuntu.com/ubuntu-ports';
 
     const changed: Array<{ content: string; path: Path }> = [];
     for (const path of distributionSourcesPaths) {
         const content = await path.readFileIfExists('utf8');
         if (content === undefined) continue;
-        const debian = path.value.endsWith('debian.sources');
+        const securityUri = path.value.endsWith('debian.sources') ? 'http://deb.debian.org/debian-security' : ubuntuSecurityUri;
         // The blank lines between the stanzas are kept as they are, so only a replaced URI changes the file.
         const rewritten = content.split(/(\n{2,})/).map((stanza, index) => {
-            if (index % 2 === 1) return stanza;
-            const security = /^Suites:.*-security\b/m.test(stanza);
-            const uri = debian ? `http://deb.debian.org/${security ? 'debian-security' : 'debian'}` : ports ? 'http://ports.ubuntu.com/ubuntu-ports' : `http://${security ? 'security' : 'archive'}.ubuntu.com/ubuntu`;
-            return stanza.replace(/^URIs:(.*)$/m, (line, current: string) => /^\s*https?:\/\/(?:[\w-]+\.)*(?:debian\.org|ubuntu\.com)\//.test(current) ? line : `URIs: ${uri}`);
+            if (index % 2 === 1 || !/^Suites:.*-security\b/m.test(stanza)) return stanza;
+            return stanza.replace(/^URIs:(.*)$/m, (line, current: string) => /^\s*https?:\/\/(?:[\w-]+\.)*(?:debian\.org|ubuntu\.com)\//.test(current) ? line : `URIs: ${securityUri}`);
         }).join('');
 
         if (rewritten !== content) {
@@ -333,7 +334,7 @@ const paths = await removablePaths([
 const users: string[] = [];
 for (const user of vendor.users) if ((await execaParsed({ reject: false })`getent --service=files passwd ${user}`).exitCode === 0) users.push(user);
 const rcLocal = vendorName === 'Tencent Cloud' ? await strippedRcLocal() : undefined;
-const sources = await officialSources();
+const sources = await officialSecuritySources();
 const disableCloudInit = installed.has('cloud-init') && !await cloudInitDisabledPath.exists();
 
 logger.info(`Platform: ${vendorName in vendors ? vendorName : `unknown (${vendorName || 'no DMI vendor'}); only the steps common to every image run`}.`);
@@ -350,7 +351,7 @@ const plan = [
     `Remove the users with their home directories: ${users.join(', ')}`,
 ].filter((line) => !line.endsWith(': '));
 
-if (sources.length > 0) plan.push(`Point APT at the distribution's archive instead of the provider's mirror: ${sources.map(({ path }) => path.value).join(', ')}`);
+if (sources.length > 0) plan.push(`Take security updates from the distribution's security archive instead of the provider's mirror: ${sources.map(({ path }) => path.value).join(', ')}`);
 if (rcLocal !== undefined) plan.push(rcLocal === null ? 'Remove /etc/rc.local, which only starts qcloud agents' : 'Remove the qcloud lines from /etc/rc.local');
 if (disableCloudInit) plan.push('Turn cloud-init off from the next boot and remove its logs; its instance state stays, so it can be turned back on');
 plan.push('Clear every log under /var/log and the journal; the APT cache and package lists, /var/backups, the man cache, cached snaps, crash dumps and expired temporary files; superseded configuration files under /etc; and the caches and shell histories in the homes');
