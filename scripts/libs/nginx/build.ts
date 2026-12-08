@@ -46,10 +46,10 @@ const buildEnv = {
     RANLIB: llvmBinDir.join('llvm-ranlib').value,
 };
 
+// Compiler warnings stay visible; the commands make echoes appear only when a step fails.
 const runBuild = execa({
     env: buildEnv,
     stderr: 'inherit',
-    stdout: 'inherit',
 });
 
 async function buildBrotli() {

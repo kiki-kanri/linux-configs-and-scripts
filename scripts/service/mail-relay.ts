@@ -232,7 +232,7 @@ async function install(hostnameOption?: string) {
     await run`systemctl daemon-reload`;
     // Restart OpenDKIM with the new socket once apply has written the tables the relay configuration opens, and Postfix because an earlier failed install can have left it on listeners that only a restart replaces.
     await applyRelay(hostname, 'restart');
-    await run`systemctl enable opendkim postfix`;
+    await run`systemctl --quiet enable opendkim postfix`;
 
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
     logDnsRecords(getRelayRecords(hostname, await resolve4(hostname).catch(() => [])));

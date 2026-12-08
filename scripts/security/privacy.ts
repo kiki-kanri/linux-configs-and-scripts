@@ -52,7 +52,7 @@ new Command().description('Turns off telemetry and usage reporting: removes the 
 async function maskUnits(units: string[]) {
     const { stdout } = await execaParsed({ reject: false })`systemctl list-unit-files --no-legend ${units}`;
     const present = stdout.split('\n').map((line) => line.split(/\s+/)[0]!).filter(Boolean);
-    if (present.length > 0) await run`systemctl mask --now ${present}`;
+    if (present.length > 0) await run`systemctl --quiet mask --now ${present}`;
 }
 
 assertRoot();

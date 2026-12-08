@@ -57,7 +57,7 @@ try {
 
 try {
     // With the new binary, while the installed one still serves.
-    await run`${binary.value} -t`;
+    await run`${binary.value} -t -q`;
 } catch (error) {
     await restoreConf();
     throw new Error('The new nginx rejects the configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names, then rerun.', { cause: error });
@@ -69,7 +69,7 @@ if (hasPrevious) await paths.nginx.bin.copyFile(previousBinaryPath);
 await paths.nginx.bin.replaceFile(await binary.readFile(), 0o755);
 await installConf('etc/systemd/system/nginx.service', 0o644);
 await run`systemctl daemon-reload`;
-await run`systemctl enable nginx.service`;
+await run`systemctl --quiet enable nginx.service`;
 try {
     await run`systemctl restart nginx.service`;
 } catch (error) {
@@ -85,7 +85,7 @@ await installConf('etc/logrotate.d/nginx', 0o644);
 await installConf('etc/systemd/system/cloudflare-nginx-update.service', 0o644);
 await installConf('etc/systemd/system/cloudflare-nginx-update.timer', 0o644);
 await run`systemctl daemon-reload`;
-await run`systemctl enable --now cloudflare-nginx-update.timer`;
+await run`systemctl --quiet enable --now cloudflare-nginx-update.timer`;
 
 if (await new Path('/etc/fail2ban').exists()) {
     logger.info('Installing the Fail2Ban jails for nginx...');

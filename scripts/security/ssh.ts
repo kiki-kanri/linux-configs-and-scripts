@@ -50,7 +50,7 @@ function validatePort(value: string) {
 
 assertRoot();
 await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
-await run`systemctl enable ssh-host-keys.service`;
+await run`systemctl --quiet enable ssh-host-keys.service`;
 const current = await readSshdConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a restart that fails leaves the unit failed, and the rollback has to restart that same unit.
 const usesSocket = (await execaParsed({ reject: false })`systemctl is-active ssh.socket`).stdout === 'active';

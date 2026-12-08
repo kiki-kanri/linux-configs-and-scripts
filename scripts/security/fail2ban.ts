@@ -57,8 +57,8 @@ await run`fail2ban-client -t`;
 logger.info('Enabling and restarting Fail2Ban...');
 // Loads the ordering drop-in installed with the nginx jails.
 await run`systemctl daemon-reload`;
-await run`systemctl enable fail2ban`;
+await run`systemctl --quiet enable fail2ban`;
 await run`systemctl restart fail2ban`;
 await waitForFail2ban();
-await run`fail2ban-client status`;
-logger.success('Fail2Ban installed.');
+const { stdout: status } = await execaParsed`fail2ban-client status`;
+logger.success(`Fail2Ban installed; jails: ${/Jail list:\s*(.*)/.exec(status)?.[1]}.`);

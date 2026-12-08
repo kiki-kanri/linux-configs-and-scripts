@@ -95,7 +95,7 @@ if (daemonConfigChanged) {
 }
 
 logger.info('Enabling and starting the Docker service...');
-await run`systemctl enable --now docker`;
+await run`systemctl --quiet enable --now docker`;
 const { stdout: dockerVersion } = await execa`docker --version`;
 const { stdout: composeVersion } = await execa`docker compose version`;
 logger.success(`Docker installed: ${dockerVersion}; ${composeVersion}`);

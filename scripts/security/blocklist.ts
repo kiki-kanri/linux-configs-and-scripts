@@ -49,7 +49,7 @@ if (!await allowListPath.exists()) {
 
 await run`systemctl daemon-reload`;
 // Active from now on, so that a reload of nftables.service, which flushes the ruleset, reloads the table too.
-await run`systemctl enable --now nft-blocklist.service nft-blocklist-update.timer`;
+await run`systemctl --quiet enable --now nft-blocklist.service nft-blocklist-update.timer`;
 logger.info('Downloading the lists and loading the blocklist...');
 // A list that fails to download is retried by the timer; the others are loaded regardless.
 const { failed } = await run({ reject: false })`systemctl start nft-blocklist-update.service`;
