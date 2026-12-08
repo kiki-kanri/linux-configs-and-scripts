@@ -21,8 +21,8 @@ cd "${SCRIPT_DIR}"
 
 ## TypeScript
 
-- 入口檔在 `scripts/` 下、頂層直接執行；被匯入的放 `scripts/libs/`，常數放 `scripts/constants/`，只放宣告。放在其他位置的被匯入檔要加進 `eslint.config.mjs` 中 `createScriptsConfigs` 的第二個參數，否則 lint 會把它當成入口檔。
-- kit 已提供的不另寫：`@kikiutils/scripts-kit/` 下的 `exec`（`run`、`execaParsed`、`runScript`）、`download`、`prompt`、`system`、`linux/*`。
+- 入口檔在 `scripts/` 下、頂層直接執行；被匯入的放 `scripts/libs/`，常數放 `scripts/constants/`。
+- kit 已提供的（`@kikiutils/scripts-kit/*`，見 `kit/package.json` 的 `exports`）不另寫。
 - 多檔共用的路徑放 `scripts/constants/paths/index.ts`，`import * as paths` 後以 `paths.<群組>.<名稱>` 取用。
 - 可重跑：重複執行結果不變；破壞性操作前先確認狀態，需要使用者確認時以 `assertCanConfirm` 先擋下無終端又沒傳 `--yes` 的執行。
 - 錯誤訊息寫原因與下一步。
@@ -36,5 +36,5 @@ cd "${SCRIPT_DIR}"
 
 - secret 不放命令列參數、不輸出到 log。
 - 下載後驗 SHA-256（`downloadVerified`）：固定版本寫死 hash；最新版先解析出具體版本，再驗上游提供的 checksum（GitHub release 用 `downloadGithubReleaseAsset`）。
-- 系統檔以 `Path` 的 `replaceFile(data, mode)` 寫入（暫存檔再 rename，權限不受 umask 影響），目錄以 `makeDirectory(mode)` 建立；都明確指定權限。
+- 系統檔以 `Path` 的 `replaceFile(data, mode)` 寫入，目錄以 `makeDirectory(mode)` 建立；都明確指定權限。
 - 需要 root 時以 `assertRoot` 先報錯，不等到寫入系統檔時才失敗。
