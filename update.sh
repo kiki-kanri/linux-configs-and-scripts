@@ -14,8 +14,7 @@ if ! git diff --cached --quiet; then
     exit 1
 fi
 
-# git subtree refuses any modified tracked file, so it runs in a clean temporary worktree and this one only
-# fast-forwards to the result. Git stops that when an unstaged change touches a file the update changes.
+# git subtree refuses any modified tracked file, so it runs in a clean temporary worktree and this one only fast-forwards to the result. Git stops that when an unstaged change touches a file the update changes.
 worktree_dir="$(mktemp -d)"
 trap 'git worktree remove --force "${worktree_dir}"' EXIT
 git worktree add --quiet --detach "${worktree_dir}" HEAD

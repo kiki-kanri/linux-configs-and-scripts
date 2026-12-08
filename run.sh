@@ -1,8 +1,7 @@
 #!/bin/sh
 
 # Usage: run.sh BUN_ARGS...
-# Runs the Bun release pinned in bun/, downloading it into the user cache on first use. When the first argument is a
-# script file, the project's dependencies are installed first if they are missing or differ from bun.lock.
+# Runs the Bun release pinned in bun/, downloading it into the user cache on first use. When the first argument is a script file, the project's dependencies are installed first if they are missing or differ from bun.lock.
 # Supports Ubuntu 24.04+, Debian 12+ (PVE 8+) and macOS; Windows uses run.ps1.
 # POSIX sh because macOS ships Bash 3.2.
 
@@ -153,8 +152,7 @@ fi
 PATH="${bin_dir}${PATH:+:${PATH}}"
 export PATH
 
-# Running a script file installs the project's dependencies when they are missing or differ from bun.lock, such as on a
-# fresh clone or after a pull. The search for bun.lock stops at the repository root, so a project above it is never used.
+# Running a script file installs the project's dependencies when they are missing or differ from bun.lock, such as on a fresh clone or after a pull. The search for bun.lock stops at the repository root, so a project above it is never used.
 project_dir=${kit_dir}
 while [ "${project_dir}" != / ] && [ ! -f "${project_dir}/bun.lock" ] && [ ! -e "${project_dir}/.git" ]; do
     project_dir=$(dirname -- "${project_dir}")

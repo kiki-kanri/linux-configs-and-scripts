@@ -17,8 +17,8 @@ export const executionRestrictions = [
         selector: String.raw`MemberExpression[object.name="Bun"][property.name=/^(?:\$|spawn|spawnSync)$/]`,
     },
     {
-        message: aptUpdateErrors,
-        selector: 'CallExpression[arguments.0.value="apt-get"] > ArrayExpression:has(> Literal[value="update"]):not(:has(> Literal[value="--error-on=any"]))',
+        message: 'Call execa as a template; the checks on its commands only read templates.',
+        selector: `CallExpression:matches([callee.name=${execaTag}], [callee.callee.name=${execaTag}])[arguments.1.type="ArrayExpression"]`,
     },
     {
         message: aptUpdateErrors,
@@ -29,7 +29,7 @@ export const executionRestrictions = [
         selector: `TaggedTemplateExpression:matches([tag.name=${execaTag}], [tag.callee.name=${execaTag}]) > TemplateLiteral > TemplateElement[value.raw=/["']/]`,
     },
     {
-        message: 'Pass arguments as an array instead of running through a shell, which reinterprets them.',
+        message: 'Pass arguments in an execa template instead of running through a shell, which reinterprets them.',
         selector: 'CallExpression > ObjectExpression > Property[key.name="shell"]:not([value.value=false])',
     },
 ];
