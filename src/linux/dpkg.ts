@@ -12,7 +12,7 @@ export async function isPackageOwnedPath(path: string) {
 }
 
 export async function listInstalledPackages() {
-    // The state, not the selection: a held package is selected as "hold" but still installed. Any state with files on disk counts, so a package an interrupted installation left unpacked or half-configured is listed too. binary:Package keeps the architecture suffix of multiarch packages, as dpkg --get-selections does.
+    // The installed state, not the selection: a held package is selected as "hold" but still installed. binary:Package keeps the architecture suffix of multiarch packages, as dpkg --get-selections does.
     const { stdout } = await execaParsed`dpkg-query --show --showformat ${`\${binary:Package}\t\${db:Status-Status}\n`}`;
-    return new Set(stdout.split('\n').filter((line) => !/\t(?:config-files|not-installed)$/.test(line)).map((line) => line.split('\t')[0]!));
+    return new Set(stdout.split('\n').filter((line) => line.endsWith('\tinstalled')).map((line) => line.split('\t')[0]!));
 }
