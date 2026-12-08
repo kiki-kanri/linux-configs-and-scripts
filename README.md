@@ -4,7 +4,7 @@ Debian 12/13、Proxmox VE 8/9、Ubuntu 24.04/26.04/26.10 主機的設定檔與�
 
 ## 設定主機
 
-新主機或已設定過的主機皆可執行：
+新主機或已設定過的主機都可以執行，重跑會套用目前版本的設定：
 
 ```bash
 sudo bash -c "$(
@@ -19,45 +19,70 @@ BOOTSTRAP
 )"
 ```
 
-- 不用 `| bash`：標準輸入要留給終端回答問題，sudo-rs 對管線進來的 shell 也有問題。
-- 沒有 sudo 的主機以 root 從 `bash -c` 開始執行。
 - 無訂閱的 Proxmox VE 先把 APT 換成 no-subscription 套件庫，否則 `apt-get update` 會失敗。
-- 會詢問時區、主機名稱與 sshd 設定，其餘自動執行；完成後重開機。
+- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；只詢問時區、主機名稱（PVE 不問）與 sshd 設定，完成後自行重開機。
 - UFW 只放行 sshd 的 port，不會啟用。
-- 系統 log 只留 journal（Ubuntu 的 rsyslog 會移除，`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
-- 會載入每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`），只拒絕主機與容器主動連往清單位址，外部連入及其回應不受影響；連往公網的 SMTP（port 25）只有 Postfix 能發出，不受 allow.list 影響；要放行某個目的地，把它加進 `/etc/nft-blocklist/allow.list`，再執行 `systemctl restart nft-blocklist.service`。
+- 系統 log 只留 journal（`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
+- 主機與容器主動連往每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`）的位址會被拒絕，外部連入不受影響；連往公網的 SMTP 只有 Postfix 能發出。要放行某個目的地，加進 `/etc/nft-blocklist/allow.list` 後執行 `systemctl restart nft-blocklist.service`。
 
 ## 精簡雲端映像
 
-剛開的雲端機器（AWS、GCP、騰訊雲、Vultr，其他平台只做共通部分）可在設定主機前執行一次，移除用不到的套件、廠商管理 agent（SSM、TAT、YunJing、OS Config）並清空所有 log；無法復原，會確認三次，先拍快照：
+剛開的雲端機器（AWS、GCP、騰訊雲、Vultr；其他平台只做共通部分）可在設定主機前執行一次：移除用不到的套件與廠商管理 agent（SSM、TAT、YunJing、OS Config），清空 log 與快取。無法復原，會確認三次；若擔心出問題，先建立快照。
 
 ```bash
-sudo git clone https://github.com/kiki-kanri/linux-configs-and-scripts /scripts/linux-configs-and-scripts
-sudo /scripts/linux-configs-and-scripts/scripts/kit/run.sh /scripts/linux-configs-and-scripts/scripts/system/prune-cloud-image.ts
+sudo apt-get update && sudo apt-get install -y ca-certificates git &&
+    sudo git clone https://github.com/kiki-kanri/linux-configs-and-scripts /tmp/lcas &&
+    sudo /tmp/lcas/scripts/kit/run.sh /tmp/lcas/scripts/system/prune-cloud-image.ts
 ```
 
-- 移除後主控台的遠端指令、Session Manager、重設密碼等功能不再可用，只能經 SSH 或序列主控台管理。
+- 依賴這些 agent 的主控台功能（遠端指令、Session Manager、重設密碼等）之後不能用，只能經 SSH 或序列主控台管理。
 - cloud-init 保留但自下次開機停用，刪除 `/etc/cloud/cloud-init.disabled` 即可恢復。
+- 安全更新改從發行版官方來源取得，其他套件仍用映像預設的 mirror。
 
-## 單獨執行
+## 單獨執行腳本
 
-repo 位於 `/scripts/linux-configs-and-scripts`，僅 root 可讀；每個步驟都是 `scripts/` 下可單獨重跑的腳本：
+`scripts/` 下的腳本都能單獨執行，`--help` 列出選項。裝進系統的檔案與排程都不回讀 repo，所以 repo 可以 clone 到任何地方，用完即刪：
 
 ```bash
 cd /scripts/linux-configs-and-scripts
 scripts/kit/run.sh scripts/security/ssh.ts --help
 ```
 
+★ 為設定主機時會執行的步驟。
+
+| 腳本 | 用途 |
+|---|---|
+| `install/base-packages.ts` ★ | 基本套件；關閉自動升級，套件清單仍每日更新，更新改為手動安裝 |
+| `install/7zip.ts` ★、`install/shfmt.ts` ★、`install/bin.ts` ★ | 7-Zip、shfmt 最新版，`bin/*.sh` 裝到 `/usr/local/bin` |
+| `install/acme.ts` | acme.sh；重跑會更新並保留既有憑證 |
+| `install/docker.ts` | Docker Engine；之後建立的 bridge 網路發佈 port 預設只綁 loopback，要對外須明確指定位址 |
+| `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
+| `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js |
+| `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd），附 Cloudflare 網段更新與 Fail2Ban jail；每次執行都重建並重啟，`nginx.conf` 回到 repo 版本，只保留各主機的部分調整值，舊檔留在 `nginx.conf.old` |
+| `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
+| `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
+| `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
+| `security/fail2ban.ts` ★ | sshd、recidive jail，有 nginx 時加 nginx jail |
+| `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump |
+| `security/privacy.ts` ★ | 關閉遙測與回報；移除 rsyslog，journal 上限 1G |
+| `security/blocklist.ts` ★ | 上述的 IP 封鎖清單 |
+| `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測），寫入 `/etc/skel` 並覆蓋 root 與一般帳號的設定檔；設定主機時不詢問，既有 `.npmrc` 的私有 registry 與 token 也會被蓋掉 |
+| `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
+| `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、`en_US.UTF-8`、MOTD、Vim 設為預設編輯器 |
+| `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
+| `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |
+| `system/expand-disk-space.ts` | 磁碟加大後，依序擴大分割區、LVM 與檔案系統，可在掛載中進行；LVM 的 LV 會用掉 VG 全部剩餘空間 |
+| `system/prune-cloud-image.ts` | 上述的精簡雲端映像 |
+| `tuning/memory.ts` ★、`tuning/network.ts` ★ | 記憶體（透明大分頁、zswap、記憶體吃緊時保住 sshd）與網路調校，下次開機生效；透明大分頁設定不適用 MongoDB 7.0 以前的版本 |
+
 ## nginx：讓指定的站只接受 Cloudflare
 
-`scripts/install/nginx.ts` 會裝好每日更新 Cloudflare 網段的 timer，產生 `/etc/nginx/conf.d/cloudflare-nginx.conf`：同一份網段同時用於還原訪客 IP 與判斷連線是否來自 Cloudflare。
-
-不該被繞過 Cloudflare 直連的站，在它的 `server {}` 內、任何無條件 `return` 之前加：
+`install/nginx.ts` 產生的 `/etc/nginx/conf.d/cloudflare-nginx.conf` 每日更新，同一份 Cloudflare 網段同時用於還原訪客 IP 與判斷連線來源。不該被繞過 Cloudflare 直連的站，在它的 `server {}` 內、任何無條件 `return` 之前加：
 
 ```nginx
 include public/access/cloudflare-only.conf;
 ```
 
-- 非 Cloudflare 的連線回 444；沒加的站不受影響。
+- 非 Cloudflare 的連線以 444 直接關閉，沒加的站不受影響。
 - 同一個站的每個 `server` 區塊都要加（含其他主機名稱與 listen），否則仍可從沒加的那個直連。
-- 這是站台層級的 HTTP 存取控制，不是防火牆：TCP／TLS 連線仍會到達主機，其他 Cloudflare 客戶也能從受信任的 Cloudflare IP 送流量。需要更強的保證時用防火牆或 Authenticated Origin Pulls。
+- 這是站台層級的 HTTP 存取控制，不是防火牆：TCP／TLS 連線仍會到達主機，其他 Cloudflare 客戶也能從 Cloudflare 的 IP 送流量。需要更強的保證時用防火牆或 Authenticated Origin Pulls。
