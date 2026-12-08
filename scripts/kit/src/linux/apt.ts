@@ -43,6 +43,12 @@ export async function configureAptRepository(repository: AptRepository) {
     );
 }
 
+/** Undoes configureAptRepository. */
+export async function removeAptRepository(name: string) {
+    await sourcesDir.join(`${name}.sources`).rm({ force: true });
+    await keyringsDir.join(`${name}.asc`).rm({ force: true });
+}
+
 /** A failed source fails here; otherwise the next install would silently use stale or distribution packages. */
 export async function updateAptIndex() {
     // The distribution's timers run apt too, soon after a first boot among other times, and apt fails on a held lock instead of waiting: apt-daily.service holds the index lock, apt-daily-upgrade.service the dpkg lock the install that follows needs. A oneshot unit is `activating` for as long as it runs.
