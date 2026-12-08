@@ -1,14 +1,15 @@
-const commanderInstead = 'Parse arguments with Command from @commander-js/extra-typings, so --help never runs the script and unknown options are rejected.';
 const topLevelFunctionCall = 'CallExpression[callee.type=/^(?:Arrow)?FunctionExpression$/]';
 
 export const entryRestrictions = [
     {
-        message: commanderInstead,
-        selector: 'ImportDeclaration[source.value=/^(?:node:)?util$/] > ImportSpecifier[imported.name="parseArgs"], MemberExpression[property.name="parseArgs"]',
+        message: 'Import Command from @commander-js/extra-typings, which types the options and arguments; commander itself types them as any.',
+        selector: 'ImportDeclaration[source.value="commander"]',
     },
     {
-        message: commanderInstead,
+        message: 'Parse arguments with Command from @commander-js/extra-typings, so --help never runs the script and unknown options are rejected.',
         selector: [
+            'ImportDeclaration[source.value=/^(?:node:)?util$/] > ImportSpecifier[imported.name="parseArgs"]',
+            'MemberExpression[property.name="parseArgs"]',
             'MemberExpression[object.name=/^(?:Bun|process)$/][property.name="argv"]',
             'VariableDeclarator[init.name=/^(?:Bun|process)$/] > ObjectPattern > Property[key.name="argv"]',
             'ImportDeclaration[source.value=/^(?:node:)?process$/] > ImportSpecifier[imported.name="argv"]',

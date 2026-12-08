@@ -1,4 +1,9 @@
 // How to run an entry file (sudo, run.sh, arguments) cannot be read from its code; everything else belongs in the command description, which --help shows.
+const fileStart = {
+    column: 0,
+    line: 1,
+};
+
 export const entryHeader = {
     meta: {
         schema: [],
@@ -9,10 +14,7 @@ export const entryHeader = {
             const { sourceCode } = context;
             if (sourceCode.text.startsWith('#!')) {
                 context.report({
-                    loc: {
-                        column: 0,
-                        line: 1,
-                    },
+                    loc: fileStart,
                     message: 'Remove the shebang; run the file through run.sh, which uses the pinned Bun instead of the one on PATH.',
                 });
 
@@ -22,10 +24,7 @@ export const entryHeader = {
             const [first, ...rest] = sourceCode.getCommentsBefore(sourceCode.getFirstToken(node) ?? node);
             if (first?.type !== 'Line' || first.loc.start.line !== 1 || !/^ Usage: \S/.test(first.value)) {
                 context.report({
-                    loc: {
-                        column: 0,
-                        line: 1,
-                    },
+                    loc: fileStart,
                     message: 'Start the file with a "// Usage: ..." line that shows the whole command.',
                 });
             } else if (rest[0]) {
