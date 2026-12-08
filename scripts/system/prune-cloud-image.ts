@@ -23,7 +23,7 @@ interface VendorPrune {
     /** Removed from every login user's home. */
     homeFiles?: string[];
     packages?: string[];
-    /** Removed recursively. */
+    /** Removed recursively once what runs from them is stopped; of a directory a package has files in, only the entries no package owns. */
     paths?: string[];
     snaps?: string[];
     /** Run before anything else is removed, as they stop the agents and drop the cron and boot hooks pointing at them. */
@@ -143,7 +143,7 @@ const distributionSourcesPaths = [
 
 const rcLocalPath = new Path('/etc/rc.local');
 
-new Command().description('Strips what a cloud provider\'s image ships beyond the system: unused server packages, the provider\'s management agents and snaps, the leftovers of the first boot, and every log and cache so far. cloud-init and snapd stay installed; cloud-init is turned off from the next boot. Meant for a new machine, once, before the bootstrap: it clears the logs and cannot be undone, so it asks three times and has no --yes.').parse();
+new Command().description('Strips what a cloud provider\'s image ships beyond the system: unused server packages, the provider\'s management agents and snaps, the leftovers of the first boot, and every log and cache so far; security updates are taken from the distribution rather than the provider\'s mirror. cloud-init and snapd stay installed; cloud-init is turned off from the next boot. Meant for a new machine, once, before the bootstrap: it clears the logs and cannot be undone, so it asks three times and has no --yes.').parse();
 
 /** Its contents, except the names in `kept`. */
 async function emptyDirectory(dir: Path, kept: string[] = []) {
@@ -160,12 +160,8 @@ async function existingPaths(paths: string[]) {
 /** Every revision, with the Name, Rev and Notes columns; `snap list` needs snapd running. */
 async function listSnaps() {
     if (!Bun.which('snap')) return [];
-    const { exitCode, stdout } = await execaParsed({ reject: false })`snap list --all`;
-    if (exitCode !== 0) {
-        logger.warn('snap list failed; snaps are left alone.');
-        return [];
-    }
-
+    // Without the list, a vendor snap would stay while the state it leaves behind is removed.
+    const { stdout } = await execaParsed`snap list --all`;
     return stdout.split('\n').slice(1).filter(Boolean).map((line) => {
         const columns = line.split(/\s+/);
         return {
@@ -245,8 +241,8 @@ async function storageInUse() {
 
 /** Without the lines naming qcloud; null when only comments and exit 0 would be left, as the file then does nothing. */
 async function strippedRcLocal() {
-    if (!await rcLocalPath.exists()) return;
-    const content = await rcLocalPath.readFile('utf8');
+    const content = await rcLocalPath.readFileIfExists('utf8');
+    if (content === undefined) return;
     const stripped = content.split('\n').filter((line) => !line.includes('qcloud')).join('\n');
     if (stripped === content) return;
     if (stripped.split('\n').every((line) => /^(?:#.*|exit 0)?$/.test(line.trim()))) return null;
@@ -323,14 +319,20 @@ const removedSnaps = snaps.filter((snap) => vendor.snaps.includes(snap.name)).ma
 const keptApps = snaps.filter((snap) => !removedSnaps.includes(snap.name) && !snap.notes.includes('base') && !snap.notes.includes('snapd'));
 // Removing a base another snap runs on fails, so they go only when no app is left.
 const removedBases = keptApps.length === 0 ? snaps.filter((snap) => snap.notes.includes('base')).map((snap) => snap.name) : [];
+const snapsToRemove = [
+    ...removedSnaps,
+    ...removedBases,
+];
+
 // The revisions a refresh left behind for rolling back, of the snaps that stay. A disabled snap with no active revision is not one: removing its only revision removes the snap.
-const keptActive = snaps.map((snap) => snap.name).filter((name) => !removedSnaps.includes(name) && !removedBases.includes(name));
+const keptActive = snaps.map((snap) => snap.name).filter((name) => !snapsToRemove.includes(name));
 const oldRevisions = allRevisions.filter((snap) => snap.disabled && keptActive.includes(snap.name));
 const uninstallers = await existingPaths(vendor.uninstallers);
 const units = await vendorUnits(vendor.units);
+const homes = (await listLoginUsers()).map(({ home }) => home);
 const paths = await removablePaths([
     ...vendor.paths,
-    ...(await listLoginUsers()).flatMap(({ home }) => vendor.homeFiles.map((name) => home.join(name).value)),
+    ...homes.flatMap((home) => vendor.homeFiles.map((name) => home.join(name).value)),
 ]);
 
 const users: string[] = [];
@@ -342,18 +344,15 @@ const disableCloudInit = installed.has('cloud-init') && !await cloudInitDisabled
 logger.info(`Platform: ${vendorName in vendors ? vendorName : `unknown (${vendorName || 'no DMI vendor'}); only the steps common to every image run`}.`);
 const plan = [
     `Run the vendor uninstallers: ${uninstallers.map((path) => path.value).join(', ')}`,
-    `Disable and remove the units: ${units.map(({ unit }) => unit).join(', ')}`,
-    `Remove the snaps: ${[
-        ...removedSnaps,
-        ...removedBases,
-    ].join(', ')}`,
+    `Disable the units, removing their files unless a package owns them: ${units.map(({ unit }) => unit).join(', ')}`,
+    `Remove the snaps: ${snapsToRemove.join(', ')}`,
     `Remove the old snap revisions: ${oldRevisions.map(({ name, revision }) => `${name} ${revision}`).join(', ')}`,
     `Purge the packages with what no longer needs them: ${purged.join(', ')}`,
     `Stop what runs from and remove: ${paths.map((path) => path.value).join(', ')}`,
     `Remove the users with their home directories: ${users.join(', ')}`,
+    `Take security updates from the distribution's security archive instead of the provider's mirror: ${sources.map(({ path }) => path.value).join(', ')}`,
 ].filter((line) => !line.endsWith(': '));
 
-if (sources.length > 0) plan.push(`Take security updates from the distribution's security archive instead of the provider's mirror: ${sources.map(({ path }) => path.value).join(', ')}`);
 if (rcLocal !== undefined) plan.push(rcLocal === null ? 'Remove /etc/rc.local, which only starts qcloud agents' : 'Remove the qcloud lines from /etc/rc.local');
 if (disableCloudInit) plan.push('Turn cloud-init off from the next boot and remove its logs; its instance state stays, so it can be turned back on');
 plan.push('Clear every log under /var/log and the journal; the APT cache and package lists, /var/backups, the man cache, cached snaps, crash dumps and expired temporary files; superseded configuration files under /etc; and the caches and shell histories in the homes');
@@ -387,10 +386,7 @@ for (const { fragment, unit } of units) {
     if (!await isPackageOwnedPath(fragment.value)) await fragment.rm();
 }
 
-for (const snap of [
-    ...removedSnaps,
-    ...removedBases,
-]) {
+for (const snap of snapsToRemove) {
     logger.info(`Removing the ${snap} snap...`);
     await run`snap remove --purge ${snap}`;
 }
@@ -485,7 +481,7 @@ for (const [dir, pattern] of [
 }
 
 // The image build and first logins leave these in the homes. The Bun that scripts-kit downloads stays for the bootstrap.
-for (const { home } of await listLoginUsers()) {
+for (const home of homes) {
     await emptyDirectory(home.join('.cache'), ['scripts-kit']);
     // Left empty once the snaps that kept data in it are removed.
     const snapDir = home.join('snap');
