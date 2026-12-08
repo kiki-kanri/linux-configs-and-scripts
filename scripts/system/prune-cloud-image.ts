@@ -363,6 +363,8 @@ if (disableCloudInit) {
 }
 
 await run`systemctl daemon-reload`;
+// The removed units that had failed stay listed as failed until the next boot.
+await run`systemctl reset-failed`;
 
 logger.info('Clearing the logs and caches...');
 // Rotated copies and cloud-init's logs, which nothing writes to any more, go; the rest are emptied in place, keeping their owner, mode and the handles open on them.
@@ -412,6 +414,9 @@ for (const [dir, pattern] of [
 // The image build and first logins leave these in the homes. The Bun that scripts-kit downloads stays for the bootstrap.
 for (const { home } of await listLoginUsers()) {
     await emptyDirectory(home.join('.cache'), ['scripts-kit']);
+    // Left empty once the snaps that kept data in it are removed.
+    const snapDir = home.join('snap');
+    if (await snapDir.exists() && (await snapDir.readdir()).length === 0) await snapDir.rm({ recursive: true });
     for (const name of [
         '.bash_history',
         '.lesshst',
