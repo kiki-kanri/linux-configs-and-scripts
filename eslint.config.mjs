@@ -16,18 +16,4 @@ export default antfu(
             'scripts/libs/**/*.ts',
         ],
     ),
-    {
-        rules: {
-            // Keeps the shared config's axios exception. tinyexec does not document Windows PATHEXT, shebang or .cmd handling; execa does.
-            'e18e/ban-dependencies': [
-                'error',
-                {
-                    allowed: [
-                        'axios',
-                        'execa',
-                    ],
-                },
-            ],
-        },
-    },
 );
