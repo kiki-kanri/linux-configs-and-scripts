@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
-# Sets up a new host, or brings one that was set up before to the current state. The command to run it is in
-# README.md. Everything past getting the repository onto the host is in scripts/bootstrap.ts.
+# Sets up a new host, or brings one that was set up before to the current state. The command to run it is in README.md. Everything past getting the repository onto the host is in scripts/bootstrap.ts.
 
 set -euo pipefail
 shopt -s inherit_errexit

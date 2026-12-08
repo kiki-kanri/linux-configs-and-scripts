@@ -12,6 +12,7 @@ import {
     nginxLinkFlags,
     nginxSources,
 } from '../../constants/nginx';
+import * as paths from '../../constants/paths';
 import {
     configureAptRepository,
     updateAptIndex,
@@ -89,8 +90,8 @@ export async function buildNginx(versionCodename: string) {
     // An administrator's own apt.llvm.org source stays the only one: a second one with another key fails apt-get update.
     const addsRepository = !/Candidate: \d/.test((await execaParsed`apt-cache policy clang-${llvmMajor}`).stdout);
     const repositoryPaths = [
-        new Path('/etc/apt/sources.list.d', `${llvmRepositoryName}.sources`),
-        new Path('/etc/apt/keyrings', `${llvmRepositoryName}.asc`),
+        paths.apt.sources.join(`${llvmRepositoryName}.sources`),
+        paths.apt.keyrings.join(`${llvmRepositoryName}.asc`),
     ];
 
     let installedByBuild: string[] = [];

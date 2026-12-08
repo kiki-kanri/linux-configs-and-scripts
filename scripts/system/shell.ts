@@ -40,6 +40,7 @@ esac
 `;
 
 const skelBashrcPath = new Path('/etc/skel/.bashrc');
+
 const options = new Command()
     .description('Installs the shell settings into /etc/profile.d and /etc/bashrc.d, and adds the loader for /etc/bashrc.d and ~/.bashrc.d to /etc/skel/.bashrc and to the ~/.bashrc of root and every regular user. The files the distribution ships stay otherwise untouched.')
     .option('-y, --yes', 'write the loader for every user without asking')

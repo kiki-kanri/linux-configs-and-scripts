@@ -6,6 +6,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { nginxSources } from '../constants/nginx';
+import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { run } from '../libs/exec';
 import {
@@ -23,8 +24,7 @@ import {
     readSupportedOsRelease,
 } from '../libs/system';
 
-const binaryPath = new Path('/usr/sbin/nginx');
-const previousBinaryPath = binaryPath.withName('nginx.old');
+const previousBinaryPath = paths.nginx.bin.withName('nginx.old');
 
 new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
 
@@ -67,10 +67,10 @@ try {
     throw new Error('The new nginx rejects the configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names, then rerun.', { cause: error });
 }
 
-const hasPrevious = await binaryPath.exists();
-if (hasPrevious) await binaryPath.copyFile(previousBinaryPath);
+const hasPrevious = await paths.nginx.bin.exists();
+if (hasPrevious) await paths.nginx.bin.copyFile(previousBinaryPath);
 // Renamed into place: a running nginx keeps executing the file it started from.
-await replaceFile(binaryPath, await binary.readFile(), 0o755);
+await replaceFile(paths.nginx.bin, await binary.readFile(), 0o755);
 await installConf('etc/systemd/system/nginx.service', 0o644);
 await run`systemctl daemon-reload`;
 await run`systemctl enable nginx.service`;
@@ -79,7 +79,7 @@ try {
 } catch (error) {
     // A first install has nothing to go back to and stays in place for the rerun.
     if (!hasPrevious) throw new Error('nginx did not start, most likely because another service holds its ports. Inspect journalctl -u nginx, then rerun.', { cause: error });
-    await replaceFile(binaryPath, await previousBinaryPath.readFile(), 0o755);
+    await replaceFile(paths.nginx.bin, await previousBinaryPath.readFile(), 0o755);
     await restoreConf();
     await run({ reject: false })`systemctl restart nginx.service`;
     throw new Error('nginx did not start with the new build; the previous binary and configuration are back. Inspect journalctl -u nginx.', { cause: error });
@@ -107,5 +107,5 @@ await buildDir.rm({
 });
 
 logger.info('UFW is left alone; allow the web ports with: ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 443/udp');
-const { stderr: version } = await execa`${binaryPath.value} -v`;
+const { stderr: version } = await execa`${paths.nginx.bin.value} -v`;
 logger.success(`nginx installed: ${version.replace('nginx version: ', '')} with ${nginxSources.openssl.directory}`);

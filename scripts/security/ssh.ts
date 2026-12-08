@@ -4,6 +4,7 @@ import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
+import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import {
     execaParsed,
@@ -18,7 +19,6 @@ import { assertRoot } from '../libs/system';
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
 const mainPath = new Path('/etc/ssh/sshd_config');
-const fail2banSshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
 const rootLoginModes = [
     'yes',
     'prohibit-password',
@@ -42,11 +42,11 @@ async function restartSshd(usesSocket: boolean) {
 }
 
 function validateChoice(choices: string[]) {
-    return (value: string) => choices.includes(value) ? undefined : `expected one of: ${choices.join(', ')}`;
+    return (value: string) => choices.includes(value) ? undefined : `Expected one of: ${choices.join(', ')}.`;
 }
 
 function validatePort(value: string) {
-    return /^[1-9]\d*$/.test(value) && Number(value) <= 65535 ? undefined : 'expected a port from 1 to 65535';
+    return /^[1-9]\d*$/.test(value) && Number(value) <= 65535 ? undefined : 'Expected a port from 1 to 65535.';
 }
 
 assertRoot();
@@ -138,7 +138,7 @@ try {
 }
 
 if (port !== currentPort) {
-    if (await fail2banSshdJailPath.exists()) await runScript('security/fail2ban.ts');
+    if (await paths.fail2ban.sshdJail.exists()) await runScript('security/fail2ban.ts');
     logger.warn(`sshd moved from port ${currentPort} to ${port}. Keep this session open until a new one on port ${port} works; then remove the UFW rule for port ${currentPort}.`);
 }
 

@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
+
+import * as paths from '../constants/paths';
 
 import { downloadVerified } from './download';
 import { run } from './exec';
@@ -23,13 +24,13 @@ export interface AptRepository {
 export async function configureAptRepository(repository: AptRepository) {
     const key = await downloadVerified(repository.keyUrl, repository.keyChecksum, `the ${repository.name} key`);
 
-    const keyPath = new Path('/etc/apt/keyrings', `${repository.name}.asc`);
+    const keyPath = paths.apt.keyrings.join(`${repository.name}.asc`);
     await makeDirectory(keyPath.parent, 0o755);
     await replaceFile(keyPath, key, 0o644);
     // Vendor setup scripts leave a one-line .list, which would duplicate the source.
-    await new Path('/etc/apt/sources.list.d', `${repository.name}.list`).rm({ force: true });
+    await paths.apt.sources.join(`${repository.name}.list`).rm({ force: true });
     await replaceFile(
-        new Path('/etc/apt/sources.list.d', `${repository.name}.sources`),
+        paths.apt.sources.join(`${repository.name}.sources`),
         [
             'Types: deb',
             `URIs: ${repository.uri}`,

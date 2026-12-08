@@ -4,8 +4,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
 
+import * as paths from '../constants/paths';
 import { updateAptIndex } from '../libs/apt';
 import { installConf } from '../libs/conf';
 import {
@@ -20,15 +20,13 @@ import {
     readSupportedOsRelease,
 } from '../libs/system';
 
-const sshdJailPath = new Path('/etc/fail2ban/jail.d/20-sshd.local');
-
 new Command().description('Installs Fail2Ban with the sshd and recidive jails, and the nginx jails where nginx is installed.').parse();
 
 async function buildSshdJail() {
     // The effective configuration covers Include directives; ListenAddress lines carry every listening port, including ports set there instead of with Port.
     const addresses = (await readSshdConfig()).get('listenaddress') ?? [];
     const ports = [...new Set(addresses.flatMap((address) => /:(\d+)$/.exec(address)?.[1] ?? []))];
-    if (!ports.length) throw new Error('No listening port found in the output of sshd -T; check the sshd configuration.');
+    if (ports.length === 0) throw new Error('No listening port found in the output of sshd -T; check the sshd configuration.');
     return `[sshd]\nenabled = true\nport = ${ports.join(',')}\nbackend = systemd\nmode = aggressive\n`;
 }
 
@@ -55,8 +53,8 @@ await installConf('etc/fail2ban/fail2ban.d/10-linux-configs.local', 0o644);
 await installConf('etc/fail2ban/jail.d/10-defaults.local', 0o644);
 await installConf('etc/fail2ban/jail.d/20-recidive.local', 0o644);
 // Generated: the ports follow the sshd configuration; security/ssh.ts reruns this script when it moves sshd.
-await replaceFile(sshdJailPath, `# Managed by linux-configs-and-scripts.\n${await buildSshdJail()}`, 0o644);
-if (await new Path('/usr/sbin/nginx').exists()) await installNginxJails();
+await replaceFile(paths.fail2ban.sshdJail, `# Managed by linux-configs-and-scripts.\n${await buildSshdJail()}`, 0o644);
+if (await paths.nginx.bin.exists()) await installNginxJails();
 await run`fail2ban-client -t`;
 
 logger.info('Enabling and restarting Fail2Ban...');

@@ -225,8 +225,8 @@ async function install(hostnameOption?: string) {
     if (!await domainsPath.exists()) {
         await replaceFile(
             domainsPath,
-            `# Envelope sender (MAIL FROM) domains allowed to send, matched exactly, one per line. Each gets a DKIM key; with no
-# domains the relay rejects all mail. Add with scripts/service/mail-relay.ts add-domain, or run apply after editing.
+            `# Envelope sender (MAIL FROM) domains allowed to send, matched exactly, one per line. Each gets a DKIM key; with no domains the relay rejects all mail.
+# Add with scripts/service/mail-relay.ts add-domain, or run apply after editing.
 `,
             0o644,
         );
@@ -245,7 +245,7 @@ async function install(hostnameOption?: string) {
         const address = await input({
             default: (await listCloudflareRecords(zone, hostname, 'A')).find((record) => !record.proxied)?.content,
             message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',
-            validate: (value) => !value || ipaddr.IPv4.isValidFourPartDecimal(value) || 'Expected an IPv4 address',
+            validate: (value) => !value || ipaddr.IPv4.isValidFourPartDecimal(value) || 'Expected an IPv4 address.',
         });
 
         if (address) await publishOnCloudflare(zone, getRelayRecords(hostname, [address]));

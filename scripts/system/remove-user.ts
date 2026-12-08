@@ -8,9 +8,9 @@ import {
     select,
 } from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import {
     execaParsed,
     run,
@@ -68,8 +68,8 @@ const {
 
 // What scripts/system/add-user.ts and its Bash predecessor wrote.
 const sudoersPaths = [
-    new Path('/etc/sudoers.d', name),
-    new Path('/etc/sudoers.d', `90-${name}`),
+    paths.system.sudoers.join(name),
+    paths.system.sudoers.join(`90-${name}`),
 ];
 
 if (!options.yes) {
@@ -112,7 +112,7 @@ const mountPoints = filesystems.map(({ target }) => target);
 const { stdout: owned } = await execaParsed({ reject: false })`find ${mountPoints} -xdev -uid ${uid} -print`.pipe({ reject: false })`head --lines 51`;
 logger.success(`Removed ${name}.`);
 if (owned) {
-    const paths = owned.split('\n');
-    const more = paths.length > 50 ? `\n... and more; list them with: find ${mountPoints.join(' ')} -xdev -uid ${uid}` : '';
-    logger.warn(`Paths outside ${home} still belong to UID ${uid}; a new account with that UID would own them. Remove them or give them to another owner:\n${paths.slice(0, 50).join('\n')}${more}`);
+    const ownedPaths = owned.split('\n');
+    const more = ownedPaths.length > 50 ? `\n... and more; list them with: find ${mountPoints.join(' ')} -xdev -uid ${uid}` : '';
+    logger.warn(`Paths outside ${home} still belong to UID ${uid}; a new account with that UID would own them. Remove them or give them to another owner:\n${ownedPaths.slice(0, 50).join('\n')}${more}`);
 }

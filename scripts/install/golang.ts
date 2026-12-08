@@ -51,7 +51,7 @@ await installConf('etc/profile.d/golang.sh', 0o644);
 logger.info('Resolving the latest Go release...');
 // Stable releases, newest first.
 const response = await axios.get<GoRelease[]>('https://go.dev/dl/?mode=json', { validateStatus: null });
-if (response.status !== 200) throw new Error(`Failed to list the Go releases: HTTP ${response.status}.`);
+if (response.status < 200 || response.status >= 300) throw new Error(`Failed to list the Go releases: HTTP ${response.status}.`);
 const [release] = response.data;
 const file = release?.files.find((file) => file.kind === 'archive' && file.os === 'linux' && file.arch === arch);
 if (!release || !file) throw new Error(`go.dev lists no Linux ${arch} archive for the latest release.`);

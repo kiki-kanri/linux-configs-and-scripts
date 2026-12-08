@@ -21,6 +21,7 @@ import {
 } from '../libs/system';
 
 const nodeMajor = 26;
+
 const options = new Command()
     .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm and runs scripts/security/js-package-managers.ts.`)
     .option('--reinstall', 'install the latest release over an existing installation')

@@ -16,6 +16,7 @@ const renewSkippedExitCode = 2;
 // Where a server block includes its certificate from; only an nginx set up from this repository has it.
 const sslConfigDir = new Path('/etc/nginx/public/ssls');
 const sslTemplatePath = new Path(import.meta.dir, 'ssl.conf');
+
 const options = new Command()
     .description('Issues a wildcard certificate through Cloudflare DNS. The zone ID and token fall back to CF_Zone_ID and CF_Token; what is still missing is prompted.')
     .option('-d, --domain <domain>', 'apex domain of the certificate')

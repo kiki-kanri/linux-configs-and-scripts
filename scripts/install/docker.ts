@@ -36,6 +36,7 @@ interface DockerDaemonConfig {
 const daemonConfigPath = new Path('/etc/docker/daemon.json');
 const loopback = '127.0.0.1';
 const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
+
 const options = new Command()
     .description('Installs Docker Engine. Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one. Containers created afterwards log with the rotating local driver unless logging is already configured.')
     .option('--reinstall', 'install the latest release over an existing installation')

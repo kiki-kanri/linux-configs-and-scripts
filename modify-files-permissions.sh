@@ -89,8 +89,7 @@ while IFS= read -r -d '' path; do
     fi
 
     add_parent_dirs "${path}"
-    # Symlinks would chmod their targets. Directories are submodules or nested repositories, which manage their
-    # own files.
+    # Symlinks would chmod their targets. Directories are submodules or nested repositories, which manage their own files.
     if [[ -L "${path}" || -d "${path}" ]]; then
         continue
     fi
