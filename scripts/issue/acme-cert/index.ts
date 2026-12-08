@@ -56,7 +56,7 @@ const certDir = new Path('/etc/nginx/certs', domain, 'ecc');
 await certDir.makeDirectory(0o700);
 
 logger.info(`Issuing an ECC-384 certificate for ${domain} and *.${domain}...`);
-const { exitCode } = await run({
+const { exitCode, stdout } = await run({
     env: cloudflareEnv,
     reject: false,
 })`${paths.acme.bin.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${options.force ? ['--force'] : []}`;
@@ -65,7 +65,7 @@ if (exitCode === renewSkippedExitCode) {
     // acme.sh saves the Cloudflare credentials only while issuing.
     logger.info('The certificate is not due for renewal; installing the existing one. The Cloudflare credentials given now were not saved; pass --force to reissue, which also stores them for renewals.');
 } else if (exitCode !== 0) {
-    throw new Error('Certificate issuance failed; check the zone, and that the token can edit its DNS records.');
+    throw new Error(`Certificate issuance failed; check the zone, and that the token can edit its DNS records. acme.sh output:\n${stdout}`);
 }
 
 // acme.sh runs the reload command inside --install-cert. nginx needs the domain include by then.

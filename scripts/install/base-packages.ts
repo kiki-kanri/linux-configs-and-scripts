@@ -66,7 +66,8 @@ await updateAptIndex();
 if (options.initialSetup) {
     logger.info('Upgrading installed packages...');
     // Proxmox VE only supports dist-upgrade: its packages add and drop dependencies between releases, which upgrade holds back.
-    await run`apt-get ${await isProxmox() ? 'dist-upgrade' : 'upgrade'} -y`;
+    // Nothing can answer dpkg's question about a configuration file both the administrator and the package changed: keep the administrator's copy, as unattended-upgrades does.
+    await run`apt-get ${await isProxmox() ? 'dist-upgrade' : 'upgrade'} -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold`;
 }
 
 logger.info('Installing base packages...');
