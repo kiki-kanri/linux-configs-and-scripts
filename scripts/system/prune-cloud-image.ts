@@ -101,6 +101,8 @@ const vendors: Record<string, VendorPrune> = {
         packages: ['qcloud-python'],
         // 80-max-sectors-blk.rules stays: it only sizes VirtIO disk requests for the cloud disk backend.
         paths: [
+            // Sets GOPROXY to the provider's mirror, as the homeFiles do for npm and pip.
+            '/etc/profile.d/go_conf.sh',
             '/etc/udev/rules.d/80-qcloud-nic.rules',
             // Made empty by the first boot's setup, for containerd that is not installed.
             '/opt/containerd',
