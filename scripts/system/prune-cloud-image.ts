@@ -20,6 +20,8 @@ import { selectPurgeable } from '../libs/packages';
 import { listLoginUsers } from '../libs/users';
 
 interface VendorPrune {
+    /** Removed from every login user's home. */
+    homeFiles?: string[];
     packages?: string[];
     /** Removed recursively. */
     paths?: string[];
@@ -90,11 +92,20 @@ const vendors: Record<string, VendorPrune> = {
         ],
     },
     'Tencent Cloud': {
+        // Point npm, which Bun follows too, and pip at the provider's mirrors, pip over plain HTTP.
+        homeFiles: [
+            '.npmrc',
+            '.pip',
+            '.pydistutils.cfg',
+        ],
         packages: ['qcloud-python'],
         // 80-max-sectors-blk.rules stays: it only sizes VirtIO disk requests for the cloud disk backend.
         paths: [
             '/etc/udev/rules.d/80-qcloud-nic.rules',
+            // Made empty by the first boot's setup, for containerd that is not installed.
+            '/opt/containerd',
             '/qcloud_init',
+            '/usr/local/bin/tat_agent',
             '/usr/local/qcloud',
         ],
         uninstallers: [
@@ -123,6 +134,11 @@ const vendors: Record<string, VendorPrune> = {
 };
 
 const cloudInitDisabledPath = new Path('/etc/cloud/cloud-init.disabled');
+const distributionSourcesPaths = [
+    new Path('/etc/apt/sources.list.d/debian.sources'),
+    new Path('/etc/apt/sources.list.d/ubuntu.sources'),
+];
+
 const rcLocalPath = new Path('/etc/rc.local');
 
 new Command().description('Strips what a cloud provider\'s image ships beyond the system: unused server packages, the provider\'s management agents and snaps, the leftovers of the first boot, and every log and cache so far. cloud-init and snapd stay installed; cloud-init is turned off from the next boot. Meant for a new machine, once, before the bootstrap: it clears the logs and cannot be undone, so it asks three times and has no --yes.').parse();
@@ -157,6 +173,49 @@ async function listSnaps() {
             revision: columns[2]!,
         };
     });
+}
+
+/** The distribution's deb822 sources with a provider's mirror replaced by the archive the distribution's own images use. A provider's mirror may be reachable only from inside its network, and lags or diverges at its discretion; the regional mirrors under ubuntu.com and debian.org are the distribution's own and stay. */
+async function officialSources() {
+    const architecture = (await execaParsed`dpkg --print-architecture`).stdout;
+    const ports = ![
+        'amd64',
+        'i386',
+    ].includes(architecture);
+
+    const changed: Array<{ content: string; path: Path }> = [];
+    for (const path of distributionSourcesPaths) {
+        const content = await path.readFileIfExists('utf8');
+        if (content === undefined) continue;
+        const debian = path.value.endsWith('debian.sources');
+        // The blank lines between the stanzas are kept as they are, so only a replaced URI changes the file.
+        const rewritten = content.split(/(\n{2,})/).map((stanza, index) => {
+            if (index % 2 === 1) return stanza;
+            const security = /^Suites:.*-security\b/m.test(stanza);
+            const uri = debian ? `http://deb.debian.org/${security ? 'debian-security' : 'debian'}` : ports ? 'http://ports.ubuntu.com/ubuntu-ports' : `http://${security ? 'security' : 'archive'}.ubuntu.com/ubuntu`;
+            return stanza.replace(/^URIs:(.*)$/m, (line, current: string) => /^\s*https?:\/\/(?:[\w-]+\.)*(?:debian\.org|ubuntu\.com)\//.test(current) ? line : `URIs: ${uri}`);
+        }).join('');
+
+        if (rewritten !== content) {
+            changed.push({
+                content: rewritten,
+                path,
+            });
+        }
+    }
+
+    return changed;
+}
+
+/** The existing ones, with a directory a package has files in narrowed to its entries no package owns: Tencent's cloud-init runs on the Python its qcloud-python installs under /usr/local/qcloud. */
+async function removablePaths(paths: string[]) {
+    const removable: Path[] = [];
+    for (const path of await existingPaths(paths)) {
+        if (!await isPackageOwnedPath(path.value)) removable.push(path);
+        else if (await path.isDirectory()) for (const name of await path.readdir()) if (!await isPackageOwnedPath(path.join(name).value)) removable.push(path.join(name));
+    }
+
+    return removable;
 }
 
 async function removeTree(path: Path) {
@@ -231,6 +290,7 @@ const dmiDir = new Path('/sys/class/dmi/id');
 // Xen-based EC2 instance types report Xen, with an Amazon BIOS.
 const vendorName = (await dmiDir.join('bios_version').readFileIfExists('utf8'))?.includes('amazon') ? 'Amazon EC2' : (await dmiDir.join('sys_vendor').readFileIfExists('utf8'))?.trim() ?? '';
 const vendor: Required<VendorPrune> = {
+    homeFiles: [],
     packages: [],
     paths: [],
     snaps: [],
@@ -265,10 +325,15 @@ const keptActive = snaps.map((snap) => snap.name).filter((name) => !removedSnaps
 const oldRevisions = allRevisions.filter((snap) => snap.disabled && keptActive.includes(snap.name));
 const uninstallers = await existingPaths(vendor.uninstallers);
 const units = await vendorUnits(vendor.units);
-const paths = await existingPaths(vendor.paths);
+const paths = await removablePaths([
+    ...vendor.paths,
+    ...(await listLoginUsers()).flatMap(({ home }) => vendor.homeFiles.map((name) => home.join(name).value)),
+]);
+
 const users: string[] = [];
 for (const user of vendor.users) if ((await execaParsed({ reject: false })`getent --service=files passwd ${user}`).exitCode === 0) users.push(user);
 const rcLocal = vendorName === 'Tencent Cloud' ? await strippedRcLocal() : undefined;
+const sources = await officialSources();
 const disableCloudInit = installed.has('cloud-init') && !await cloudInitDisabledPath.exists();
 
 logger.info(`Platform: ${vendorName in vendors ? vendorName : `unknown (${vendorName || 'no DMI vendor'}); only the steps common to every image run`}.`);
@@ -281,10 +346,11 @@ const plan = [
     ].join(', ')}`,
     `Remove the old snap revisions: ${oldRevisions.map(({ name, revision }) => `${name} ${revision}`).join(', ')}`,
     `Purge the packages with what no longer needs them: ${purged.join(', ')}`,
-    `Remove: ${paths.map((path) => path.value).join(', ')}`,
+    `Stop what runs from and remove: ${paths.map((path) => path.value).join(', ')}`,
     `Remove the users with their home directories: ${users.join(', ')}`,
 ].filter((line) => !line.endsWith(': '));
 
+if (sources.length > 0) plan.push(`Point APT at the distribution's archive instead of the provider's mirror: ${sources.map(({ path }) => path.value).join(', ')}`);
 if (rcLocal !== undefined) plan.push(rcLocal === null ? 'Remove /etc/rc.local, which only starts qcloud agents' : 'Remove the qcloud lines from /etc/rc.local');
 if (disableCloudInit) plan.push('Turn cloud-init off from the next boot and remove its logs; its instance state stays, so it can be turned back on');
 plan.push('Clear every log under /var/log and the journal; the APT cache and package lists, /var/backups, the man cache, cached snaps, crash dumps and expired temporary files; superseded configuration files under /etc; and the caches and shell histories in the homes');
@@ -349,11 +415,14 @@ if (packages.length > 0) {
 
 for (const path of paths) {
     logger.info(`Removing ${path.value}...`);
+    // Scripts the first boot started from it and no uninstaller stops, such as Tencent's GPU driver helper, which waits for a file forever.
+    await execa({ reject: false })`pkill --full ${`${path.value}/`}`;
     await removeTree(path);
 }
 
 for (const user of users) await runScript('system/remove-user.ts', user, '--yes');
 
+for (const { content, path } of sources) await path.replaceFile(content);
 if (rcLocal === null) await rcLocalPath.rm();
 else if (rcLocal !== undefined) await rcLocalPath.replaceFile(rcLocal);
 
@@ -363,8 +432,9 @@ if (disableCloudInit) {
 }
 
 await run`systemctl daemon-reload`;
-// The removed units that had failed stay listed as failed until the next boot.
-await run`systemctl reset-failed`;
+// The removed units that had failed stay listed as failed until the next boot; the failures of units still installed are left to see.
+const removedFailedUnits = (await execaParsed`systemctl list-units --failed --plain --no-legend`).stdout.split('\n').map((line) => line.split(/\s+/)).filter((columns) => columns[1] === 'not-found').map((columns) => columns[0]!);
+if (removedFailedUnits.length > 0) await run`systemctl reset-failed ${removedFailedUnits}`;
 
 logger.info('Clearing the logs and caches...');
 // Rotated copies and cloud-init's logs, which nothing writes to any more, go; the rest are emptied in place, keeping their owner, mode and the handles open on them.
