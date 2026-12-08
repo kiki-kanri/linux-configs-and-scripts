@@ -9,7 +9,7 @@
         "@inquirer/prompts": "^9.0.0",
         "@kikiutils/eslint-config": "^12.3.0",
         "@kikiutils/scripts-kit": "workspace:*",
-        "@kikiutils/shared": "^24.2.0",
+        "@kikiutils/shared": "^24.2.1",
         "@kikiutils/tsconfigs": "^8.0.0",
         "@types/bun": "^1.4.5",
         "axios": "^1.22.0",
@@ -168,7 +168,7 @@
 
     "@kikiutils/scripts-kit": ["@kikiutils/scripts-kit@workspace:scripts/kit"],
 
-    "@kikiutils/shared": ["@kikiutils/shared@24.2.0", "", { "dependencies": { "ts-extras": "^3.0.0", "type-fest": "^6.0.3" }, "peerDependencies": { "date-fns": "^4.4.0", "decimal.js": "^10.6.0", "element-plus": "^2.14.7", "file-type": "^22.2.0", "lru-cache": "^11.5.3", "msgpackr": "^2.1.0", "rotating-file-stream": "^4.0.0", "vue": "^3.5.44", "vue-router": ">= 4.6.4" }, "optionalPeers": ["date-fns", "decimal.js", "element-plus", "file-type", "lru-cache", "msgpackr", "rotating-file-stream", "vue", "vue-router"] }, "sha512-INMVxAe0wSlayito7dvT3flXT0qDv7/7kXdvBFENMvxD8vuyDxsKEFEZHg4daPsmw+Lvx2+dOFrIakf73LFX1Q=="],
+    "@kikiutils/shared": ["@kikiutils/shared@24.2.1", "", { "dependencies": { "ts-extras": "^3.0.0", "type-fest": "^6.0.3" }, "peerDependencies": { "date-fns": "^4.4.0", "decimal.js": "^10.6.0", "element-plus": "^2.14.7", "file-type": "^22.2.0", "lru-cache": "^11.5.3", "msgpackr": "^2.1.0", "rotating-file-stream": "^4.0.0", "vue": "^3.5.44", "vue-router": ">= 4.6.4" }, "optionalPeers": ["date-fns", "decimal.js", "element-plus", "file-type", "lru-cache", "msgpackr", "rotating-file-stream", "vue", "vue-router"] }, "sha512-exaIXDhW8umqFNiXK3s9ySBO4q3+yVfiTBw/oBJEjbGh0QPZg9ESd8Y0xzmLrNJhdSTTRuEW4ag7z4dawJlN0g=="],
 
     "@kikiutils/tsconfigs": ["@kikiutils/tsconfigs@8.0.0", "", {}, "sha512-ttu8uoNPY0ZyhkzfATPWOM70VqItBIyB+E1b6PdynAfXPnPf63+PhstbQWNE4DX07oAbk4BpztGHkaOZSj+yiw=="],
 
