@@ -15,6 +15,21 @@ ExecStop=/bin/kill -s TERM $MAINPID
 # Matches worker_rlimit_nofile, which the master could otherwise only raise because it runs as root.
 LimitNOFILE=65536
 Restart=on-failure
+# Only options that do not depend on where sites, caches and upstream sockets live: ProtectSystem, ProtectHome and PrivateTmp would break configurations that use other paths. MemoryDenyWriteExecute is left out because pcre_jit needs writable executable memory.
+LockPersonality=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target
