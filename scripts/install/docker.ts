@@ -1,29 +1,25 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/docker.ts [--reinstall]
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    configureAptRepository,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
+import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
+import {
+    getDebianArch,
+    readSupportedOsRelease,
+} from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { isEqual } from 'es-toolkit';
 import { execa } from 'execa';
 
 import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
-import {
-    configureAptRepository,
-    updateAptIndex,
-} from '../libs/apt';
 import { installConf } from '../libs/conf';
-import { isPackageInstalled } from '../libs/dpkg';
-import { run } from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
-import {
-    assertRoot,
-    getDebianArch,
-    readSupportedOsRelease,
-} from '../libs/system';
 
 interface DockerDaemonConfig {
     'default-address-pools'?: Array<typeof dockerAddressPool>;
@@ -69,8 +65,8 @@ if (await isPackageInstalled('docker-ce') && !options.reinstall) {
 }
 
 logger.info('Keeping IPv4 forwarding enabled for Docker...');
-const forwardingConfig = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
-await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfig.value}`;
+const forwardingConfigPath = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
+await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfigPath.value}`;
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
@@ -92,8 +88,8 @@ if (daemonConfigChanged) {
         bridgeDefaults[bindingOption] = loopback;
     }
 
-    await makeDirectory(daemonConfigPath.parent, 0o755);
-    await replaceFile(daemonConfigPath, `${JSON.stringify(daemonConfig, undefined, 4)}\n`, configStat ? undefined : 0o644);
+    await daemonConfigPath.parent.makeDirectory(0o755);
+    await daemonConfigPath.replaceFile(`${JSON.stringify(daemonConfig, undefined, 4)}\n`, configStat ? undefined : 0o644);
     // Right after the write: a rerun only sees an unchanged file and would leave the daemon on the old settings.
     await run`systemctl restart docker`;
 }

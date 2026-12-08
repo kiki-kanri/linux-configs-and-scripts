@@ -1,14 +1,19 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/shell.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import { confirm } from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import {
+    assertCanConfirm,
+    confirmUnlessYes,
+} from '@kikiutils/scripts-kit/prompt';
+import {
+    assertRoot,
+    requireCommand,
+} from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
-import { replaceFile } from '../libs/fs';
 import { setMarkedBlock } from '../libs/marked-block';
-import { assertRoot } from '../libs/system';
 import {
     listLoginUsers,
     writeFileAsUser,
@@ -49,12 +54,12 @@ const options = new Command()
 
 assertRoot();
 // aliases.sh points ls, l and ll at it.
-if (!Bun.which('lsd')) throw new Error('lsd is missing; run scripts/install/base-packages.ts first.');
-if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to write the loader for every user.');
+requireCommand('lsd', 'run scripts/install/base-packages.ts first');
+assertCanConfirm(options.yes, 'write the loader for every user');
 for (const file of confFiles) await installConf(file, 0o644);
 const skelBashrc = await skelBashrcPath.readFile('utf8');
 const nextSkelBashrc = setMarkedBlock(skelBashrc, loaderName, loader);
-if (nextSkelBashrc !== skelBashrc) await replaceFile(skelBashrcPath, nextSkelBashrc);
+if (nextSkelBashrc !== skelBashrc) await skelBashrcPath.replaceFile(nextSkelBashrc);
 for (const { home, name } of await listLoginUsers()) {
     const bashrcPath = home.join('.bashrc');
     const bashrc = await bashrcPath.exists() ? await bashrcPath.readFile('utf8') : '';
@@ -64,7 +69,7 @@ for (const { home, name } of await listLoginUsers()) {
         continue;
     }
 
-    if (!options.yes && !await confirm({ message: `Write the /etc/bashrc.d loader to ${bashrcPath.value}?` })) {
+    if (!await confirmUnlessYes(options.yes, `Write the /etc/bashrc.d loader to ${bashrcPath.value}?`)) {
         logger.info(`${name}: skipped.`);
         continue;
     }

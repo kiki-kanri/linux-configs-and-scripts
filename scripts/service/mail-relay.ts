@@ -11,7 +11,10 @@ import {
     confirm,
     input,
 } from '@inquirer/prompts';
+import { run } from '@kikiutils/scripts-kit/exec';
+import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import {
     difference,
@@ -21,14 +24,11 @@ import { execa } from 'execa';
 import ipaddr from 'ipaddr.js';
 import { objectKeys } from 'ts-extras';
 
-import { updateAptIndex } from '../libs/apt';
 import {
     listCloudflareRecords,
     replaceCloudflareRecords,
 } from '../libs/cloudflare';
 import { installConf } from '../libs/conf';
-import { run } from '../libs/exec';
-import { replaceFile } from '../libs/fs';
 import {
     addSenderAddress,
     connectCloudflare,
@@ -64,7 +64,6 @@ import {
     readSenderDomains,
     relayConfPath,
 } from '../libs/mail-relay/relay';
-import { assertRoot } from '../libs/system';
 
 async function addDomain(domain: string, newKey = false) {
     const hostname = await getRelayHostname();
@@ -76,7 +75,7 @@ async function addDomain(domain: string, newKey = false) {
         logger.info(`${domain} is already allowed.`);
     } else {
         const config = await domainsPath.readFile('utf8');
-        await replaceFile(domainsPath, `${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`);
+        await domainsPath.replaceFile(`${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`);
         logger.info(`Allowed ${domain}.`);
     }
 
@@ -206,14 +205,13 @@ async function install(hostnameOption?: string) {
     if (await new Path('/etc/systemd/system/nft-blocklist.service').exists()) await run`systemctl restart nft-blocklist.service`;
 
     // With "No configuration", unset settings keep Postfix's built-in defaults.
-    if (!await mainCfPath.exists()) await replaceFile(mainCfPath, '', 0o644);
+    if (!await mainCfPath.exists()) await mainCfPath.replaceFile('', 0o644);
     await postconf('-e', `myhostname=${hostname}`);
     await installConf('etc/postfix/smtp_header_checks', 0o644);
     await installConf('etc/opendkim/relay.conf', 0o644);
     await installConf('etc/systemd/system/opendkim.service.d/zz-postfix-relay.conf', 0o644);
     if (!await networksPath.exists()) {
-        await replaceFile(
-            networksPath,
+        await networksPath.replaceFile(
             `# IPv4 addresses or CIDR ranges allowed to send through this relay, one per line.
 # Run scripts/service/mail-relay.ts apply after editing.
 127.0.0.0/8
@@ -223,8 +221,7 @@ async function install(hostnameOption?: string) {
     }
 
     if (!await domainsPath.exists()) {
-        await replaceFile(
-            domainsPath,
+        await domainsPath.replaceFile(
             `# Envelope sender (MAIL FROM) domains allowed to send, matched exactly, one per line. Each gets a DKIM key; with no domains the relay rejects all mail.
 # Add with scripts/service/mail-relay.ts add-domain, or run apply after editing.
 `,

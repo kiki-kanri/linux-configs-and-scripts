@@ -3,22 +3,19 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-
-import * as paths from '../constants/paths';
-import { updateAptIndex } from '../libs/apt';
-import { installConf } from '../libs/conf';
 import {
     execaParsed,
     run,
-} from '../libs/exec';
-import { replaceFile } from '../libs/fs';
+} from '@kikiutils/scripts-kit/exec';
+import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import { readSupportedOsRelease } from '@kikiutils/scripts-kit/linux/system';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+
+import * as paths from '../constants/paths';
+import { installConf } from '../libs/conf';
 import { installNginxJails } from '../libs/nginx/conf';
 import { readSshdConfig } from '../libs/sshd';
-import {
-    assertRoot,
-    readSupportedOsRelease,
-} from '../libs/system';
 
 new Command().description('Installs Fail2Ban with the sshd and recidive jails, and the nginx jails where nginx is installed.').parse();
 
@@ -53,7 +50,7 @@ await installConf('etc/fail2ban/fail2ban.d/10-linux-configs.local', 0o644);
 await installConf('etc/fail2ban/jail.d/10-defaults.local', 0o644);
 await installConf('etc/fail2ban/jail.d/20-recidive.local', 0o644);
 // Generated: the ports follow the sshd configuration; security/ssh.ts reruns this script when it moves sshd.
-await replaceFile(paths.fail2ban.sshdJail, `# Managed by linux-configs-and-scripts.\n${await buildSshdJail()}`, 0o644);
+await paths.fail2ban.sshdJail.replaceFile(`# Managed by linux-configs-and-scripts.\n${await buildSshdJail()}`, 0o644);
 if (await paths.nginx.bin.exists()) await installNginxJails();
 await run`fail2ban-client -t`;
 

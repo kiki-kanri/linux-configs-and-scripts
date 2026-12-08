@@ -1,17 +1,16 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/expand-disk-space.ts [mount-point]
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-import { execa } from 'execa';
-
-import { updateAptIndex } from '../libs/apt';
-import { isPackageInstalled } from '../libs/dpkg';
 import {
     execaParsed,
     run,
-} from '../libs/exec';
-import { assertRoot } from '../libs/system';
+} from '@kikiutils/scripts-kit/exec';
+import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+import { execa } from 'execa';
 
 /** A device as `lsblk --inverse` lists it: `children` are the devices it sits on. */
 interface BlockDevice {

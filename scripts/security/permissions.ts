@@ -1,13 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/permissions.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { execaParsed } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
-import { execaParsed } from '../libs/exec';
-import { replaceFile } from '../libs/fs';
-import { assertRoot } from '../libs/system';
 import { listLoginUsers } from '../libs/users';
 
 const adduserConfPath = new Path('/etc/adduser.conf');
@@ -44,12 +43,12 @@ if (homeModeLine) {
     if (hasOtherAccess(umaskMode)) nextLoginDefs = `${loginDefs.replace(/\n?$/, '\n')}HOME_MODE\t${withoutOtherAccess(umaskMode)}\n`;
 }
 
-if (nextLoginDefs !== loginDefs) await replaceFile(loginDefsPath, nextLoginDefs);
+if (nextLoginDefs !== loginDefs) await loginDefsPath.replaceFile(nextLoginDefs);
 
 // adduser's own defaults, used while the line is commented out, give other users no access.
 const adduserConf = await adduserConfPath.readFile('utf8');
 const nextAdduserConf = adduserConf.replaceAll(/^[\t ]*DIR_MODE[\t ]*=[\t ]*(["']?)(\d+)\1[\t ]*$/gm, (line, _quote: string, mode: string) => hasOtherAccess(mode) ? `DIR_MODE=${withoutOtherAccess(mode)}` : line);
-if (nextAdduserConf !== adduserConf) await replaceFile(adduserConfPath, nextAdduserConf);
+if (nextAdduserConf !== adduserConf) await adduserConfPath.replaceFile(nextAdduserConf);
 
 const suPam = await suPamPath.readFile('utf8');
 // A deny line, as in the stock example, limits other groups instead.
@@ -63,7 +62,7 @@ if (!suRestricted && sudoMembers) {
     // After pam_rootok, so root still switches without a password.
     const restricted = suPam.replace(/^auth\s+sufficient\s+pam_rootok\.so.*$/m, (line) => `${line}\n${suRestriction}`);
     if (restricted === suPam) throw new Error(`${suPamPath.value} has no pam_rootok line to place the restriction after; add "${suRestriction}" by hand.`);
-    await replaceFile(suPamPath, restricted);
+    await suPamPath.replaceFile(restricted);
 }
 
 logger.info('Turning off core dumps...');

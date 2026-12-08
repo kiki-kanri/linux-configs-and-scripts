@@ -3,19 +3,20 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Command } from '@commander-js/extra-typings';
-import {
-    confirm,
-    select,
-} from '@inquirer/prompts';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { execa } from 'execa';
-
-import * as paths from '../constants/paths';
+import { select } from '@inquirer/prompts';
 import {
     execaParsed,
     run,
-} from '../libs/exec';
-import { assertRoot } from '../libs/system';
+} from '@kikiutils/scripts-kit/exec';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import {
+    assertCanConfirm,
+    confirmUnlessYes,
+} from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { execa } from 'execa';
+
+import * as paths from '../constants/paths';
 import { isRegularUid } from '../libs/users';
 
 const program = new Command()
@@ -72,15 +73,8 @@ const sudoersPaths = [
     paths.system.sudoers.join(`90-${name}`),
 ];
 
-if (!options.yes) {
-    if (!process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to remove the user.');
-    if (
-        !await confirm({
-            default: false,
-            message: `Remove ${name} (UID ${uid}) and delete ${home}?`,
-        })
-    ) throw new Error('Cancelled.');
-}
+assertCanConfirm(options.yes, 'remove the user');
+if (!await confirmUnlessYes(options.yes, `Remove ${name} (UID ${uid}) and delete ${home}?`, false)) throw new Error('Cancelled.');
 
 logger.info(`Ending the sessions of ${name}...`);
 // Lingering would keep the user's service manager alive after the sessions end. logind may know neither. By UID: logind would read a name made of digits as one.

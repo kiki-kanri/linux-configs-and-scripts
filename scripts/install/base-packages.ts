@@ -1,16 +1,14 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/base-packages.ts [--initial-setup]
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import { readSupportedOsRelease } from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 
-import { updateAptIndex } from '../libs/apt';
 import { installConf } from '../libs/conf';
-import { run } from '../libs/exec';
-import {
-    assertRoot,
-    isProxmox,
-    readSupportedOsRelease,
-} from '../libs/system';
+import { isProxmox } from '../libs/system';
 
 const basePackages = [
     'acl',

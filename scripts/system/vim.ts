@@ -1,11 +1,11 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/vim.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
-import { run } from '../libs/exec';
-import { assertRoot } from '../libs/system';
 
 new Command().description('Installs /etc/vim/vimrc.local, which the distribution\'s /etc/vim/vimrc loads; the package\'s vimrc stays untouched so upgrades never prompt about it. Also makes Vim the system\'s default editor.').parse();
 

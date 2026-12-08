@@ -1,20 +1,19 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/ssh.ts [--port <port>] [--permit-root-login <mode>] [--password-authentication <yes|no>]
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-
-import * as paths from '../constants/paths';
-import { installConf } from '../libs/conf';
 import {
     execaParsed,
     run,
     runScript,
-} from '../libs/exec';
-import { replaceFile } from '../libs/fs';
-import { resolveValue } from '../libs/prompt';
+} from '@kikiutils/scripts-kit/exec';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+
+import * as paths from '../constants/paths';
+import { installConf } from '../libs/conf';
 import { readSshdConfig } from '../libs/sshd';
-import { assertRoot } from '../libs/system';
 
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
@@ -104,7 +103,7 @@ if (previousDropIn === dropIn) {
     logger.info(`${dropInPath.value} is up to date.`);
 } else {
     logger.info(`Writing ${dropInPath.value}...`);
-    await replaceFile(dropInPath, dropIn, 0o644);
+    await dropInPath.replaceFile(dropIn, 0o644);
 }
 
 let restartAttempted = false;
@@ -128,7 +127,7 @@ try {
     if (previousDropIn !== dropIn) {
         logger.warn(`Restoring the previous ${dropInPath.value}...`);
         if (previousDropIn === undefined) await dropInPath.rm();
-        else await replaceFile(dropInPath, previousDropIn, 0o644);
+        else await dropInPath.replaceFile(previousDropIn, 0o644);
 
         // A restart that failed, for one because something else holds the port, leaves sshd not listening at all.
         if (restartAttempted) await restartSshd(usesSocket);

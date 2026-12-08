@@ -1,24 +1,23 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/node.ts [--reinstall] [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-import { execa } from 'execa';
-
-import {
-    configureAptRepository,
-    updateAptIndex,
-} from '../libs/apt';
 import {
     run,
     runScript,
-} from '../libs/exec';
-import { replaceFile } from '../libs/fs';
+} from '@kikiutils/scripts-kit/exec';
 import {
-    assertRoot,
+    configureAptRepository,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
+import {
     getDebianArch,
     readSupportedOsRelease,
-} from '../libs/system';
+} from '@kikiutils/scripts-kit/linux/system';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertCanConfirm } from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+import { execa } from 'execa';
 
 const nodeMajor = 26;
 
@@ -31,7 +30,7 @@ const options = new Command()
 
 assertRoot();
 // The last step asks about each user; without a terminal it would fail after everything else was installed.
-if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to replace every user\'s package manager configuration.');
+assertCanConfirm(options.yes, 'replace every user\'s package manager configuration');
 const arch = getDebianArch();
 await readSupportedOsRelease();
 
@@ -50,8 +49,7 @@ if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)
         uri: `https://deb.nodesource.com/node_${nodeMajor}.x`,
     });
 
-    await replaceFile(
-        new Path('/etc/apt/preferences.d/nodejs'),
+    await new Path('/etc/apt/preferences.d/nodejs').replaceFile(
         'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n',
         0o644,
     );

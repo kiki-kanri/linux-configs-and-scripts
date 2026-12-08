@@ -1,7 +1,6 @@
+import { execaParsed } from '@kikiutils/scripts-kit/exec';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
-
-import { execaParsed } from './exec';
 
 /** Debian's adduser gives regular accounts UIDs 1000 to 59999. */
 export function isRegularUid(uid: number) {

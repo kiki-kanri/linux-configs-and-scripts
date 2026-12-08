@@ -2,9 +2,9 @@
 
 import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
-import { assertRoot } from '../libs/system';
 
 new Command().description('Installs the memory tuning for all hosts, which applies at the next boot. Not for MongoDB 7.0 or earlier, which needs transparent huge pages off.').parse();
 

@@ -1,16 +1,15 @@
 // Usage: sudo --preserve-env=CF_Token,CF_Zone_ID scripts/kit/run.sh scripts/issue/acme-cert/index.ts [--domain <domain>] [--cf-zone-id <id>] [--reload-cmd <command>] [--force]
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import * as paths from '../../constants/paths';
 import { isDomain } from '../../libs/domain';
-import { run } from '../../libs/exec';
-import { replaceFile } from '../../libs/fs';
-import { resolveValue } from '../../libs/prompt';
-import { assertRoot } from '../../libs/system';
 
 const renewSkippedExitCode = 2;
 // Where a server block includes its certificate from; only an nginx set up from this repository has it.
@@ -54,8 +53,7 @@ const cloudflareEnv = {
 };
 
 const certDir = new Path('/etc/nginx/certs', domain, 'ecc');
-await certDir.mkdir({ recursive: true });
-await certDir.chmod(0o700);
+await certDir.makeDirectory(0o700);
 
 logger.info(`Issuing an ECC-384 certificate for ${domain} and *.${domain}...`);
 const { exitCode } = await run({
@@ -74,7 +72,7 @@ if (exitCode === renewSkippedExitCode) {
 if (await sslConfigDir.exists()) {
     const sslConfig = sslConfigDir.join(`${domain}.conf`);
     const template = await sslTemplatePath.readFile('utf8');
-    await replaceFile(sslConfig, template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
+    await sslConfig.replaceFile(template.replaceAll('certs/domain/', `certs/${domain}/`), 0o644);
     logger.info(`Installed the nginx SSL config: ${sslConfig.value}`);
 } else {
     logger.info(`Skipped the nginx SSL config; ${sslConfigDir.value} does not exist.`);

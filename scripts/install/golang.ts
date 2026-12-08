@@ -1,22 +1,17 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/golang.ts [--yes]
 
-import { mkdtemp } from 'node:fs/promises';
-
 import { Command } from '@commander-js/extra-typings';
 import { confirm } from '@inquirer/prompts';
+import { downloadVerified } from '@kikiutils/scripts-kit/download';
+import { getDebianArch } from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import axios from 'axios';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { downloadVerified } from '../libs/download';
-import { replaceSymlink } from '../libs/fs';
-import {
-    assertRoot,
-    getDebianArch,
-} from '../libs/system';
 
 interface GoRelease {
     files: Array<{ arch: string; filename: string; kind: string; os: string; sha256: string }>;
@@ -68,7 +63,7 @@ if (installed === release.version) {
     const archive = await downloadVerified(`https://go.dev/dl/${file.filename}`, file.sha256, file.filename);
 
     // Extracted next to the install directory so the swap is a rename on one filesystem.
-    const stagingDir = new Path(await mkdtemp(`${installDir.value}.tmp-`));
+    const stagingDir = await Path.mkdtemp(`${installDir.value}.tmp-`);
     try {
         const archivePath = stagingDir.join(file.filename);
         await archivePath.writeFile(archive);
@@ -87,6 +82,6 @@ if (installed === release.version) {
         });
     }
 
-    for (const binary of binaries) await replaceSymlink(paths.system.localBin.join(binary), installDir.join('bin', binary));
+    for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join('bin', binary));
     logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);
 }

@@ -1,9 +1,9 @@
 // Usage: scripts/kit/run.sh scripts/install/rust-tools.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
-
-import { run } from '../libs/exec';
+import { requireCommand } from '@kikiutils/scripts-kit/system';
 
 // Each publishes binaries with its releases. Not built here: none gains from being compiled for this machine's CPU.
 const prebuiltCrates = [
@@ -28,8 +28,9 @@ const sourceCrates = [
 
 new Command().description('Installs or updates the recommended Cargo tools for the current user: release binaries through cargo-binstall where upstream publishes them, the rest built from crates.io. Run as the user whose ~/.cargo gets them.').parse();
 
-if (!Bun.which('cargo')) throw new Error('cargo is missing; install Rust with rustup first.');
-if (!Bun.which('cc')) throw new Error('No C compiler for the crates built from source; install build-essential (apt-get install build-essential) first.');
+requireCommand('cargo', 'install Rust with rustup first');
+// The C compiler builds the crates without prebuilt binaries.
+requireCommand('cc', 'install build-essential (apt-get install build-essential) first');
 
 if (Bun.which('cargo-binstall')) {
     logger.info('Updating cargo-binstall...');

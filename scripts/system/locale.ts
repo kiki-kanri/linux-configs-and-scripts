@@ -1,14 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/locale.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
-
-import { isPackageInstalled } from '../libs/dpkg';
-import { run } from '../libs/exec';
-import { replaceFile } from '../libs/fs';
-import { assertRoot } from '../libs/system';
 
 const locale = 'en_US.UTF-8';
 const localeGenPath = new Path('/etc/locale.gen');
@@ -32,7 +30,7 @@ else lines[index] = localeGenEntry;
 
 // Debian's locale-gen reads newline-terminated records.
 const updated = `${lines.join('\n')}\n`;
-if (updated !== config) await replaceFile(localeGenPath, updated);
+if (updated !== config) await localeGenPath.replaceFile(updated);
 
 // locale -a prints normalized names such as en_US.utf8.
 const { stdout: available } = await execa`locale -a`;

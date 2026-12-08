@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { createConnection } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { run } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
@@ -15,11 +16,6 @@ import ipaddr from 'ipaddr.js';
 import { objectEntries } from 'ts-extras';
 
 import { isDomain } from '../domain';
-import { run } from '../exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../fs';
 
 export interface DkimKey {
     domain: string;
@@ -133,11 +129,11 @@ async function ensureDkimKey(domain: string): Promise<DkimKey> {
     const selector = `k${cryptoSha256(publicKey).slice(0, 8)}`;
     const dir = keysDir.join(domain);
     const path = dir.join(`${selector}.private`);
-    await makeDirectory(dir, 0o750);
+    await dir.makeDirectory(0o750);
 
     // Root keeps the directories, so OpenDKIM cannot redirect a path that root later changes ownership through.
     await chown('root:opendkim', keysDir, dir);
-    await replaceFile(path, privateKey, 0o600);
+    await path.replaceFile(privateKey, 0o600);
     return {
         domain,
         path,
@@ -248,6 +244,6 @@ export async function readSenderDomains(hostname: string) {
 }
 
 async function writeTable(path: Path, lines: string[], mode: number, owner: string) {
-    await replaceFile(path, lines.map((line) => `${line}\n`).join(''), mode);
+    await path.replaceFile(lines.map((line) => `${line}\n`).join(''), mode);
     await chown(owner, path);
 }

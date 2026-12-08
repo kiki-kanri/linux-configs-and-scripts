@@ -5,21 +5,17 @@ import {
     confirm,
     input,
 } from '@inquirer/prompts';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
-import {
-    execaParsed,
-    run,
-} from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
-import { resolveValue } from '../libs/prompt';
-import { assertRoot } from '../libs/system';
 
 const dataDir = new Path('/data');
 const nginxSitesDir = new Path('/etc/nginx/domains');
@@ -127,9 +123,9 @@ const home = (await execaParsed`getent passwd ${name}`).stdout.split(':')[5]!;
 await execa({ input: sshKeys.map((key) => `${key}\n`).join('') })`runuser -u ${name} -- sh -c ${'umask 077 && mkdir -p -- "$1/.ssh" && cat >"$1/.ssh/authorized_keys"'} sh ${home}`;
 if (sudo) await run`usermod --append --groups sudo ${name}`;
 // The name has no dot, which would make sudo skip the file; the temporary file replaceFile writes first has one.
-if (nopasswd) await replaceFile(paths.system.sudoers.join(name), `${name} ALL=(ALL:ALL) NOPASSWD: ALL\n`, 0o440);
+if (nopasswd) await paths.system.sudoers.join(name).replaceFile(`${name} ALL=(ALL:ALL) NOPASSWD: ALL\n`, 0o440);
 if (data) {
-    await makeDirectory(dataDir, 0o755);
+    await dataDir.makeDirectory(0o755);
     await run`chown ${name}: ${dataDir.value}`;
 }
 

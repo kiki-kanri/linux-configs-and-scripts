@@ -1,20 +1,22 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/ufw-docker.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { downloadVerified } from '@kikiutils/scripts-kit/download';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import {
+    assertRoot,
+    requireCommand,
+} from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 import ipaddr from 'ipaddr.js';
 
 import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
-import { downloadVerified } from '../libs/download';
-import {
-    execaParsed,
-    run,
-} from '../libs/exec';
-import { replaceFile } from '../libs/fs';
-import { assertRoot } from '../libs/system';
 
 // Pinned because upstream has no releases; update both together after reviewing the diff.
 const commit = '020a8699f95592561f254d8d4ad1bb40d401dfc7';
@@ -47,7 +49,7 @@ async function readRules() {
 }
 
 assertRoot();
-if (!Bun.which('docker')) throw new Error('Docker is not installed; run scripts/install/docker.ts first.');
+requireCommand('docker', 'run scripts/install/docker.ts first');
 const { stdout: ufwStatus } = await execaParsed`ufw status`;
 if (!ufwStatus.startsWith('Status: active')) throw new Error('UFW is not active; allow SSH, run ufw enable, then rerun.');
 
@@ -61,7 +63,7 @@ if (unfiltered.length > 0) {
 
 logger.info(`Downloading ufw-docker ${commit.slice(0, 7)}...`);
 const script = await downloadVerified(`https://raw.githubusercontent.com/chaifeng/ufw-docker/${commit}/ufw-docker`, checksum, 'ufw-docker');
-await replaceFile(binPath, script, 0o755);
+await binPath.replaceFile(script, 0o755);
 
 const before = await readRules();
 logger.info('Writing the UFW rules for Docker...');

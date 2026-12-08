@@ -1,21 +1,17 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/privacy.ts
 
 import { Command } from '@commander-js/extra-typings';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import { installConf } from '../libs/conf';
-import { listInstalledPackages } from '../libs/dpkg';
-import {
-    execaParsed,
-    run,
-} from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
-import { assertRoot } from '../libs/system';
 
 const removedPackages = [
     'kerneloops',
@@ -95,7 +91,7 @@ if (installed.has('apport')) {
     logger.info('Disabling apport...');
     const defaults = await apportDefaultsPath.readFile('utf8');
     const disabled = defaults.replace(/^enabled=1$/m, 'enabled=0');
-    if (disabled !== defaults) await replaceFile(apportDefaultsPath, disabled);
+    if (disabled !== defaults) await apportDefaultsPath.replaceFile(disabled);
     await maskUnits([
         'apport-autoreport.path',
         'apport-autoreport.timer',
@@ -115,8 +111,7 @@ if (installed.has('snapd') && (await Array.fromAsync(new Bun.Glob('*.snap').scan
 
 logger.info('Setting the telemetry opt-out variables...');
 const variables = objectEntries(telemetryOptOuts);
-await replaceFile(
-    new Path('/etc/profile.d/telemetry.sh'),
+await new Path('/etc/profile.d/telemetry.sh').replaceFile(
     `# shellcheck shell=sh\n# Managed by linux-configs-and-scripts.\n${variables.map(([name, value]) => `export ${name}=${value}`).join('\n')}\n`,
     0o644,
 );
@@ -128,8 +123,8 @@ for (const dir of [
     '/etc/systemd/user.conf.d',
 ]) {
     const path = new Path(dir, 'zz-linux-configs-telemetry.conf');
-    await makeDirectory(path.parent, 0o755);
-    await replaceFile(path, managerConf, 0o644);
+    await path.parent.makeDirectory(0o755);
+    await path.replaceFile(managerConf, 0o644);
 }
 
 // Go reads its telemetry mode from the user's configuration only; existing users can run go telemetry off.

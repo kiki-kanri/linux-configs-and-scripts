@@ -1,5 +1,15 @@
 import { availableParallelism } from 'node:os';
 
+import { downloadVerified } from '@kikiutils/scripts-kit/download';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
+import {
+    configureAptRepository,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -13,17 +23,6 @@ import {
     nginxSources,
 } from '../../constants/nginx';
 import * as paths from '../../constants/paths';
-import {
-    configureAptRepository,
-    updateAptIndex,
-} from '../apt';
-import { downloadVerified } from '../download';
-import { listInstalledPackages } from '../dpkg';
-import {
-    execaParsed,
-    run,
-} from '../exec';
-import { makeDirectory } from '../fs';
 
 // Kept between runs: the compiler cache and the ThinLTO cache, which make a rebuild with unchanged sources a matter of seconds. The build directory has a fixed path because ccache finds nothing when the paths in a command change.
 const cacheDir = new Path('/var/cache/linux-configs/nginx');
@@ -123,7 +122,7 @@ export async function buildNginx(versionCodename: string) {
             recursive: true,
         });
 
-        await makeDirectory(buildDir, 0o755);
+        await buildDir.makeDirectory(0o755);
         logger.info('Downloading the sources...');
         await fetchSources();
 

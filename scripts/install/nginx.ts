@@ -1,28 +1,24 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/nginx.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    getDebianArch,
+    readSupportedOsRelease,
+} from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { nginxSources } from '../constants/nginx';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { run } from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
 import { buildNginx } from '../libs/nginx/build';
 import {
     installNginxJails,
     syncNginxConf,
 } from '../libs/nginx/conf';
-import {
-    assertRoot,
-    getDebianArch,
-    readSupportedOsRelease,
-} from '../libs/system';
 
 const previousBinaryPath = paths.nginx.bin.withName('nginx.old');
 
@@ -45,8 +41,8 @@ if ((await execa({ reject: false })`id --user nginx`).failed) {
     await run`useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nginx`;
 }
 
-await makeDirectory(new Path('/var/cache/nginx'), 0o755);
-await makeDirectory(new Path('/var/log/nginx'), 0o755);
+await new Path('/var/cache/nginx').makeDirectory(0o755);
+await new Path('/var/log/nginx').makeDirectory(0o755);
 // The distribution's package would put its own binary, unit and configuration over these.
 await run`apt-mark hold nginx`;
 
@@ -70,7 +66,7 @@ try {
 const hasPrevious = await paths.nginx.bin.exists();
 if (hasPrevious) await paths.nginx.bin.copyFile(previousBinaryPath);
 // Renamed into place: a running nginx keeps executing the file it started from.
-await replaceFile(paths.nginx.bin, await binary.readFile(), 0o755);
+await paths.nginx.bin.replaceFile(await binary.readFile(), 0o755);
 await installConf('etc/systemd/system/nginx.service', 0o644);
 await run`systemctl daemon-reload`;
 await run`systemctl enable nginx.service`;
@@ -79,7 +75,7 @@ try {
 } catch (error) {
     // A first install has nothing to go back to and stays in place for the rerun.
     if (!hasPrevious) throw new Error('nginx did not start, most likely because another service holds its ports. Inspect journalctl -u nginx, then rerun.', { cause: error });
-    await replaceFile(paths.nginx.bin, await previousBinaryPath.readFile(), 0o755);
+    await paths.nginx.bin.replaceFile(await previousBinaryPath.readFile(), 0o755);
     await restoreConf();
     await run({ reject: false })`systemctl restart nginx.service`;
     throw new Error('nginx did not start with the new build; the previous binary and configuration are back. Inspect journalctl -u nginx.', { cause: error });

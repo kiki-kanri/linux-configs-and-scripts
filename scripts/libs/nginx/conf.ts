@@ -3,10 +3,6 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../../constants/paths';
 import { installConf } from '../conf';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../fs';
 
 const prefixDir = new Path('/etc/nginx');
 const mainPath = prefixDir.join('nginx.conf');
@@ -73,7 +69,7 @@ export async function syncNginxConf(upstreamConfDir: Path) {
         if (main !== previousMain) {
             // The values above are carried over; anything else changed by hand is only kept here.
             const oldPath = mainPath.withName('nginx.conf.old');
-            await replaceFile(oldPath, previousMain, 0o644);
+            await oldPath.replaceFile(previousMain, 0o644);
             logger.info(`${mainPath.value} changed; the previous file is ${oldPath.value}.`);
         }
     }
@@ -82,21 +78,21 @@ export async function syncNginxConf(upstreamConfDir: Path) {
         'conf.d',
         'domains',
         'public/ssls',
-    ]) await makeDirectory(prefixDir.join(dir), 0o755);
+    ]) await prefixDir.join(dir).makeDirectory(0o755);
 
-    await makeDirectory(prefixDir.join('certs'), 0o700);
+    await prefixDir.join('certs').makeDirectory(0o700);
 
     const previous = new Map<Path, Uint8Array | undefined>();
     for (const [file, data] of files) {
         const path = new Path(file);
         previous.set(path, await path.exists() ? await path.readFile() : undefined);
-        await makeDirectory(path.parent, 0o755);
-        await replaceFile(path, data, 0o644);
+        await path.parent.makeDirectory(0o755);
+        await path.replaceFile(data, 0o644);
     }
 
     return async () => {
         for (const [path, data] of previous) {
-            if (data) await replaceFile(path, data, 0o644);
+            if (data) await path.replaceFile(data, 0o644);
             else await path.rm({ force: true });
         }
     };

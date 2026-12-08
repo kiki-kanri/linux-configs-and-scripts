@@ -1,21 +1,17 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/blocklist.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-
-import { updateAptIndex } from '../libs/apt';
-import { installConf } from '../libs/conf';
-import { listInstalledPackages } from '../libs/dpkg';
 import {
     execaParsed,
     run,
-} from '../libs/exec';
-import {
-    makeDirectory,
-    replaceFile,
-} from '../libs/fs';
-import { assertRoot } from '../libs/system';
+} from '@kikiutils/scripts-kit/exec';
+import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+
+import { installConf } from '../libs/conf';
 
 const allowListPath = new Path('/etc/nft-blocklist/allow.list');
 const requiredPackages = [
@@ -42,9 +38,8 @@ await installConf('etc/systemd/system/nft-blocklist-update.service', 0o644);
 await installConf('etc/systemd/system/nft-blocklist-update.timer', 0o644);
 await installConf('etc/systemd/system/nftables.service.d/zz-nft-blocklist.conf', 0o644);
 if (!await allowListPath.exists()) {
-    await makeDirectory(allowListPath.parent, 0o755);
-    await replaceFile(
-        allowListPath,
+    await allowListPath.parent.makeDirectory(0o755);
+    await allowListPath.replaceFile(
         `# Addresses or CIDR ranges the blocklist never refuses connections to, one per line; SMTP to public addresses stays refused.
 # Apply with: systemctl restart nft-blocklist.service
 `,

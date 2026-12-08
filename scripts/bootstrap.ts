@@ -3,20 +3,17 @@
 import { hostname as readHostname } from 'node:os';
 
 import { Command } from '@commander-js/extra-typings';
-import { logger } from '@kikiutils/scripts-kit/logger';
-import { Path } from '@kikiutils/shared/classes/path';
-
 import {
     execaParsed,
     run,
     runScript,
-} from './libs/exec';
-import { replaceFile } from './libs/fs';
-import { resolveValue } from './libs/prompt';
-import {
-    assertRoot,
-    isProxmox,
-} from './libs/system';
+} from '@kikiutils/scripts-kit/exec';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+
+import { isProxmox } from './libs/system';
 
 new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname and the sshd settings. Safe to rerun: every step brings the host to the same state.').parse();
 
@@ -61,14 +58,14 @@ if (!proxmox) {
         const hostsPath = new Path('/etc/hosts');
         const hosts = await hostsPath.readFile('utf8');
         // The line Debian and Ubuntu resolve the host's own name with; its other names stay.
-        await replaceFile(hostsPath, hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
+        await hostsPath.replaceFile(hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
     }
 
     // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts.
     const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
     const cloudConfigPath = cloudConfigDir.join('99-linux-configs-hostname.cfg');
     if (await cloudConfigDir.exists() && hostname !== currentHostname) {
-        await replaceFile(cloudConfigPath, 'preserve_hostname: true\nmanage_etc_hosts: false\n', 0o644);
+        await cloudConfigPath.replaceFile('preserve_hostname: true\nmanage_etc_hosts: false\n', 0o644);
     }
 }
 
@@ -76,7 +73,7 @@ if (!proxmox) {
 const ufwDefaultsPath = new Path('/etc/default/ufw');
 const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
 const updatedUfwDefaults = ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no');
-if (updatedUfwDefaults !== ufwDefaults) await replaceFile(ufwDefaultsPath, updatedUfwDefaults);
+if (updatedUfwDefaults !== ufwDefaults) await ufwDefaultsPath.replaceFile(updatedUfwDefaults);
 
 // The nodes of a cluster reach one another as root over SSH on port 22, for migrations among other things.
 if (proxmox) logger.warn('On a Proxmox VE cluster node, keep sshd on port 22 and root login allowed.');

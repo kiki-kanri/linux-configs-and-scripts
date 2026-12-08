@@ -1,17 +1,17 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/motd.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    isPackageInstalled,
+    isPackageOwnedPath,
+} from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { installConf } from '../libs/conf';
-import {
-    isPackageInstalled,
-    isPackageOwnedPath,
-} from '../libs/dpkg';
-import { run } from '../libs/exec';
-import { assertRoot } from '../libs/system';
 
 const motdDir = new Path('/etc/update-motd.d');
 const keep = new Set([

@@ -1,13 +1,16 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/js-package-managers.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import { confirm } from '@inquirer/prompts';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import {
+    assertCanConfirm,
+    confirmUnlessYes,
+} from '@kikiutils/scripts-kit/prompt';
+import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { assertRoot } from '../libs/system';
 import { listLoginUsers } from '../libs/users';
 
 // npm, pnpm and Bun each read these from the home directory only; none has a system-wide file that every way of running them picks up. /etc/skel covers users created later.
@@ -24,12 +27,12 @@ const options = new Command()
     .opts();
 
 assertRoot();
-if (!options.yes && !process.stdin.isTTY) throw new Error('No terminal to ask on; pass --yes to replace the files of every user.');
+assertCanConfirm(options.yes, 'replace the files of every user');
 await installConf('etc/profile.d/js-package-managers.sh', 0o644);
 // 0600 as these files are where registry tokens end up; useradd keeps the mode of the skel copy.
 for (const file of configFiles) await installConf(`etc/skel/${file}`, 0o600);
 for (const { home, name } of await listLoginUsers()) {
-    if (!options.yes && !await confirm({ message: `Replace the npm, pnpm and Bun configuration of ${name} (${home.value})?` })) {
+    if (!await confirmUnlessYes(options.yes, `Replace the npm, pnpm and Bun configuration of ${name} (${home.value})?`)) {
         logger.info(`${name}: skipped.`);
         continue;
     }
