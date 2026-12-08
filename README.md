@@ -27,6 +27,18 @@ BOOTSTRAP
 - 系統 log 只留 journal（Ubuntu 的 rsyslog 會移除，`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
 - 會載入每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`），只拒絕主機與容器主動連往清單位址，外部連入及其回應不受影響；連往公網的 SMTP（port 25）只有 Postfix 能發出，不受 allow.list 影響；要放行某個目的地，把它加進 `/etc/nft-blocklist/allow.list`，再執行 `systemctl restart nft-blocklist.service`。
 
+## 精簡雲端映像
+
+剛開的雲端機器（AWS、GCP、騰訊雲、Vultr，其他平台只做共通部分）可在設定主機前執行一次，移除用不到的套件、廠商管理 agent（SSM、TAT、YunJing、OS Config）並清空所有 log；無法復原，會確認三次，先拍快照：
+
+```bash
+sudo git clone https://github.com/kiki-kanri/linux-configs-and-scripts /scripts/linux-configs-and-scripts
+sudo /scripts/linux-configs-and-scripts/scripts/kit/run.sh /scripts/linux-configs-and-scripts/scripts/system/prune-cloud-image.ts
+```
+
+- 移除後主控台的遠端指令、Session Manager、重設密碼等功能不再可用，只能經 SSH 或序列主控台管理。
+- cloud-init 保留但自下次開機停用，刪除 `/etc/cloud/cloud-init.disabled` 即可恢復。
+
 ## 單獨執行
 
 repo 位於 `/scripts/linux-configs-and-scripts`，僅 root 可讀；每個步驟都是 `scripts/` 下可單獨重跑的腳本：

@@ -12,6 +12,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import { installConf } from '../libs/conf';
+import { selectPurgeable } from '../libs/packages';
 
 const removedPackages = [
     'kerneloops',
@@ -57,15 +58,7 @@ async function maskUnits(units: string[]) {
 
 assertRoot();
 const installed = await listInstalledPackages();
-const removable: string[] = [];
-for (const name of removedPackages.filter((name) => installed.has(name))) {
-    // A metapackage depending on one would go with it, and release upgrades rely on the metapackages.
-    const { stdout } = await execaParsed`apt-get -s purge ${name}`;
-    const dependents = [...stdout.matchAll(/^Purg (\S+)/gm)].map((match) => match[1]!).filter((purged) => !removedPackages.includes(purged));
-    if (dependents.length === 0) removable.push(name);
-    else logger.warn(`${name} is kept: removing it would also remove ${dependents.join(', ')}.`);
-}
-
+const removable = await selectPurgeable(removedPackages, installed);
 if (removable.length > 0) {
     logger.info(`Removing ${removable.join(', ')}...`);
     await run`apt-get purge -y ${removable}`;
