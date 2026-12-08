@@ -9,7 +9,7 @@
         "@inquirer/prompts": "^9.0.0",
         "@kikiutils/eslint-config": "^12.3.0",
         "@kikiutils/scripts-kit": "workspace:*",
-        "@kikiutils/shared": "^24.0.2",
+        "@kikiutils/shared": "^24.1.0",
         "@kikiutils/tsconfigs": "^8.0.0",
         "@types/bun": "^1.4.5",
         "axios": "^1.22.0",
@@ -27,9 +27,12 @@
       "name": "@kikiutils/scripts-kit",
       "dependencies": {
         "@commander-js/extra-typings": "^15.1.0",
-        "@kikiutils/shared": "^24.0.2",
+        "@inquirer/prompts": "^9.0.0",
+        "@kikiutils/shared": "^24.1.0",
+        "axios": "^1.22.0",
         "commander": "^15.1.0",
         "execa": "^10.2.1",
+        "ts-extras": "^3.0.0",
       },
     },
   },
@@ -166,7 +169,7 @@
 
     "@kikiutils/scripts-kit": ["@kikiutils/scripts-kit@workspace:scripts/kit"],
 
-    "@kikiutils/shared": ["@kikiutils/shared@24.0.2", "", { "dependencies": { "ts-extras": "^3.0.0", "type-fest": "^6.0.3" }, "peerDependencies": { "date-fns": "^4.4.0", "decimal.js": "^10.6.0", "element-plus": "^2.14.7", "file-type": "^22.2.0", "lru-cache": "^11.5.3", "msgpackr": "^2.1.0", "rotating-file-stream": "^4.0.0", "vue": "^3.5.44", "vue-router": ">= 4.6.4" }, "optionalPeers": ["date-fns", "decimal.js", "element-plus", "file-type", "lru-cache", "msgpackr", "rotating-file-stream", "vue", "vue-router"] }, "sha512-9uTIVHUw+fppNN47jdQbh+a1EhXc83eQ8Ik5SIAcIz+I3gmSE4TGDdYgQKg3Q3YatQr3a1RaMJWiu4JrzkuGAQ=="],
+    "@kikiutils/shared": ["@kikiutils/shared@24.1.0", "", { "dependencies": { "ts-extras": "^3.0.0", "type-fest": "^6.0.3" }, "peerDependencies": { "date-fns": "^4.4.0", "decimal.js": "^10.6.0", "element-plus": "^2.14.7", "file-type": "^22.2.0", "lru-cache": "^11.5.3", "msgpackr": "^2.1.0", "rotating-file-stream": "^4.0.0", "vue": "^3.5.44", "vue-router": ">= 4.6.4" }, "optionalPeers": ["date-fns", "decimal.js", "element-plus", "file-type", "lru-cache", "msgpackr", "rotating-file-stream", "vue", "vue-router"] }, "sha512-KAykSjSjUArabudS6H1j0kQYeccQsgcASbL2vRwZhEnhKWlpSyg3T1JCZSD4a0L/fLfMHpAppqxPsDZTSc8a+Q=="],
 
     "@kikiutils/tsconfigs": ["@kikiutils/tsconfigs@8.0.0", "", {}, "sha512-ttu8uoNPY0ZyhkzfATPWOM70VqItBIyB+E1b6PdynAfXPnPf63+PhstbQWNE4DX07oAbk4BpztGHkaOZSj+yiw=="],
 
