@@ -2,8 +2,5 @@
   "extends": "@kikiutils/tsconfigs/bun.json",
   "include": [
     "./**/*.ts"
-  ],
-  "exclude": [
-    "./olds" // TODO: remove it
   ]
 }

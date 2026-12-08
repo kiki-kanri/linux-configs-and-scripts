@@ -11,8 +11,8 @@
     }
   },
   "scripts": {
-    "lint": "eslint --cache --max-warnings 0 && bun scripts/kit/bin/lint-shell.ts --exclude olds",
-    "lint:fix": "eslint --cache --fix --max-warnings 0 && bun scripts/kit/bin/lint-shell.ts --fix --exclude olds",
+    "lint": "eslint --cache --max-warnings 0 && bun scripts/kit/bin/lint-shell.ts",
+    "lint:fix": "eslint --cache --fix --max-warnings 0 && bun scripts/kit/bin/lint-shell.ts --fix",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

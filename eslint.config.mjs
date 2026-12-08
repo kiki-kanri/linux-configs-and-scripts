@@ -5,10 +5,7 @@ import { createScriptsConfigs } from '@kikiutils/scripts-kit/eslint';
 export default antfu(
     {
         // scripts/kit is a subtree maintained in scripts-kit.
-        ignores: [
-            'olds/**', // TODO: remove it
-            'scripts/kit/**',
-        ],
+        ignores: ['scripts/kit/**'],
         typescript: true,
     },
     createBaseConfigs('bun', { tsconfigRootDir: import.meta.dirname }),
