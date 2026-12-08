@@ -45,6 +45,8 @@ const genericPackages = [
     'packagekit',
     'packagekit-tools',
     'smartmontools',
+    // Most of the above are its dependencies. On a server do-release-upgrade needs only ubuntu-minimal; without ubuntu-server, an upgrade does not install what the new release adds to the server set.
+    'ubuntu-server',
     'watchdog',
 ];
 
