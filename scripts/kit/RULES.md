@@ -5,8 +5,8 @@
 ## 語言與平台
 
 - 有邏輯的腳本用 TypeScript，以 `scripts/kit/run.sh scripts/<name>.ts` 執行。
-- Bash 只用於 Bun 可用前的前置作業、放到系統位置的檔案、薄的指令串接；出現分支、迴圈、解析或錯誤處理就改用 TS。
-- 支援 Windows 10 19045+、Ubuntu 24.04+、Debian 12+（PVE 8+）、macOS，不支援其他系統；macOS 的 Bash 腳本需 Homebrew Bash（≥ 4.4）。
+- Bash 只用於 Bun 可用前的前置作業、放到系統位置的檔案、薄的指令串接；出現分支、迴圈、解析或錯誤處理就改用 TS。部署到 Windows 目標機、執行時沒有 Bun 的腳本用 PowerShell 5.1。
+- 支援 Windows 10 19045+ x64（在 Git Bash 或 MSYS2 中執行）、Ubuntu 24.04+、Debian 12+（PVE 8+）、macOS，不支援其他系統；macOS 的 Bash 腳本需 Homebrew Bash（≥ 4.4）。
 
 ## Bash
 
