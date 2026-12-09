@@ -16,6 +16,10 @@ export const entryRestrictions = [
         ].join(', '),
     },
     {
+        message: 'Store the result of opts() whole as options, so every option reads as options.<name>.',
+        selector: 'VariableDeclarator:not([id.type="Identifier"][id.name="options"]) > CallExpression.init[callee.property.name="opts"]',
+    },
+    {
         message: 'Write entry code at the top level; top-level await makes an IIFE unnecessary and its rejection unhandled.',
         selector: `Program > ExpressionStatement > ${topLevelFunctionCall}, Program > ExpressionStatement > :matches(AwaitExpression, UnaryExpression) > ${topLevelFunctionCall}`,
     },

@@ -2,7 +2,7 @@
 
 # Usage: run.sh BUN_ARGS...
 # Runs the Bun release pinned in bun/, downloading it into the user cache on first use. When the first argument is a script file, the project's dependencies are installed first if they are missing or differ from bun.lock.
-# Supports Ubuntu 24.04+, Debian 12+ (PVE 8+) and macOS; Windows uses run.ps1.
+# Supports Ubuntu 24.04+, Debian 12+ (PVE 8+), macOS, and Windows 10 19045+ on x64 through Git Bash or MSYS2.
 # POSIX sh because macOS ships Bash 3.2.
 
 set -eu
@@ -14,7 +14,7 @@ error() {
 }
 
 # Usage: require_cmds CMD...
-# Installs missing commands with apt on Linux. macOS ships them, so a missing one is an error there.
+# Installs missing commands with apt on Linux; elsewhere the system or the shell ships them, so a missing one is an error.
 require_cmds() {
     missing=''
     for cmd in "$@"; do
@@ -27,7 +27,7 @@ require_cmds() {
     fi
 
     case ${target} in
-    darwin-*) error "Missing commands:${missing}" ;;
+    darwin-* | windows-*) error "Missing commands:${missing}" ;;
     esac
     printf 'scripts-kit: Installing%s...\n' "${missing}" >&2
     sudo=''
@@ -65,7 +65,11 @@ install_bun() (
     trap 'exit 130' INT
     trap 'exit 143' TERM
 
-    require_cmds curl unzip
+    case ${target} in
+    windows-*) require_cmds curl ;;
+    *) require_cmds curl unzip ;;
+    esac
+
     printf 'scripts-kit: Downloading Bun %s (%s)...\n' "${version}" "${target}" >&2
     url="https://github.com/oven-sh/bun/releases/download/bun-v${version}/${asset}"
     curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${tmp}/${asset}" "${url}"
@@ -75,8 +79,13 @@ install_bun() (
         error "SHA-256 mismatch for ${asset}: expected ${expected}, got ${actual}"
     fi
 
-    unzip -q "${tmp}/${asset}" -d "${tmp}"
-    bin="${tmp}/bun-${target}/bun"
+    case ${target} in
+    # Git for Windows ships no unzip, but the bsdtar of Windows reads zip; MSYS converts the paths given to it.
+    windows-*) "$(cygpath -S)/tar.exe" -xf "${tmp}/${asset}" -C "${tmp}" ;;
+    *) unzip -q "${tmp}/${asset}" -d "${tmp}" ;;
+    esac
+
+    bin="${tmp}/bun-${target}/bun${exe}"
     chmod 0755 "${bin}"
     # Also catches a build the CPU cannot run.
     actual=$("${bin}" --version) || error "Downloaded Bun does not run on this machine: ${target}"
@@ -84,11 +93,16 @@ install_bun() (
         error "Downloaded Bun reports version ${actual}, expected ${version}"
     fi
 
-    # Bun acts as bunx when invoked by that name. bun is moved last because its presence marks a complete install.
-    ln -s bun "${tmp}/bunx"
+    # Bun acts as bunx when invoked by that name; on Windows through a hard link, as MSYS would make a symbolic link a full copy. bun is moved last because its presence marks a complete install.
+    if [ -n "${exe}" ]; then
+        ln -- "${bin}" "${tmp}/bunx${exe}"
+    else
+        ln -s bun "${tmp}/bunx"
+    fi
+
     mkdir -p -- "$1"
-    mv -f -- "${tmp}/bunx" "$1/bunx"
-    mv -f -- "${bin}" "$1/bun"
+    mv -f -- "${tmp}/bunx${exe}" "$1/bunx${exe}"
+    mv -f -- "${bin}" "$1/bun${exe}"
 )
 
 # Run
@@ -98,6 +112,7 @@ case ${version} in
 *[!0-9A-Za-z.-]* | '') error "Invalid Bun version in ${kit_dir}/bun/version: ${version}" ;;
 esac
 
+exe=''
 case $(uname -ms) in
 'Darwin arm64') target=darwin-aarch64 ;;
 'Darwin x86_64')
@@ -109,7 +124,13 @@ case $(uname -ms) in
     ;;
 'Linux aarch64' | 'Linux arm64') target=linux-aarch64 ;;
 'Linux x86_64') target=linux-x64 ;;
-*) error "Unsupported platform: $(uname -ms). On Windows, use run.ps1" ;;
+# Git Bash and MSYS2. Their x64 build also runs emulated on ARM64, which only the -ARM64 suffix of the system name reveals.
+*_NT-*-ARM64' '*) error 'Windows on ARM64 is not supported' ;;
+CLANG64_NT-* | MINGW64_NT-* | MSYS_NT-* | UCRT64_NT-*)
+    target=windows-x64
+    exe=.exe
+    ;;
+*) error "Unsupported platform: $(uname -ms)" ;;
 esac
 
 # The default x64 builds require AVX2, which older CPUs and some VM CPU types (such as PVE's default) lack.
@@ -119,7 +140,8 @@ darwin-x64)
         target="${target}-baseline"
     fi
     ;;
-linux-x64)
+# MSYS provides /proc/cpuinfo too.
+linux-x64 | windows-x64)
     if ! grep -qw avx2 /proc/cpuinfo; then
         target="${target}-baseline"
     fi
@@ -130,6 +152,10 @@ case ${target} in
 darwin-*)
     [ -n "${HOME:-}" ] || error 'HOME is not set'
     cache_dir="${HOME}/Library/Caches"
+    ;;
+windows-*)
+    [ -n "${LOCALAPPDATA:-}" ] || error 'LOCALAPPDATA is not set'
+    cache_dir=$(cygpath -u "${LOCALAPPDATA}")
     ;;
 *)
     # The XDG spec ignores a relative path.
@@ -144,7 +170,7 @@ darwin-*)
 esac
 
 bin_dir="${cache_dir}/scripts-kit/bun/${version}-${target}"
-if [ ! -x "${bin_dir}/bun" ]; then
+if [ ! -x "${bin_dir}/bun${exe}" ]; then
     install_bun "${bin_dir}"
 fi
 
@@ -152,7 +178,7 @@ fi
 PATH="${bin_dir}${PATH:+:${PATH}}"
 export PATH
 
-# Running a script file installs the project's dependencies when they are missing or differ from bun.lock, such as on a fresh clone or after a pull. The search for bun.lock stops at the repository root, so a project above it is never used.
+# The search for bun.lock stops at the repository root, so a project above it is never used.
 project_dir=${kit_dir}
 while [ "${project_dir}" != / ] && [ ! -f "${project_dir}/bun.lock" ] && [ ! -e "${project_dir}/.git" ]; do
     project_dir=$(dirname -- "${project_dir}")
@@ -167,11 +193,11 @@ if [ -f "${project_dir}/bun.lock" ]; then
     elif ! cmp -s -- "${project_dir}/bun.lock" "${installed_lock}"; then
         printf 'scripts-kit: Installing dependencies...\n' >&2
         # To stderr, so the output of the script stays the only thing on stdout.
-        (cd -- "${project_dir}" && "${bin_dir}/bun" install --frozen-lockfile) >&2
+        (cd -- "${project_dir}" && "${bin_dir}/bun${exe}" install --frozen-lockfile) >&2
         # Removed first: a copy left by a run under sudo cannot be overwritten, only unlinked.
         rm -f -- "${installed_lock}"
         cp -- "${project_dir}/bun.lock" "${installed_lock}"
     fi
 fi
 
-exec "${bin_dir}/bun" "$@"
+exec "${bin_dir}/bun${exe}" "$@"
