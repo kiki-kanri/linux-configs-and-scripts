@@ -55,11 +55,7 @@ const runBuild = execa({
 async function buildBrotli() {
     // Upstream builds with CMake only; compiling its sources directly saves installing CMake and Ninja. ngx_brotli looks for the sources in deps/brotli/c and for the archives in deps/brotli/out.
     const brotliDir = sourceDir('brotliModule').join('deps/brotli');
-    await brotliDir.rm({
-        force: true,
-        recursive: true,
-    });
-
+    await brotliDir.remove();
     await sourceDir('brotli').rename(brotliDir);
     const outputDir = brotliDir.join('out');
     await outputDir.mkdir();
@@ -112,11 +108,7 @@ export async function buildNginx(versionCodename: string) {
             installedByBuild = [...(await listPresentPackages()).difference(installedBefore)];
         }
 
-        await buildDir.rm({
-            force: true,
-            recursive: true,
-        });
-
+        await buildDir.remove();
         await buildDir.makeDirectory(0o755);
         logger.info('Downloading the sources...');
         await fetchSources();

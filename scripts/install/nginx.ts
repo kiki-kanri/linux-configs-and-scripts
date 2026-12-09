@@ -97,10 +97,7 @@ if (await new Path('/etc/fail2ban').exists()) {
     logger.info('Fail2Ban is not installed, so its nginx jails were skipped; scripts/security/fail2ban.ts adds them.');
 }
 
-await buildDir.rm({
-    force: true,
-    recursive: true,
-});
+await buildDir.remove();
 
 logger.info('UFW is left alone; allow the web ports with: ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 443/udp');
 const { stderr: version } = await execa`${paths.nginx.bin.value} -v`;

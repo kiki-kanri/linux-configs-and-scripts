@@ -63,11 +63,7 @@ if (installed === release.version) {
         await archivePath.writeFile(archive);
         await execa`tar -xf ${archivePath.value} -C ${stagingDir.value} --no-same-owner`;
         // Not unpacked over the old tree: files a release dropped would stay and break the toolchain.
-        await installDir.rm({
-            force: true,
-            recursive: true,
-        });
-
+        await installDir.remove();
         await stagingDir.join('go').rename(installDir);
     }
 

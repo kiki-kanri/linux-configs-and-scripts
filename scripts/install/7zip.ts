@@ -46,11 +46,7 @@ const archive = await downloadGithubReleaseAsset(release, filename);
     }
 
     await execa`chmod -R u=rwX,go=rX ${stagingDir.value}`;
-    await installDir.rm({
-        force: true,
-        recursive: true,
-    });
-
+    await installDir.remove();
     await stagingDir.rename(installDir);
 }
 

@@ -84,10 +84,7 @@ async function addDomain(domain: string, newKey = false) {
         // A signature made with the old key verifies for as long as its record is published. Named before the key is removed, so a run that fails later has still shown them.
         oldRecords = (await listDkimKeyFiles(domain)).map((file) => `${new Path(file).stem}._domainkey.${domain}`);
         if (oldRecords.length > 0) logger.warn(`Delete the old DKIM records once queued mail is delivered, or now if the key leaked: ${oldRecords.join(', ')}`);
-        await keysDir.join(domain).rm({
-            force: true,
-            recursive: true,
-        });
+        await keysDir.join(domain).remove();
     }
 
     // Also runs for an allowed domain, so a failed earlier run still gets its key.

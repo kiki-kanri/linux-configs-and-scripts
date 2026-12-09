@@ -148,7 +148,7 @@ new Command().description('Strips what a cloud provider\'s image ships beyond th
 /** Its contents, except the names in `kept`. */
 async function emptyDirectory(dir: Path, kept: string[] = []) {
     if (!await dir.exists()) return;
-    for (const name of await dir.readdir()) if (!kept.includes(name)) await removeTree(dir.join(name));
+    for (const name of await dir.readdir()) if (!kept.includes(name)) await dir.join(name).remove();
 }
 
 async function existingPaths(paths: string[]) {
@@ -217,13 +217,7 @@ async function removablePaths(paths: string[]) {
     return removable;
 }
 
-async function removeTree(path: Path) {
-    return await path.rm({
-        force: true,
-        recursive: true,
-    });
-}
-
+// Not a recursive readdir: Bun's descends into symbolic links to directories, so truncating the logs could reach files outside the tree. Bun.Glob lists neither links nor what they point to.
 function scanFiles(dir: string) {
     return new Bun.Glob('**').scan({
         absolute: true,
@@ -407,7 +401,7 @@ if (packages.length > 0) {
             'log',
         ]) {
             const path = new Path('/var', dir, name);
-            if (await path.exists() && !await isPackageOwnedPath(path.value)) await removeTree(path);
+            if (await path.exists() && !await isPackageOwnedPath(path.value)) await path.remove();
         }
     }
 }
@@ -416,7 +410,7 @@ for (const path of paths) {
     logger.info(`Removing ${path.value}...`);
     // Scripts the first boot started from it and no uninstaller stops, such as Tencent's GPU driver helper, which waits for a file forever.
     await execa({ reject: false })`pkill --full ${`${path.value}/`}`;
-    await removeTree(path);
+    await path.remove();
 }
 
 for (const user of users) await runScript('system/remove-user.ts', user, '--yes');
@@ -485,7 +479,7 @@ for (const home of homes) {
     await emptyDirectory(home.join('.cache'), ['scripts-kit']);
     // Left empty once the snaps that kept data in it are removed.
     const snapDir = home.join('snap');
-    if (await snapDir.exists() && (await snapDir.readdir()).length === 0) await snapDir.rm({ recursive: true });
+    if (await snapDir.exists() && (await snapDir.readdir()).length === 0) await snapDir.rmdir();
     for (const name of [
         '.bash_history',
         '.lesshst',
