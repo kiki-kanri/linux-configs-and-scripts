@@ -21,7 +21,7 @@
     "@inquirer/prompts": "^9.0.0",
     "@kikiutils/eslint-config": "^12.3.0",
     "@kikiutils/scripts-kit": "workspace:*",
-    "@kikiutils/shared": "^24.2.1",
+    "@kikiutils/shared": "^24.3.0",
     "@kikiutils/tsconfigs": "^8.0.0",
     "@types/bun": "^1.4.5",
     "axios": "^1.22.0",
