@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Usage: run.sh BUN_ARGS...
-# Runs the Bun release pinned in bun/, downloading it into the user cache on first use. When the first argument is a script file, the project's dependencies are installed first if they are missing or differ from bun.lock.
+# Runs the Bun release pinned in bun/, downloading it into the user cache on first use. When the first argument is a script file or a directory, the project's dependencies are installed first if they are missing or differ from bun.lock.
 # Supports Ubuntu 24.04+, Debian 12+ (PVE 8+), macOS, and Windows 10 19045+ on x64 through Git Bash or MSYS2.
 # POSIX sh because macOS ships Bash 3.2.
 
@@ -187,7 +187,8 @@ done
 if [ -f "${project_dir}/bun.lock" ]; then
     # A copy of the lockfile the dependencies were installed from; node_modules has no reliable marker of its own.
     installed_lock="${project_dir}/node_modules/.scripts-kit-lock"
-    if [ ! -f "${1:-}" ]; then
+    # Bun also runs a directory through its index file.
+    if [ ! -f "${1:-}" ] && [ ! -d "${1:-}" ]; then
         # Any other Bun command, such as install, may change the dependencies, so the copy no longer describes them.
         rm -f -- "${installed_lock}"
     elif ! cmp -s -- "${project_dir}/bun.lock" "${installed_lock}"; then
