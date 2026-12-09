@@ -8,12 +8,11 @@ import {
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
+import { isProxmox } from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
-
-import { isProxmox } from './libs/system';
 
 new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname and the sshd settings. Safe to rerun: every step brings the host to the same state.').parse();
 

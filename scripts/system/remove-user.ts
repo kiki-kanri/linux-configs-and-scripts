@@ -8,6 +8,10 @@ import {
     execaParsed,
     run,
 } from '@kikiutils/scripts-kit/exec';
+import {
+    isRegularUid,
+    listPasswdEntries,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
     assertCanConfirm,
@@ -17,7 +21,6 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
-import { isRegularUid } from '../libs/users';
 
 const program = new Command()
     .description('Removes a regular user: ends its sessions and its remaining processes, then deletes the account with its home directory, mail spool, crontab and sudoers file. Files the user owns on the other local ext, XFS, Btrfs and ZFS file systems are left in place and listed, up to 50, since a later account with the same UID would own them.')
@@ -30,14 +33,7 @@ const options = program.opts();
 
 assertRoot();
 // Local accounts only: userdel cannot remove one that a directory service provides.
-const users = (await execaParsed`getent --service=files passwd`).stdout.split('\n').map((line) => {
-    const [name, , uid, , , home] = line.split(':');
-    return {
-        home: home!,
-        name: name!,
-        uid: Number(uid),
-    };
-});
+const users = await listPasswdEntries(true);
 
 const regularUsers = users.filter(({ uid }) => isRegularUid(uid));
 const invokerUid = Number(process.env.SUDO_UID);

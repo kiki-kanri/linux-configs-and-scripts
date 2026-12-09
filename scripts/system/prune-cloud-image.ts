@@ -6,18 +6,20 @@ import {
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
+import { selectPurgeable } from '@kikiutils/scripts-kit/linux/apt';
 import {
     isPackageOwnedPath,
     listInstalledPackages,
 } from '@kikiutils/scripts-kit/linux/dpkg';
+import {
+    listLoginUsers,
+    listPasswdEntries,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { confirmUnlessYes } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
-
-import { selectPurgeable } from '../libs/packages';
-import { listLoginUsers } from '../libs/users';
 
 interface VendorPrune {
     /** Removed from every login user's home. */
@@ -329,8 +331,8 @@ const paths = await removablePaths([
     ...homes.flatMap((home) => vendor.homeFiles.map((name) => home.join(name).value)),
 ]);
 
-const users: string[] = [];
-for (const user of vendor.users) if ((await execaParsed({ reject: false })`getent --service=files passwd ${user}`).exitCode === 0) users.push(user);
+const localUsers = new Set((await listPasswdEntries(true)).map(({ name }) => name));
+const users = vendor.users.filter((user) => localUsers.has(user));
 const rcLocal = vendorName === 'Tencent Cloud' ? await strippedRcLocal() : undefined;
 const sources = await officialSecuritySources();
 const disableCloudInit = installed.has('cloud-init') && !await cloudInitDisabledPath.exists();

@@ -5,10 +5,11 @@ import {
     confirm,
     input,
 } from '@inquirer/prompts';
+import { run } from '@kikiutils/scripts-kit/exec';
 import {
-    execaParsed,
-    run,
-} from '@kikiutils/scripts-kit/exec';
+    listPasswdEntries,
+    writeFileAsUser,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -16,7 +17,6 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
-import { writeFileAsUser } from '../libs/users';
 
 const dataDir = new Path('/data');
 const nginxSitesDir = new Path('/etc/nginx/domains');
@@ -115,7 +115,7 @@ if (sshKeys.length === 0 && interactive) {
 
 logger.info(`Adding ${name}...`);
 await run`adduser --disabled-password --comment ${''} ${name}`;
-const home = (await execaParsed`getent passwd ${name}`).stdout.split(':')[5]!;
+const { home } = (await listPasswdEntries(true)).find((entry) => entry.name === name)!;
 await writeFileAsUser(name, new Path(home, '.ssh/authorized_keys'), sshKeys.map((key) => `${key}\n`).join(''));
 if (sudo) await run`usermod --append --groups sudo ${name}`;
 // The name has no dot, which would make sudo skip the file; the temporary file replaceFile writes first has one.

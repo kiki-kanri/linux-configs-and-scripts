@@ -1,6 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/js-package-managers.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
+import {
+    listLoginUsers,
+    writeFileAsUser,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
     assertCanConfirm,
@@ -10,10 +14,6 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import {
-    listLoginUsers,
-    writeFileAsUser,
-} from '../libs/users';
 
 // npm, pnpm and Bun each read these from the home directory only; none has a system-wide file that every way of running them picks up. /etc/skel covers users created later.
 const configFiles = [

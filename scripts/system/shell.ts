@@ -1,6 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/shell.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
+import {
+    listLoginUsers,
+    writeFileAsUser,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
     assertCanConfirm,
@@ -14,10 +18,6 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
 import { setMarkedBlock } from '../libs/marked-block';
-import {
-    listLoginUsers,
-    writeFileAsUser,
-} from '../libs/users';
 
 const confFiles = [
     'etc/bashrc.d/aliases.sh',

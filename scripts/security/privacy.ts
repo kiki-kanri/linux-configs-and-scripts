@@ -5,6 +5,7 @@ import {
     execaParsed,
     run,
 } from '@kikiutils/scripts-kit/exec';
+import { selectPurgeable } from '@kikiutils/scripts-kit/linux/apt';
 import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -12,7 +13,6 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import { installConf } from '../libs/conf';
-import { selectPurgeable } from '../libs/packages';
 
 const removedPackages = [
     'kerneloops',

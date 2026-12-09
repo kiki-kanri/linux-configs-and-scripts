@@ -2,12 +2,12 @@
 
 import { Command } from '@commander-js/extra-typings';
 import { execaParsed } from '@kikiutils/scripts-kit/exec';
+import { listLoginUsers } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
-import { listLoginUsers } from '../libs/users';
 
 const adduserConfPath = new Path('/etc/adduser.conf');
 const loginDefsPath = new Path('/etc/login.defs');

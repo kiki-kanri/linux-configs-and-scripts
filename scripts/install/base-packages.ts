@@ -3,12 +3,14 @@
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
-import { readSupportedOsRelease } from '@kikiutils/scripts-kit/linux/system';
+import {
+    isProxmox,
+    readSupportedOsRelease,
+} from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
-import { isProxmox } from '../libs/system';
 
 const basePackages = [
     'acl',
