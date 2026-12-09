@@ -15,7 +15,7 @@ export function isRegularUid(uid: number) {
     return uid >= 1000 && uid < 60000;
 }
 
-/** root and the regular accounts that have a login shell and a home directory. */
+/** root and the regular accounts whose shell is not nologin or false and whose home directory exists. */
 export async function listLoginUsers() {
     const users: Array<{ home: Path; name: string }> = [];
     for (const {
