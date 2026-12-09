@@ -50,7 +50,7 @@ export async function removeAptRepository(name: string) {
     await keyringsDir.join(`${name}.asc`).rm({ force: true });
 }
 
-/** The installed ones of `names` that apt can purge without taking another package along. A metapackage depending on one would go with it: ubuntu-minimal, which do-release-upgrade requires, or one that brings in what a release adds to its set. */
+/** The installed ones of `names` that apt can purge without taking along a package outside `names`. A metapackage depending on one would go with it: ubuntu-minimal, which do-release-upgrade requires, or one that brings in what a release adds to its set. */
 export async function selectPurgeable(names: readonly string[], installed: ReadonlySet<string>) {
     const purgeable: string[] = [];
     for (const name of names.filter((name) => installed.has(name))) {
