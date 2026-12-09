@@ -21,9 +21,9 @@ export const nginxSources = {
         url: 'https://github.com/openresty/headers-more-nginx-module/archive/e30b10e0bb1cfb042d76ba3a865410ff95d65660.tar.gz',
     },
     nginx: {
-        directory: 'nginx-1.31.10',
-        sha256: 'a9b690957fca84abdae8a9b52d66b1bb459282d7f01fe4b94b498ed8e977bdb3',
-        url: 'https://nginx.org/download/nginx-1.31.10.tar.gz',
+        directory: 'nginx-1.31.11',
+        sha256: '70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e',
+        url: 'https://nginx.org/download/nginx-1.31.11.tar.gz',
     },
     openssl: {
         directory: 'openssl-4.1.1',
