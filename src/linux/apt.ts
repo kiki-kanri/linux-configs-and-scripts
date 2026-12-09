@@ -7,6 +7,7 @@ import {
     execaParsed,
     run,
 } from '../exec';
+import { logger } from '../logger';
 
 const keyringsDir = new Path('/etc/apt/keyrings');
 const sourcesDir = new Path('/etc/apt/sources.list.d');
@@ -47,6 +48,19 @@ export async function configureAptRepository(repository: AptRepository) {
 export async function removeAptRepository(name: string) {
     await sourcesDir.join(`${name}.sources`).rm({ force: true });
     await keyringsDir.join(`${name}.asc`).rm({ force: true });
+}
+
+/** The installed ones of `names` that apt can purge without taking another package along. A metapackage depending on one would go with it: ubuntu-minimal, which do-release-upgrade requires, or one that brings in what a release adds to its set. */
+export async function selectPurgeable(names: readonly string[], installed: ReadonlySet<string>) {
+    const purgeable: string[] = [];
+    for (const name of names.filter((name) => installed.has(name))) {
+        const { stdout } = await execaParsed`apt-get -s purge ${name}`;
+        const dependents = [...stdout.matchAll(/^Purg (\S+)/gm)].map((match) => match[1]!).filter((purged) => !names.includes(purged));
+        if (dependents.length === 0) purgeable.push(name);
+        else logger.warn(`${name} is kept: removing it would also remove ${dependents.join(', ')}.`);
+    }
+
+    return purgeable;
 }
 
 /** A failed source fails here; otherwise the next install would silently use stale or distribution packages. */

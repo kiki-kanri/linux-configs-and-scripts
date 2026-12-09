@@ -9,6 +9,7 @@
     "./linux/apt": "./src/linux/apt.ts",
     "./linux/dpkg": "./src/linux/dpkg.ts",
     "./linux/system": "./src/linux/system.ts",
+    "./linux/users": "./src/linux/users.ts",
     "./logger": "./src/logger.ts",
     "./prompt": "./src/prompt.ts",
     "./system": "./src/system.ts"
