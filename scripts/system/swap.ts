@@ -71,7 +71,7 @@ function isBlockDevice(spec: string) {
 }
 
 /** Whole MiB, as dd writes them. */
-function parseSize(value: string) {
+function parseSizeBytes(value: string) {
     const match = /^(\d+)([GM])$/i.exec(value.trim());
     if (!match) return;
     return Number(match[1]) * (match[2]!.toUpperCase() === 'G' ? gib : mib);
@@ -95,8 +95,7 @@ async function readActiveSwaps() {
     });
 }
 
-/** In bytes. */
-async function readMemInfo(field: string) {
+async function readMemInfoBytes(field: string) {
     const match = new RegExp(`^${field}:\\s+(\\d+) kB$`, 'm').exec(await new Path('/proc/meminfo').readFile('utf8'));
     return Number(match![1]) * 1024;
 }
@@ -131,7 +130,7 @@ async function readSwapUnitTargets() {
 }
 
 function validateSize(value: string) {
-    const size = parseSize(value);
+    const size = parseSizeBytes(value);
     if (size === undefined) return 'Give a whole number of megabytes or gigabytes, such as 512M or 2G.';
     if (size < minSize || size > maxSize) return 'The size must be from 512M to 8G.';
 }
@@ -175,10 +174,10 @@ const swapFiles = [
 
 // The file's size: swapon reports a page less, the one the swap header takes.
 const swapFileSize = activeSwaps.some(({ name }) => name === swapFilePath.value) ? (await swapFilePath.stat()).size : undefined;
-const totalMemory = await readMemInfo('MemTotal');
+const totalMemory = await readMemInfoBytes('MemTotal');
 const size = options.disable
     ? undefined
-    : parseSize(await resolveValue({
+    : parseSizeBytes(await resolveValue({
         // Half the memory, kept from 1G to 4G so a small cloud disk is not filled with swap.
         default: formatSize(Math.round(clamp(totalMemory / 2, gib, 4 * gib) / (256 * mib)) * 256 * mib),
         message: 'Swap file size (512M to 8G)',
@@ -192,7 +191,7 @@ if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.
 } else {
     // Turning swap off brings what it holds back into memory.
     const swapUsed = activeSwaps.reduce((total, { used }) => total + used, 0);
-    const availableMemory = await readMemInfo('MemAvailable');
+    const availableMemory = await readMemInfoBytes('MemAvailable');
     if (swapUsed > availableMemory) throw new Error(`Swap holds ${formatSize(swapUsed)} but only ${formatSize(availableMemory)} of memory is available to take it back; stop some services, then run this again.`);
 
     const fileSystem = (await runParsed`findmnt --noheadings --output FSTYPE --target ${swapFilePath.parent.value}`).stdout.trim();

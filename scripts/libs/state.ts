@@ -6,7 +6,7 @@ import { isEqual } from 'es-toolkit';
 import * as paths from '../constants/paths';
 
 export interface AppliedScript {
-    /** SHA-256 of every repository file the script executed, keyed by its path in the repository. */
+    /** SHA-256 of the script and every repository module it imports, keyed by its path in the repository. */
     files: Record<string, string>;
     time: string;
 }

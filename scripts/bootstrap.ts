@@ -104,7 +104,6 @@ try {
 }
 
 logger.info('UFW has the sshd port allowed but is not enabled; enable it with: ufw enable');
-// Both would filter the same traffic with separate rule sets.
 if (await isProxmoxFirewallEnabled()) {
     logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
 }

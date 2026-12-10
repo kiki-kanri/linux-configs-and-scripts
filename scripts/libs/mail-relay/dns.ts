@@ -260,7 +260,6 @@ export async function offerApexBlock(zone: CloudflareZone) {
     const spf = apexRecords.filter((record) => record.type === 'TXT' && isSpfRecord(readTxtContent(record.content)));
     const dmarc = (await listCloudflareRecords(zone, `_dmarc.${apex}`, 'TXT')).filter((record) => isDmarcRecord(readTxtContent(record.content)));
     const isBlocked = (records: CloudflareRecord[], value: string) => records.length === 1 && readTxtContent(records[0]!.content) === value;
-    // A record already there keeps its other tags, such as the report addresses.
     const dmarcValue = dmarc.length === 1 ? mergeDmarcPolicy(readTxtContent(dmarc[0]!.content)) : dmarcRecord;
     if (isBlocked(spf, noMailSpfRecord) && isBlocked(dmarc, dmarcValue)) return;
     if (apexRecords.some(isRealMx) || spf.some((record) => readTxtContent(record.content) !== noMailSpfRecord)) {

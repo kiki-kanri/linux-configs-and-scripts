@@ -157,7 +157,6 @@ const rcLocalPath = new Path('/etc/rc.local');
 
 new Command().description('Strips what a cloud provider\'s image ships beyond the system: unused server packages, the provider\'s management agents and snaps, the leftovers of the first boot, and every log and cache so far; security updates are taken from the distribution rather than the provider\'s mirror. cloud-init and snapd stay installed; cloud-init is turned off from the next boot. Meant for a new machine, once, before the bootstrap: it clears the logs and cannot be undone, so it asks three times and has no --yes.').parse();
 
-/** Its contents, except the names in `kept`. */
 async function emptyDirectory(dir: Path, kept: string[] = []) {
     if (!await dir.exists()) return;
     for (const name of await dir.readdir()) if (!kept.includes(name)) await dir.join(name).remove();

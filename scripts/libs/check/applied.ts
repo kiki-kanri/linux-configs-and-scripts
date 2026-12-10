@@ -65,7 +65,7 @@ export async function checkAppliedScripts() {
     return results;
 }
 
-/** Files from conf/ and bin/ that are on the host but differ from the repository. Files not on the host belong to scripts that have not run, which checkAppliedScripts reports. */
+/** Files from conf/ and bin/ that differ from the repository. A conf/ file missing from the host is skipped, as its script may not have run, which checkAppliedScripts reports; a bin/ file counts as differing once install/bin.ts has run. */
 export async function checkInstalledFiles() {
     const changed: string[] = [];
     for (const {
@@ -93,7 +93,7 @@ function formatDay(time: string) {
     return time.slice(0, 10);
 }
 
-/** The scripts bootstrap.ts runs, and bootstrap.ts itself. */
+/** The scripts bootstrap.ts runs, and bootstrap.ts itself; only literal runScript('…') calls are found. */
 async function readBootstrapSteps() {
     const source = await paths.repo.scriptsDir.join('bootstrap.ts').readFile('utf8');
     return [

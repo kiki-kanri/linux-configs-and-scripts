@@ -10,14 +10,12 @@ export async function installConf(path: string, mode: number) {
     return await installFile(new Path('/', path), await paths.repo.confDir.join(path).readFile(), mode);
 }
 
-/** An identical file with the mode, owned by root as the scripts run, is left untouched, so its mtime still tells when the content last changed. */
 export async function installFile(target: Path, data: Uint8Array, mode: number) {
     await target.parent.makeDirectory(0o755);
     await writeFileIfChanged(target, data, mode);
     return target;
 }
 
-/** bin/<name>.sh is installed as /usr/local/bin/<name>. */
 export async function listBinFiles() {
     return (await paths.repo.binDir.readdir()).filter((file) => file.endsWith('.sh')).map((file) => ({
         source: paths.repo.binDir.join(file),
