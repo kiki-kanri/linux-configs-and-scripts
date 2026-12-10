@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer';
 import { lchown } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 
 import { Path } from '@kikiutils/shared/classes/path';
 
@@ -51,8 +50,8 @@ export async function backupFiles(paths: Iterable<Path>) {
 
 /** Extracts a tar archive, compressed or not, into the directory. Owners are not taken from the archive: as root, tar would otherwise give the files the IDs of whoever packed them. */
 export async function extractTar(archive: Uint8Array, filename: string, dir: Path) {
-    // From a file: tar recognizes the compression only on a file, not on standard input.
-    await using archiveDir = await Path.mkdtempDisposable(new Path(tmpdir(), 'scripts-kit-'));
+    // From a file: tar recognizes the compression only on a file, not on standard input. Kept in the directory, whose file system has room for what it unpacks, unlike a /tmp in memory; removed before the caller sees the tree.
+    await using archiveDir = await Path.mkdtempDisposable(dir.join('.archive-'));
     const archivePath = archiveDir.join(filename);
     await archivePath.writeFile(archive);
     await run`tar --extract --file ${archivePath.value} --directory ${dir.value} --no-same-owner`;

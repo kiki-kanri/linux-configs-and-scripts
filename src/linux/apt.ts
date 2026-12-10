@@ -39,7 +39,6 @@ interface PurgeOptions {
     autoremove?: boolean;
 }
 
-/** A set of installed package names that also finds a native one by its suffixed name. */
 class InstalledPackages extends Set<string> {
     readonly #nativeSuffix: string;
 
@@ -74,11 +73,9 @@ export async function configureAptRepository(repository: AptRepository) {
         0o644,
     );
 
-    const preferencePath = preferencesDir.join(repository.name);
+    // Only written, never removed here: without a pin, a preferences file of that name is the administrator's.
     if (repository.pin) {
-        await preferencePath.replaceFile(`Package: ${repository.pin.packages}\nPin: origin ${new URL(repository.uri).hostname}\nPin-Priority: ${repository.pin.priority}\n`, 0o644);
-    } else {
-        await preferencePath.rm({ force: true });
+        await preferencesDir.join(repository.name).replaceFile(`Package: ${repository.pin.packages}\nPin: origin ${new URL(repository.uri).hostname}\nPin-Priority: ${repository.pin.priority}\n`, 0o644);
     }
 }
 
@@ -106,7 +103,6 @@ export async function installPackages(names: readonly string[], { recommends, re
     await run`apt-get install -y ${recommends ? [] : ['--no-install-recommends']} ${reinstall ? ['--reinstall'] : []} ${names}`;
 }
 
-/** Takes the name as apt does: bare for the native architecture, or with an architecture suffix. */
 export async function isPackageInstalled(name: string) {
     return (await listInstalledPackages()).has(name);
 }
@@ -177,6 +173,7 @@ export async function setDebconfSelections(selections: string) {
 
 /** What purgePackages with the same options would purge. */
 export async function simulatePurge(names: readonly string[], { autoremove }: PurgeOptions = {}) {
+    // eslint-disable-next-line scripts-kit/restricted-syntax -- This is the wrapper the rule points to.
     const { stdout } = await runParsed`apt-get -s purge ${autoremove ? ['--autoremove'] : []} ${names}`;
     return [...stdout.matchAll(/^Purg (\S+)/gm)].map((match) => match[1]!);
 }

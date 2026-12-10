@@ -50,7 +50,6 @@ export function assertCanSelect(all: boolean | undefined, names: readonly string
     if (!all && !names.length && !process.stdin.isTTY) throw new Error(`${message}: no terminal to ask on; pass -a or names.`);
 }
 
-/** Throws Cancelled unless confirmed. */
 export async function assertConfirmed(options: ConfirmOptions) {
     if (!await confirm(options)) throw new Error('Cancelled; nothing changed.');
 }

@@ -6,7 +6,6 @@ import { runParsed } from '../exec';
 interface ListPasswdEntriesOptions {
     /** Leaves out the accounts a directory service provides, which userdel cannot remove. */
     localOnly?: boolean;
-    /** Only the accounts Debian's adduser gives regular UIDs, 1000 to 59999. */
     regularOnly?: boolean;
 }
 
@@ -18,7 +17,6 @@ export interface PasswdEntry {
     uid: number;
 }
 
-/** The group's entry, or undefined when there is none. */
 export async function getGroupEntry(name: string) {
     const { failed, stdout } = await runParsed({ reject: false })`getent group ${name}`;
     if (failed) return;
@@ -35,12 +33,12 @@ export async function getGroupEntry(name: string) {
     };
 }
 
-/** The user's entry, or undefined when there is none. */
 export async function getPasswdEntry(name: string) {
     const { failed, stdout } = await runParsed({ reject: false })`getent passwd ${name}`;
     return failed ? undefined : parsePasswdLine(stdout);
 }
 
+// The range Debian's adduser gives regular accounts.
 function isRegularUid(uid: number) {
     return uid >= 1000 && uid < 60000;
 }

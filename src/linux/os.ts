@@ -20,7 +20,7 @@ export async function applySysctl(path: Path) {
     await run`/usr/lib/systemd/systemd-sysctl --strict ${path.value}`;
 }
 
-/** The machine's architecture as Node names it (x64, arm64), or as Debian and Go do (amd64, arm64). */
+/** The machine's architecture as Node names it, or as Debian and Go do. */
 export function getArch(naming: 'debian'): 'amd64' | 'arm64';
 export function getArch(naming: 'node'): 'arm64' | 'x64';
 export function getArch(naming: 'debian' | 'node'): 'amd64' | 'arm64' | 'x64';

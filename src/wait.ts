@@ -9,6 +9,7 @@ export async function waitUntil(check: () => Promise<boolean>, { intervalMs, tim
     const deadline = performance.now() + timeoutMs;
     while (!await check()) {
         if (performance.now() >= deadline) return false;
+        // eslint-disable-next-line scripts-kit/restricted-syntax -- This is the wrapper the rule points to.
         await Bun.sleep(intervalMs);
     }
 
