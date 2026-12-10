@@ -12,7 +12,10 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
-import { nginxSources } from '../constants/nginx';
+import {
+    nginxSources,
+    nginxWebPorts,
+} from '../constants/nginx';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { buildNginx } from '../libs/nginx/build';
@@ -21,39 +24,14 @@ import {
     syncNginxConf,
 } from '../libs/nginx/conf';
 import { markApplied } from '../libs/state';
+import {
+    isPortAllowed,
+    readUfwRules,
+} from '../libs/ufw';
 
 const previousBinaryPath = paths.nginx.bin.withName('nginx.old');
-const webPortRules = [
-    {
-        comment: 'web',
-        ports: [
-            80,
-            443,
-        ],
-        protocol: 'tcp',
-    },
-    {
-        comment: 'http3',
-        ports: [443],
-        protocol: 'udp',
-    },
-];
 
 new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
-
-// Only rules open to any source count: ufw show added prints those as ufw allow <ports>[/<protocol>], with ports listed by commas and ranges by colons.
-function isPortAllowed(addedRules: string, port: number, protocol: string) {
-    return addedRules.matchAll(/^ufw allow ([\d,:]+)(?:\/(tcp|udp))?(?: |$)/gm).some(([
-        , ports,
-        ruleProtocol,
-    ]) => {
-        if (ruleProtocol && ruleProtocol !== protocol) return false;
-        return ports!.split(',').some((range) => {
-            const [start, end = start] = range.split(':').map(Number);
-            return port >= start! && port <= end!;
-        });
-    });
-}
 
 assertRoot();
 const osRelease = await readSupportedOsRelease();
@@ -131,22 +109,13 @@ if (await new Path('/etc/fail2ban').exists()) {
 await buildDir.remove();
 
 if (Bun.which('ufw')) {
-    // Lists the rules whether or not UFW is enabled, unlike ufw status.
-    const { stdout: addedRules } = await execa`ufw show added`;
-    const missingRules = webPortRules
-        .map((rule) => ({
-            ...rule,
-            ports: rule.ports.filter((port) => !isPortAllowed(addedRules, port, rule.protocol)),
-        }))
-        .filter(({ ports }) => ports.length > 0)
-        .map(({
-            comment,
-            ports,
-            protocol,
-        }) => ({
-            comment,
-            rule: `${ports.join(',')}/${protocol}`,
-        }));
+    // A rule limited to some sources, such as Cloudflare's addresses, or to an interface or address does not open the port to the web.
+    const rules = await readUfwRules();
+    const missing = nginxWebPorts.filter(({ port, protocol }) => !isPortAllowed(rules, port, protocol, { unrestricted: true }));
+    const missingRules = [...Map.groupBy(missing, ({ comment, protocol }) => `${comment} ${protocol}`).values()].map((ports) => ({
+        comment: ports[0]!.comment,
+        rule: `${ports.map(({ port }) => port).join(',')}/${ports[0]!.protocol}`,
+    }));
 
     if (missingRules.length > 0) {
         const commands = missingRules.map(({ comment, rule }) => `ufw allow ${rule} comment ${comment}`).join('; ');

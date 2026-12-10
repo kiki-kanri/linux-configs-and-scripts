@@ -2,10 +2,10 @@
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
+import { isUnitActive } from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -54,7 +54,7 @@ await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
 await run`systemctl --quiet enable ssh-host-keys.service`;
 const current = await readSshdConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a restart that fails leaves the unit failed, and the rollback has to restart that same unit.
-const usesSocket = (await execaParsed({ reject: false })`systemctl is-active ssh.socket`).stdout === 'active';
+const usesSocket = await isUnitActive('ssh.socket');
 const currentPort = current.get('port')![0]!;
 // sshd -T still prints the old name of prohibit-password.
 const currentRootLogin = current.get('permitrootlogin')![0]!.replace('without-password', 'prohibit-password');

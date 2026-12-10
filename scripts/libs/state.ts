@@ -1,5 +1,6 @@
 import { EnhancedDate } from '@kikiutils/shared/classes/enhanced-date';
 import { Path } from '@kikiutils/shared/classes/path';
+import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 import { isEqual } from 'es-toolkit';
 
 import * as paths from '../constants/paths';
@@ -24,7 +25,7 @@ export async function hashScriptFiles(script: Path) {
         const key = paths.repo.dir.relative(file).value;
         if (hashes[key]) continue;
         const source = await file.readFile();
-        hashes[key] = new Bun.CryptoHasher('sha256').update(source).digest('hex');
+        hashes[key] = cryptoSha256(source);
         for (const { path } of transpiler.scan(source).imports) {
             const resolved = Bun.resolveSync(path, file.parent.value);
             if (resolved.startsWith(`${paths.repo.dir.value}/`) && !resolved.includes('/node_modules/')) pending.push(new Path(resolved));

@@ -2,9 +2,12 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../../constants/paths';
-import { installConf } from '../conf';
+import {
+    installConf,
+    listConfFiles,
+} from '../conf';
 
-const prefixDir = new Path('/etc/nginx');
+const prefixDir = paths.nginx.dir;
 const mainPath = prefixDir.join('nginx.conf');
 const repoDir = paths.repo.conf.join('etc/nginx');
 
@@ -51,14 +54,7 @@ export async function installNginxJails() {
 export async function syncNginxConf(upstreamConfDir: Path) {
     // Keyed by the path string: nginx.conf is set twice, and two Path objects of one file are two keys.
     const files = new Map<string, string | Uint8Array>();
-    for (const entry of await repoDir.readdir({
-        recursive: true,
-        withFileTypes: true,
-    })) {
-        if (!entry.isFile() || entry.name === '.gitkeep') continue;
-        const source = new Path(entry.parentPath, entry.name);
-        files.set(prefixDir.join(repoDir.relative(source)).value, await source.readFile());
-    }
+    for (const { source, target } of await listConfFiles('etc/nginx')) files.set(target.value, await source.readFile());
 
     for (const file of upstreamFiles) files.set(prefixDir.join(file).value, await upstreamConfDir.join(file).readFile());
 

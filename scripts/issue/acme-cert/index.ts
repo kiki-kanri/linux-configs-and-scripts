@@ -13,7 +13,7 @@ import { isDomain } from '../../libs/domain';
 
 const renewSkippedExitCode = 2;
 // Where a server block includes its certificate from; only an nginx set up from this repository has it.
-const sslConfigDir = new Path('/etc/nginx/public/ssls');
+const sslConfigDir = paths.nginx.ssls;
 const sslTemplatePath = new Path(import.meta.dir, 'ssl.conf');
 
 const options = new Command()
@@ -52,7 +52,7 @@ const cloudflareEnv = {
     }),
 };
 
-const certDir = new Path('/etc/nginx/certs', domain, 'ecc');
+const certDir = paths.nginx.certs.join(domain, 'ecc');
 await certDir.makeDirectory(0o700);
 
 logger.info(`Issuing an ECC-384 certificate for ${domain} and *.${domain}...`);

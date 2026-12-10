@@ -3,18 +3,21 @@
 import type { Stats } from 'node:fs';
 
 import { Command } from '@commander-js/extra-typings';
-import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
-import { execa } from 'execa';
 
+import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 
 new Command().description('Removes what the earlier nginx installer left on a host, ahead of scripts/install/nginx.ts. The result still passes the test of the installed nginx, so the running one keeps working until install/nginx.ts replaces it; nothing is reloaded.').parse();
 
-const prefixDir = new Path('/etc/nginx');
-const domainsDir = prefixDir.join('domains');
+const prefixDir = paths.nginx.dir;
+const domainsDir = paths.nginx.domains;
 const mainPath = prefixDir.join('nginx.conf');
 
 // Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the WebSocket snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here, not left to install/nginx.ts, because a Fail2Ban ban reloads the running nginx before that.
@@ -142,7 +145,7 @@ for (const name of await new Path('/etc').readdir()) {
     if (/^nginx\.bak(?:\.\d{14})?$/.test(name)) await new Path('/etc', name).remove();
 }
 
-if ((await execa({ reject: false })`apt-mark showmanual ${maxmindPackage}`).stdout.trim() === maxmindPackage) {
+if ((await execaParsed({ reject: false })`apt-mark showmanual ${maxmindPackage}`).stdout.trim() === maxmindPackage) {
     await run`apt-mark auto ${maxmindPackage}`;
 }
 

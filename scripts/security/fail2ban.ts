@@ -15,15 +15,14 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { installNginxJails } from '../libs/nginx/conf';
-import { readSshdConfig } from '../libs/sshd';
+import { readSshdPorts } from '../libs/sshd';
 import { markApplied } from '../libs/state';
 
 new Command().description('Installs Fail2Ban with the sshd and recidive jails, and the nginx jails where nginx is installed.').parse();
 
 async function buildSshdJail() {
-    // The effective configuration covers Include directives; ListenAddress lines carry every listening port, including ports set there instead of with Port.
-    const addresses = (await readSshdConfig()).get('listenaddress') ?? [];
-    const ports = [...new Set(addresses.flatMap((address) => /:(\d+)$/.exec(address)?.[1] ?? []))];
+    // The effective configuration covers Include directives.
+    const ports = await readSshdPorts();
     if (ports.length === 0) throw new Error('No listening port found in the output of sshd -T; check the sshd configuration.');
     return `[sshd]\nenabled = true\nport = ${ports.join(',')}\nbackend = systemd\nmode = aggressive\n`;
 }

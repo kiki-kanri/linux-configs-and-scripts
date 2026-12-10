@@ -22,3 +22,9 @@ export async function readSshdConfig() {
 
     return settings;
 }
+
+/** Every port sshd listens on: ListenAddress lines carry them all, including ports set there instead of with Port. */
+export async function readSshdPorts() {
+    const addresses = (await readSshdConfig()).get('listenaddress') ?? [];
+    return [...new Set(addresses.flatMap((address) => /:(\d+)$/.exec(address)?.[1] ?? []).map(Number))];
+}

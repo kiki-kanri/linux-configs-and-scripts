@@ -3,3 +3,9 @@ export const dockerAddressPool = {
     base: '172.17.0.0/16',
     size: 24,
 };
+
+// ufw-docker both trusts these as sources and filters them as destinations, so the list holds container subnets only; its default, the private ranges, would also trust the hosts of a LAN or VPC. fd00::/8 is the upstream IPv6 default.
+export const ufwDockerSubnets = [
+    dockerAddressPool.base,
+    'fd00::/8',
+];

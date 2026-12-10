@@ -19,7 +19,7 @@ import { execa } from 'execa';
 import * as paths from '../constants/paths';
 
 const dataDir = new Path('/data');
-const nginxSitesDir = new Path('/etc/nginx/domains');
+const nginxSitesDir = paths.nginx.domains;
 
 const program = new Command()
     .description('Adds a regular user that logs in with SSH keys only: the account has no password. Optionally grants sudo, creates /data for it, and gives it the nginx site configurations. A terminal is asked for whatever the options leave open.')

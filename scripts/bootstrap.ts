@@ -8,7 +8,10 @@ import {
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
-import { isProxmox } from '@kikiutils/scripts-kit/linux/system';
+import {
+    isProxmox,
+    isProxmoxFirewallEnabled,
+} from '@kikiutils/scripts-kit/linux/system';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -103,7 +106,7 @@ try {
 
 logger.info('UFW has the sshd port allowed but is not enabled; enable it with: ufw enable');
 // Both would filter the same traffic with separate rule sets.
-if (proxmox && (await execaParsed({ reject: false })`pve-firewall status`).stdout.startsWith('Status: enabled')) {
+if (await isProxmoxFirewallEnabled()) {
     logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
 }
 

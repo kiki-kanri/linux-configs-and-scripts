@@ -1,9 +1,12 @@
 import { Buffer } from 'node:buffer';
 
-import { Path } from '@kikiutils/shared/classes/path';
 import { objectKeys } from 'ts-extras';
 
 import * as paths from '../../constants/paths';
+import {
+    listBinFiles,
+    listConfFiles,
+} from '../conf';
 import {
     hashScriptFiles,
     readAppliedScripts,
@@ -65,24 +68,20 @@ export async function checkAppliedScripts() {
 /** Files from conf/ and bin/ that are on the host but differ from the repository. Files not on the host belong to scripts that have not run, which checkAppliedScripts reports. */
 export async function checkInstalledFiles() {
     const changed: string[] = [];
-    for (const entry of await paths.repo.conf.readdir({
-        recursive: true,
-        withFileTypes: true,
-    })) {
-        if (!entry.isFile() || entry.name === '.gitkeep') continue;
-        const source = new Path(entry.parentPath, entry.name);
-        const relativePath = paths.repo.conf.relative(source).value;
-        if (skippedConfFiles.has(relativePath)) continue;
-        const target = new Path('/', relativePath);
+    for (const {
+        relative,
+        source,
+        target,
+    } of await listConfFiles()) {
+        if (skippedConfFiles.has(relative)) continue;
         const installed = await target.readFileIfExists();
         if (installed && Buffer.compare(installed, await source.readFile()) !== 0) changed.push(target.value);
     }
 
     if ((await readAppliedScripts())['install/bin.ts']) {
-        for (const file of (await paths.repo.bin.readdir()).filter((file) => file.endsWith('.sh'))) {
-            const target = paths.system.localBin.join(new Path(file).stem);
+        for (const { source, target } of await listBinFiles()) {
             const installed = await target.readFileIfExists();
-            if (!installed || Buffer.compare(installed, await paths.repo.bin.join(file).readFile()) !== 0) changed.push(target.value);
+            if (!installed || Buffer.compare(installed, await source.readFile()) !== 0) changed.push(target.value);
         }
     }
 

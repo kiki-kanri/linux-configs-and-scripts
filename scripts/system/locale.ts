@@ -1,7 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/locale.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    execaParsed,
+    run,
+} from '@kikiutils/scripts-kit/exec';
 import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -35,7 +38,7 @@ const updated = `${lines.join('\n')}\n`;
 if (updated !== config) await localeGenPath.replaceFile(updated);
 
 // locale -a prints normalized names such as en_US.utf8.
-const { stdout: available } = await execa`locale -a`;
+const { stdout: available } = await execaParsed`locale -a`;
 if (!available.split('\n').includes(locale.replace('UTF-8', 'utf8'))) {
     logger.info(`Generating ${locale}...`);
     await run`locale-gen --keep-existing`;
