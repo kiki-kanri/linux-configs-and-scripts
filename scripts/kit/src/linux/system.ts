@@ -1,6 +1,8 @@
 import { Path } from '@kikiutils/shared/classes/path';
 import { arrayIncludes } from 'ts-extras';
 
+import { execaParsed } from '../exec';
+
 // The releases RULES.md supports.
 const supportedReleases = [
     'debian:12',
@@ -24,6 +26,16 @@ export function getLinuxArch() {
 /** Proxmox VE keeps its cluster file system here. */
 export async function isProxmox() {
     return await new Path('/etc/pve').exists();
+}
+
+/** Its rules filter the same traffic as UFW's, so only one of the two should be enabled. */
+export async function isProxmoxFirewallEnabled() {
+    return await isProxmox() && (await execaParsed({ reject: false })`pve-firewall status`).stdout.startsWith('Status: enabled');
+}
+
+/** A unit that is starting, reloading or failed is not active. */
+export async function isUnitActive(unit: string) {
+    return (await execaParsed({ reject: false })`systemctl is-active ${unit}`).stdout === 'active';
 }
 
 export async function readSupportedOsRelease() {
