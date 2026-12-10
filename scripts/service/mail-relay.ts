@@ -7,13 +7,18 @@ import {
 } from 'node:dns/promises';
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    installPackages,
+    setDebconfSelections,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
+import { logger } from '@kikiutils/scripts-kit/logger';
+import { canConnect } from '@kikiutils/scripts-kit/net';
 import {
     confirm,
-    input,
-} from '@inquirer/prompts';
-import { run } from '@kikiutils/scripts-kit/exec';
-import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
-import { logger } from '@kikiutils/scripts-kit/logger';
+    resolveValue,
+} from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import {
@@ -49,7 +54,6 @@ import {
     applyRelay,
     assertDomain,
     assertSenderDomain,
-    canConnect,
     domainsPath,
     findDkimKey,
     getPostfixSettings,
@@ -129,7 +133,7 @@ async function check() {
         logger.error(message);
     };
 
-    if (!await canConnect('127.0.0.1', milterPort, 1000)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
+    if (!await canConnect('127.0.0.1', milterPort, 1000, 4)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
     // On Debian the top-level postfix.service can remain active after the mail instance stops.
     if ((await execa({ reject: false })`postfix status`).failed) fail('Postfix is not running; check journalctl -u postfix@-.');
 
@@ -170,7 +174,7 @@ async function check() {
     // Many providers block outbound port 25; without it, mail stays queued.
     const mx = minBy(await resolveMx('gmail.com').catch(() => []), (record) => record.priority);
     if (!mx) fail('Cannot resolve the MX records of gmail.com, so outbound port 25 was not tested; check DNS resolution.');
-    else if (!await canConnect(mx.exchange, 25, 5000)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
+    else if (!await canConnect(mx.exchange, 25, 5000, 4)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
 
     const unmanaged = difference(
         (await postconf('-n')).split('\n').map((line) => /^\S+/.exec(line)![0]),
@@ -196,9 +200,13 @@ async function install(hostnameOption?: string) {
 
     logger.info('Installing Postfix and OpenDKIM...');
     // Without this, the package would write its own main.cf for debconf's default mail type.
-    await execa({ input: 'postfix postfix/main_mailer_type select No configuration\n' })`debconf-set-selections`;
+    await setDebconfSelections('postfix postfix/main_mailer_type select No configuration\n');
     await updateAptIndex();
-    await run`apt-get install -y --no-install-recommends opendkim postfix`;
+    await installPackages([
+        'opendkim',
+        'postfix',
+    ]);
+
     // security/blocklist.ts lets only the postfix user connect out on port 25, and reads its UID when the table loads.
     if (await new Path('/etc/systemd/system/nft-blocklist.service').exists()) await run`systemctl restart nft-blocklist.service`;
 
@@ -238,10 +246,11 @@ async function install(hostnameOption?: string) {
     const zone = await connectCloudflare(hostname);
     if (zone) {
         // DNS may answer through a proxied record or a wildcard, so the default only comes from the name's own DNS-only A record, and the operator confirms it.
-        const address = await input({
+        const address = await resolveValue({
             default: (await listCloudflareRecords(zone, hostname, 'A')).find((record) => !record.proxied)?.content,
             message: 'Public IPv4 that mail leaves from (Enter with no value to skip)',
-            validate: (value) => !value || ipaddr.IPv4.isValidFourPartDecimal(value) || 'Expected an IPv4 address.',
+            required: false,
+            validate: (value) => ipaddr.IPv4.isValidFourPartDecimal(value) ? undefined : 'Expected an IPv4 address.',
         });
 
         if (address) await publishOnCloudflare(zone, getRelayRecords(hostname, [address]));

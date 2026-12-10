@@ -1,12 +1,14 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/privacy.ts
 
 import { Command } from '@commander-js/extra-typings';
+import { run } from '@kikiutils/scripts-kit/exec';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
-    execaParsed,
-    run,
-} from '@kikiutils/scripts-kit/exec';
-import { selectPurgeable } from '@kikiutils/scripts-kit/linux/apt';
-import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
+    listInstalledPackages,
+    purgePackages,
+    selectPurgeable,
+} from '@kikiutils/scripts-kit/linux/apt';
+import { maskUnits } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -50,23 +52,12 @@ const telemetryOptOuts = {
 
 new Command().description('Turns off telemetry and usage reporting: removes the reporting packages, stops Ubuntu Pro\'s APT news and ESM fetches, disables apport, masks snapd while no snap is installed, and sets the opt-out variables of common developer tools for login shells and, from the next boot, for system and user services. Also removes rsyslog and sysstat, leaving the journal, capped at 1G, as the only system log.').parse();
 
-/** Units a package does not ship on this release are skipped: stopping one that does not exist fails. */
-async function maskUnits(units: string[]) {
-    const { stdout } = await execaParsed({ reject: false })`systemctl list-unit-files --no-legend ${units}`;
-    const present = stdout.split('\n').map((line) => line.split(/\s+/)[0]!).filter(Boolean);
-    if (present.length > 0) await run`systemctl --quiet mask --now ${present}`;
-}
-
 assertRoot();
 const installed = await listInstalledPackages();
-const removable = await selectPurgeable(removedPackages, installed);
+const removable = await selectPurgeable(removedPackages);
 if (removable.length > 0) {
     logger.info(`Removing ${removable.join(', ')}...`);
-    // Purging leaves a running timer behind, such as sysstat's on Ubuntu 24.04, which fails once its service is gone and stays failed until the next boot.
-    const { stdout: packageFiles } = await execaParsed`dpkg-query --listfiles ${removable}`;
-    const units = packageFiles.split('\n').map((file) => /\/systemd\/system\/([^/@]+\.(?:service|socket|timer))$/.exec(file)?.[1]).filter((unit) => unit !== undefined);
-    if (units.length > 0) await run`systemctl stop ${units}`;
-    await run`apt-get purge -y ${removable}`;
+    await purgePackages(removable);
 }
 
 // Dependencies of the Ubuntu server metapackages: masked, not removed.
@@ -87,9 +78,7 @@ if (installed.has('ubuntu-pro-client')) {
 
 if (installed.has('apport')) {
     logger.info('Disabling apport...');
-    const defaults = await apportDefaultsPath.readFile('utf8');
-    const disabled = defaults.replace(/^enabled=1$/m, 'enabled=0');
-    if (disabled !== defaults) await apportDefaultsPath.replaceFile(disabled);
+    await updateTextFile(apportDefaultsPath, (defaults) => defaults.replace(/^enabled=1$/m, 'enabled=0'));
     await maskUnits([
         'apport-autoreport.path',
         'apport-autoreport.timer',

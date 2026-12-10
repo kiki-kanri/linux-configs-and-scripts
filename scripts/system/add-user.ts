@@ -1,17 +1,18 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/add-user.ts [name] [--sudo] [--nopasswd] [--ssh-key <key>...] [--data] [--own-nginx-sites] [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import {
-    confirm,
-    input,
-} from '@inquirer/prompts';
+import { input } from '@inquirer/prompts';
 import { run } from '@kikiutils/scripts-kit/exec';
 import {
-    listPasswdEntries,
+    getGroupEntry,
+    getPasswdEntry,
     writeFileAsUser,
 } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import {
+    confirm,
+    resolveValue,
+} from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -74,12 +75,8 @@ const name = await resolveValue({
 });
 
 // adduser also creates a group of the same name.
-for (const database of [
-    'passwd',
-    'group',
-]) {
-    if ((await execa({ reject: false })`getent ${database} ${name}`).exitCode === 0) throw new Error(`${name} is already in ${database}; choose another name.`);
-}
+if (await getPasswdEntry(name)) throw new Error(`${name} is already in passwd; choose another name.`);
+if (await getGroupEntry(name)) throw new Error(`${name} is already in group; choose another name.`);
 
 // adduser would reuse a home directory userdel left behind, with its keys.
 if (await new Path('/home', name).exists()) throw new Error(`/home/${name} already exists; remove it or choose another name.`);
@@ -115,8 +112,8 @@ if (sshKeys.length === 0 && interactive) {
 
 logger.info(`Adding ${name}...`);
 await run`adduser --disabled-password --comment ${''} ${name}`;
-const { home } = (await listPasswdEntries(true)).find((entry) => entry.name === name)!;
-await writeFileAsUser(name, new Path(home, '.ssh/authorized_keys'), sshKeys.map((key) => `${key}\n`).join(''));
+const { home } = (await getPasswdEntry(name))!;
+await writeFileAsUser(name, home.join('.ssh/authorized_keys'), sshKeys.map((key) => `${key}\n`).join(''));
 if (sudo) await run`usermod --append --groups sudo ${name}`;
 // The name has no dot, which would make sudo skip the file; the temporary file replaceFile writes first has one.
 if (nopasswd) await sudoersPath.replaceFile(`${name} ALL=(ALL:ALL) NOPASSWD: ALL\n`, 0o440);
@@ -128,5 +125,5 @@ if (data) {
 if (ownNginxSites) await run`chown --recursive ${name}: ${nginxSitesDir.value}`;
 logger.success(`Added ${name}${sudo ? ` with sudo${nopasswd ? ' without a password' : ''}` : ''}, ${sshKeys.length} SSH key${sshKeys.length === 1 ? '' : 's'}.`);
 if (options.data && dataExists) logger.warn(`${dataDir.value} already exists and was left as it is.`);
-if (sshKeys.length === 0) logger.warn(`${name} cannot log in until a key is added to ${home}/.ssh/authorized_keys.`);
+if (sshKeys.length === 0) logger.warn(`${name} cannot log in until a key is added to ${home.value}/.ssh/authorized_keys.`);
 if (sudo && !nopasswd) logger.warn(`${name} has no password, so sudo will refuse it until an administrator runs: passwd ${name}`);

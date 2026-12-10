@@ -4,16 +4,20 @@ import { hostname as readHostname } from 'node:os';
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runParsed,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
     isProxmox,
     isProxmoxFirewallEnabled,
-} from '@kikiutils/scripts-kit/linux/system';
+} from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { resolveValue } from '@kikiutils/scripts-kit/prompt';
+import {
+    assertInteractive,
+    resolveValue,
+} from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
@@ -27,14 +31,14 @@ function validateHostname(value: string) {
 }
 
 assertRoot();
-if (!process.stdin.isTTY) throw new Error('A terminal is required to ask for the time zone, the hostname and the sshd settings; run it from an interactive shell.');
+assertInteractive('run it from an interactive shell to answer the time zone, hostname and sshd questions');
 const proxmox = await isProxmox();
 
 // First, so that everything the questions and the later steps rely on is there: tzdata, sshd, ufw.
 await runScript('install/base-packages.ts', '--initial-setup');
 
-const currentTimezone = (await execaParsed`timedatectl show --property=Timezone --value`).stdout;
-const timezones = new Set((await execaParsed`timedatectl list-timezones`).stdout.split('\n'));
+const currentTimezone = (await runParsed`timedatectl show --property=Timezone --value`).stdout;
+const timezones = new Set((await runParsed`timedatectl list-timezones`).stdout.split('\n'));
 const timezoneUnset = /^(?:Etc\/)?UTC$/.test(currentTimezone);
 const timezone = await resolveValue({
     default: timezoneUnset ? 'Asia/Taipei' : currentTimezone,
@@ -59,10 +63,8 @@ if (!proxmox) {
 
     if (hostname !== currentHostname) {
         await run`hostnamectl set-hostname ${hostname}`;
-        const hostsPath = new Path('/etc/hosts');
-        const hosts = await hostsPath.readFile('utf8');
         // The line Debian and Ubuntu resolve the host's own name with; its other names stay.
-        await hostsPath.replaceFile(hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
+        await updateTextFile(new Path('/etc/hosts'), (hosts) => hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
     }
 
     // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts.
@@ -74,10 +76,7 @@ if (!proxmox) {
 }
 
 // The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port rule, so no v6 copy of it is left behind. Enabling UFW is left to the administrator.
-const ufwDefaultsPath = new Path('/etc/default/ufw');
-const ufwDefaults = await ufwDefaultsPath.readFile('utf8');
-const updatedUfwDefaults = ufwDefaults.replace(/^IPV6=yes$/m, 'IPV6=no');
-if (updatedUfwDefaults !== ufwDefaults) await ufwDefaultsPath.replaceFile(updatedUfwDefaults);
+await updateTextFile(new Path('/etc/default/ufw'), (defaults) => defaults.replace(/^IPV6=yes$/m, 'IPV6=no'));
 
 // The nodes of a cluster reach one another as root over SSH on port 22, for migrations among other things.
 if (proxmox) logger.warn('On a Proxmox VE cluster node, keep sshd on port 22 and root login allowed.');

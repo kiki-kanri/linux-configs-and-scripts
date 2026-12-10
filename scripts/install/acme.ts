@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
-import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import {
+    installPackages,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -29,7 +32,8 @@ const missingPackages = [
 if (missingPackages.length > 0) {
     logger.info(`Installing ${missingPackages.join(' and ')} for acme.sh...`);
     await updateAptIndex();
-    await run`apt-get install -y ${missingPackages}`;
+    // With recommends: git's ca-certificates is what lets the HTTPS clone below verify GitHub.
+    await installPackages(missingPackages, { recommends: true });
 }
 
 {

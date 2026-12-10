@@ -1,4 +1,4 @@
-import { execaParsed } from '@kikiutils/scripts-kit/exec';
+import { runParsed } from '@kikiutils/scripts-kit/exec';
 
 export interface UfwRule {
     action: string;
@@ -36,7 +36,7 @@ export function isPortAllowed(rules: UfwRule[], port: number, protocol: string, 
 }
 
 export async function isUfwActive() {
-    return (await execaParsed`ufw status`).stdout.startsWith('Status: active');
+    return (await runParsed`ufw status`).stdout.startsWith('Status: active');
 }
 
 function parsePorts(value: string) {
@@ -89,6 +89,6 @@ function parseUfwRule(line: string): UfwRule | undefined {
 
 /** The rules as added, whether or not UFW is enabled, unlike ufw status. */
 export async function readUfwRules() {
-    const { stdout } = await execaParsed`ufw show added`;
+    const { stdout } = await runParsed`ufw show added`;
     return stdout.split('\n').filter((line) => line.startsWith('ufw ')).map(parseUfwRule).filter((rule) => rule !== undefined);
 }

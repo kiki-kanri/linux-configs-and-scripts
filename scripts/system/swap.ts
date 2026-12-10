@@ -2,14 +2,24 @@
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
+import {
+    listInstalledPackages,
+    purgePackages,
+} from '@kikiutils/scripts-kit/linux/apt';
+import { isContainer } from '@kikiutils/scripts-kit/linux/os';
+import {
+    getUnitProperty,
+    isUnitEnabled,
+    listUnits,
+} from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
-    assertCanConfirm,
-    confirmUnlessYes,
+    assertConfirmed,
+    assertInteractive,
     resolveValue,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -69,7 +79,7 @@ function parseSize(value: string) {
 
 async function readActiveSwaps() {
     // --raw escapes the spaces a path may have as \x20.
-    const { stdout } = await execaParsed`swapon --show=NAME,TYPE,USED --bytes --noheadings --raw`;
+    const { stdout } = await runParsed`swapon --show=NAME,TYPE,USED --bytes --noheadings --raw`;
     return stdout.split('\n').filter(Boolean).map((line) => {
         const [
             name,
@@ -111,9 +121,12 @@ async function readOtherSwapUnits() {
 
 /** What every swap unit systemd has loaded swaps to, active or not: those from /etc/fstab, from unit files anywhere, and from the swap partitions systemd-gpt-auto-generator finds. */
 async function readSwapUnitTargets() {
-    const { stdout } = await execaParsed`systemctl list-units --type=swap --all --plain --no-legend`;
     const targets: string[] = [];
-    for (const unit of stdout.split('\n').filter(Boolean).map((line) => line.split(/\s+/)[0]!)) targets.push((await execaParsed`systemctl show --property=What --value ${unit}`).stdout);
+    for (const { name } of await listUnits({
+        all: true,
+        type: 'swap',
+    })) targets.push(await getUnitProperty(name, 'What'));
+
     return targets;
 }
 
@@ -128,7 +141,7 @@ const sizeError = options.size ? validateSize(options.size) : undefined;
 if (sizeError) throw new Error(`--size: ${sizeError}`);
 
 assertRoot();
-if ((await execa({ reject: false })`systemd-detect-virt --container --quiet`).exitCode === 0) throw new Error('This is a container, whose swap its host sets; change it on the host, such as with pct set --swap on Proxmox VE.');
+if (await isContainer()) throw new Error('This is a container, whose swap its host sets; change it on the host, such as with pct set --swap on Proxmox VE.');
 
 const installed = await listInstalledPackages();
 const packages = swapPackages.filter((name) => installed.has(name));
@@ -174,7 +187,7 @@ const size = options.disable
     }))!;
 
 const onlySwapFile = packages.length === 0 && fstabSwapLines.length === 0 && otherUnits.length === 0 && activeSwaps.every(({ name }) => name === swapFilePath.value);
-if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.length === 0 : swapFileSize === size && (await execaParsed({ reject: false })`systemctl is-enabled ${swapUnit}`).stdout === 'enabled')) {
+if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.length === 0 : swapFileSize === size && await isUnitEnabled(swapUnit))) {
     logger.success(size === undefined ? 'There is no swap.' : `${swapFilePath.value} is already the only swap, at ${formatSize(size)}.`);
 } else {
     // Turning swap off brings what it holds back into memory.
@@ -182,10 +195,10 @@ if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.
     const availableMemory = await readMemInfo('MemAvailable');
     if (swapUsed > availableMemory) throw new Error(`Swap holds ${formatSize(swapUsed)} but only ${formatSize(availableMemory)} of memory is available to take it back; stop some services, then run this again.`);
 
-    const fileSystem = (await execaParsed`findmnt --noheadings --output FSTYPE --target ${swapFilePath.parent.value}`).stdout.trim();
+    const fileSystem = (await runParsed`findmnt --noheadings --output FSTYPE --target ${swapFilePath.parent.value}`).stdout.trim();
     if (size !== undefined) {
         if (!swapFileSystems.includes(fileSystem)) throw new Error(`${swapFilePath.parent.value} is on ${fileSystem}, which cannot hold a swap file; this script supports ${swapFileSystems.join(', ')}.`);
-        const available = Number((await execaParsed`df --output=avail --block-size=1 ${swapFilePath.parent.value}`).stdout.split('\n')[1]) + (swapFileSize ?? 0);
+        const available = Number((await runParsed`df --output=avail --block-size=1 ${swapFilePath.parent.value}`).stdout.split('\n')[1]) + (swapFileSize ?? 0);
         // Leaving a gigabyte so that the disk is not left full.
         if (available < size + gib) throw new Error(`${swapFilePath.parent.value} has ${formatSize(available)} free, not enough for ${formatSize(size)} of swap with a gigabyte to spare.`);
     }
@@ -200,12 +213,16 @@ if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.
 
     if (removals.length > 0) {
         for (const line of removals) logger.info(`- ${line}`);
-        assertCanConfirm(options.yes, 'replace the existing swap');
-        if (!await confirmUnlessYes(options.yes, size === undefined ? 'Remove all swap as listed above?' : `Remove the swap as listed above and create a ${formatSize(size)} swap file?`, false)) throw new Error('Cancelled; nothing changed.');
+        assertInteractive('pass --yes to replace the existing swap', options.yes);
+        await assertConfirmed({
+            default: false,
+            message: size === undefined ? 'Remove all swap as listed above?' : `Remove the swap as listed above and create a ${formatSize(size)} swap file?`,
+            yes: options.yes,
+        });
     }
 
     // Their own services release the zram devices and the swap files they made.
-    if (packages.length > 0) await run`apt-get purge -y ${packages}`;
+    if (packages.length > 0) await purgePackages(packages);
     for (const { name } of await readActiveSwaps()) {
         logger.info(`Turning off ${name}...`);
         await run`swapoff ${name}`;
@@ -213,7 +230,7 @@ if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.
     }
 
     // Read again, so a mount added while the script waited for an answer is kept.
-    if (fstabSwapLines.length > 0) await fstabPath.replaceFile((await fstabPath.readFile('utf8')).split('\n').filter((line) => !fstabSwapLines.includes(line)).join('\n'));
+    if (fstabSwapLines.length > 0) await updateTextFile(fstabPath, (text) => text.split('\n').filter((line) => !fstabSwapLines.includes(line)).join('\n'));
     for (const { path } of otherUnits) {
         await execa({ reject: false })`systemctl disable ${path.basename()}`;
         await path.rm();

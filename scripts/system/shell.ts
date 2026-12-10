@@ -1,14 +1,15 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/shell.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
     listLoginUsers,
     writeFileAsUser,
 } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
-    assertCanConfirm,
-    confirmUnlessYes,
+    assertInteractive,
+    confirm,
 } from '@kikiutils/scripts-kit/prompt';
 import {
     assertRoot,
@@ -56,11 +57,9 @@ const options = new Command()
 assertRoot();
 // aliases.sh points ls, l and ll at it.
 requireCommand('lsd', 'run scripts/install/base-packages.ts first');
-assertCanConfirm(options.yes, 'write the loader for every user');
+assertInteractive('pass --yes to write the loader for every user', options.yes);
 for (const file of confFiles) await installConf(file, 0o644);
-const skelBashrc = await skelBashrcPath.readFile('utf8');
-const nextSkelBashrc = setMarkedBlock(skelBashrc, loaderName, loader);
-if (nextSkelBashrc !== skelBashrc) await skelBashrcPath.replaceFile(nextSkelBashrc);
+await updateTextFile(skelBashrcPath, (skelBashrc) => setMarkedBlock(skelBashrc, loaderName, loader));
 for (const { home, name } of await listLoginUsers()) {
     const bashrcPath = home.join('.bashrc');
     const bashrc = await bashrcPath.readFileIfExists('utf8') ?? '';
@@ -70,7 +69,12 @@ for (const { home, name } of await listLoginUsers()) {
         continue;
     }
 
-    if (!await confirmUnlessYes(options.yes, `Write the /etc/bashrc.d loader to ${bashrcPath.value}?`)) {
+    if (
+        !await confirm({
+            message: `Write the /etc/bashrc.d loader to ${bashrcPath.value}?`,
+            yes: options.yes,
+        })
+    ) {
         logger.info(`${name}: skipped.`);
         continue;
     }

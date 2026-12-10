@@ -1,8 +1,12 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/permissions.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { execaParsed } from '@kikiutils/scripts-kit/exec';
-import { listLoginUsers } from '@kikiutils/scripts-kit/linux/users';
+import { runParsed } from '@kikiutils/scripts-kit/exec';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
+import {
+    getGroupEntry,
+    listLoginUsers,
+} from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -33,32 +37,31 @@ function withoutOtherAccess(mode: string) {
 assertRoot();
 logger.info('Setting the mode of new home directories...');
 // useradd reads HOME_MODE, and falls back to its UMASK, 022 when that is missing too.
-const loginDefs = await loginDefsPath.readFile('utf8');
-const homeModeLine = lastLoginDefsValue(loginDefs, 'HOME_MODE');
-let nextLoginDefs = loginDefs;
-if (homeModeLine) {
-    if (hasOtherAccess(homeModeLine[1]!)) nextLoginDefs = `${loginDefs.slice(0, homeModeLine.index)}HOME_MODE\t${withoutOtherAccess(homeModeLine[1]!)}${loginDefs.slice(homeModeLine.index + homeModeLine[0].length)}`;
-} else {
-    const umask = Number.parseInt(lastLoginDefsValue(loginDefs, 'UMASK')?.[1] ?? '022', 8);
-    const umaskMode = (0o777 & ~umask).toString(8);
-    if (hasOtherAccess(umaskMode)) nextLoginDefs = `${loginDefs.replace(/\n?$/, '\n')}HOME_MODE\t${withoutOtherAccess(umaskMode)}\n`;
-}
+await updateTextFile(
+    loginDefsPath,
+    (loginDefs) => {
+        const homeModeLine = lastLoginDefsValue(loginDefs, 'HOME_MODE');
+        if (homeModeLine) {
+            if (!hasOtherAccess(homeModeLine[1]!)) return loginDefs;
+            return `${loginDefs.slice(0, homeModeLine.index)}HOME_MODE\t${withoutOtherAccess(homeModeLine[1]!)}${loginDefs.slice(homeModeLine.index + homeModeLine[0].length)}`;
+        }
 
-if (nextLoginDefs !== loginDefs) await loginDefsPath.replaceFile(nextLoginDefs);
+        const umask = Number.parseInt(lastLoginDefsValue(loginDefs, 'UMASK')?.[1] ?? '022', 8);
+        const umaskMode = (0o777 & ~umask).toString(8);
+        return hasOtherAccess(umaskMode) ? `${loginDefs.replace(/\n?$/, '\n')}HOME_MODE\t${withoutOtherAccess(umaskMode)}\n` : loginDefs;
+    },
+);
 
 // adduser's own defaults, used while the line is commented out, give other users no access.
-const adduserConf = await adduserConfPath.readFile('utf8');
-const nextAdduserConf = adduserConf.replaceAll(/^[\t ]*DIR_MODE[\t ]*=[\t ]*(["']?)(\d+)\1[\t ]*$/gm, (line, _quote: string, mode: string) => hasOtherAccess(mode) ? `DIR_MODE=${withoutOtherAccess(mode)}` : line);
-if (nextAdduserConf !== adduserConf) await adduserConfPath.replaceFile(nextAdduserConf);
+await updateTextFile(adduserConfPath, (adduserConf) => adduserConf.replaceAll(/^[\t ]*DIR_MODE[\t ]*=[\t ]*(["']?)(\d+)\1[\t ]*$/gm, (line, _quote: string, mode: string) => hasOtherAccess(mode) ? `DIR_MODE=${withoutOtherAccess(mode)}` : line));
 
 const suPam = await suPamPath.readFile('utf8');
 // A deny line, as in the stock example, limits other groups instead.
 const suRestricted = /^[\t ]*auth[\t ]+required[\t ]+pam_wheel\.so(?!.*\sdeny\b)/m.test(suPam);
-const { stdout: sudoGroup } = await execaParsed({ reject: false })`getent group sudo`;
-const sudoMembers = sudoGroup.split(':')[3]?.trim();
+const hasSudoMembers = !!(await getGroupEntry('sudo'))?.members.length;
 // A host administered only through su, as Debian sets it up when the installer is given a root password, would lose root.
-if (!suRestricted && !sudoMembers) logger.warn('The sudo group has no members, so su is left open; add an administrator to it and run this again.');
-if (!suRestricted && sudoMembers) {
+if (!suRestricted && !hasSudoMembers) logger.warn('The sudo group has no members, so su is left open; add an administrator to it and run this again.');
+if (!suRestricted && hasSudoMembers) {
     logger.info('Limiting su to the sudo group...');
     // After pam_rootok, so root still switches without a password.
     const restricted = suPam.replace(/^auth\s+sufficient\s+pam_rootok\.so.*$/m, (line) => `${line}\n${suRestriction}`);
@@ -77,7 +80,7 @@ for (const { home, name } of await listLoginUsers()) {
 }
 
 // Container storage is skipped: its directories belong to the containers, and host users cannot reach them through the root-only parent.
-const { stdout: unstickyDirs } = await execaParsed({ reject: false })`find / -xdev ( -path /var/lib/containers -o -path /var/lib/docker ) -prune -o -type d -perm -0002 ! -perm -1000 -print`;
+const { stdout: unstickyDirs } = await runParsed({ reject: false })`find / -xdev ( -path /var/lib/containers -o -path /var/lib/docker ) -prune -o -type d -perm -0002 ! -perm -1000 -print`;
 if (unstickyDirs.trim()) logger.warn(`World-writable directories on the root file system without the sticky bit, where any user who can reach them can delete others' files:\n${unstickyDirs.trim()}`);
 await markApplied();
-logger.success(`Permissions tightened: new home directories closed to other users, ${suRestricted || sudoMembers ? 'su limited to the sudo group, ' : ''}core dumps off.`);
+logger.success(`Permissions tightened: new home directories closed to other users, ${suRestricted || hasSudoMembers ? 'su limited to the sudo group, ' : ''}core dumps off.`);

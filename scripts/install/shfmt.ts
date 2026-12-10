@@ -5,7 +5,7 @@ import {
     downloadGithubReleaseAsset,
     fetchLatestGithubRelease,
 } from '@kikiutils/scripts-kit/download';
-import { getDebianArch } from '@kikiutils/scripts-kit/linux/system';
+import { getArch } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { execa } from 'execa';
@@ -18,7 +18,7 @@ const binPath = paths.system.localBin.join('shfmt');
 new Command().description('Installs the latest shfmt release to /usr/local/bin.').parse();
 
 assertRoot();
-const arch = getDebianArch();
+const arch = getArch('debian');
 logger.info('Resolving the latest shfmt release...');
 const release = await fetchLatestGithubRelease('mvdan/sh', /^v\d+\.\d+\.\d+$/);
 logger.info(`Downloading shfmt ${release.tag_name} for Linux ${arch}...`);

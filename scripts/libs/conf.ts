@@ -1,5 +1,4 @@
-import { Buffer } from 'node:buffer';
-
+import { writeFileIfChanged } from '@kikiutils/scripts-kit/files';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
@@ -11,12 +10,10 @@ export async function installConf(path: string, mode: number) {
     return await installFile(new Path('/', path), await paths.repo.conf.join(path).readFile(), mode);
 }
 
-/** An identical root-owned file with the mode is left untouched, so its mtime still tells when the content last changed. */
+/** An identical file with the mode, owned by root as the scripts run, is left untouched, so its mtime still tells when the content last changed. */
 export async function installFile(target: Path, data: Uint8Array, mode: number) {
-    const stat = await target.lstat({ throwIfNoEntry: false });
-    if (stat?.isFile() && stat.uid === 0 && stat.gid === 0 && (stat.mode & 0o7777) === mode && Buffer.compare(await target.readFile(), data) === 0) return target;
     await target.parent.makeDirectory(0o755);
-    await target.replaceFile(data, mode);
+    await writeFileIfChanged(target, data, mode);
     return target;
 }
 

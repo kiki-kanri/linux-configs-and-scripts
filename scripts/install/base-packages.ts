@@ -2,12 +2,16 @@
 
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
-import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
-import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
+import {
+    installPackages,
+    listInstalledPackages,
+    purgePackages,
+    updateAptIndex,
+} from '@kikiutils/scripts-kit/linux/apt';
 import {
     isProxmox,
     readSupportedOsRelease,
-} from '@kikiutils/scripts-kit/linux/system';
+} from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
@@ -84,17 +88,24 @@ if (options.initialSetup) {
 }
 
 logger.info('Installing base packages...');
-await run`apt-get install -y --no-install-recommends ${basePackages} ${release === 'debian:13' ? [] : ['software-properties-common']}`;
+await installPackages([
+    ...basePackages,
+    ...release === 'debian:13' ? [] : ['software-properties-common'],
+]);
+
 // Some minimal images, such as LXD's Debian ones, come without any, and the clock then drifts.
 const installed = await listInstalledPackages();
 if (!timeSyncPackages.some((name) => installed.has(name))) {
     logger.info('Installing systemd-timesyncd: no time synchronization is installed...');
-    await run`apt-get install -y --no-install-recommends systemd-timesyncd`;
+    await installPackages(['systemd-timesyncd']);
 }
 
 if (options.initialSetup) {
-    logger.info('Removing open-vm-tools and unused dependencies...');
-    await run`apt-get remove -y --auto-remove --purge open-vm-tools`;
+    // purgePackages needs the package to be known to dpkg.
+    if ((await listInstalledPackages({ includePartial: true })).has('open-vm-tools')) {
+        logger.info('Removing open-vm-tools and unused dependencies...');
+        await purgePackages(['open-vm-tools'], { autoremove: true });
+    }
 }
 
 await markApplied();

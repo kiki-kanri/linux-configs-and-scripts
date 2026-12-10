@@ -1,7 +1,7 @@
 // Usage: sudo scripts/kit/run.sh scripts/tuning/network.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
+import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 

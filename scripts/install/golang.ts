@@ -1,17 +1,19 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/golang.ts [--yes]
 
 import { Command } from '@commander-js/extra-typings';
-import { downloadVerified } from '@kikiutils/scripts-kit/download';
-import { getDebianArch } from '@kikiutils/scripts-kit/linux/system';
+import {
+    downloadVerified,
+    httpGet,
+} from '@kikiutils/scripts-kit/download';
+import { replaceDirectoryFromArchive } from '@kikiutils/scripts-kit/files';
+import { getArch } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
-    assertCanConfirm,
-    confirmUnlessYes,
+    assertInteractive,
+    confirm,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
-import axios from 'axios';
-import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
@@ -37,36 +39,34 @@ const options = new Command()
     .opts();
 
 assertRoot();
-const arch = getDebianArch();
+const arch = getArch('debian');
 await installConf('etc/profile.d/golang.sh', 0o644);
 logger.info('Resolving the latest Go release...');
 // Stable releases, newest first.
-const [release] = (await axios.get<GoRelease[]>('https://go.dev/dl/?mode=json')).data;
+const [release] = await httpGet<GoRelease[]>('https://go.dev/dl/?mode=json', 'fetch the Go release list');
 const file = release?.files.find((file) => file.kind === 'archive' && file.os === 'linux' && file.arch === arch);
 if (!release || !file) throw new Error(`go.dev lists no Linux ${arch} archive for the latest release.`);
 
 const versionPath = installDir.join('VERSION');
 const installed = (await versionPath.readFileIfExists('utf8'))?.split('\n')[0];
-if (installed && installed !== release.version) assertCanConfirm(options.yes, `update ${installed} to ${release.version}`);
+if (installed && installed !== release.version) assertInteractive(`pass --yes to update ${installed} to ${release.version}`, options.yes);
 if (installed === release.version) {
     logger.success(`${installed} is already the latest.`);
-} else if (installed && !await confirmUnlessYes(options.yes, `Update ${installed} to ${release.version}?`, true)) {
+} else if (
+    installed
+    && !await confirm({
+        default: true,
+        message: `Update ${installed} to ${release.version}?`,
+        yes: options.yes,
+    })
+) {
     logger.info(`Kept ${installed}.`);
 } else {
     logger.info(`Downloading ${release.version} for Linux ${arch}...`);
     // The checksum comes from go.dev, the archive from the download host it redirects to.
     const archive = await downloadVerified(`https://go.dev/dl/${file.filename}`, file.sha256, file.filename);
 
-    // Extracted next to the install directory so the swap is a rename on one file system.
-    {
-        await using stagingDir = await Path.mkdtempDisposable(`${installDir.value}.tmp-`);
-        const archivePath = stagingDir.join(file.filename);
-        await archivePath.writeFile(archive);
-        await execa`tar -xf ${archivePath.value} -C ${stagingDir.value} --no-same-owner`;
-        // Not unpacked over the old tree: files a release dropped would stay and break the toolchain.
-        await installDir.remove();
-        await stagingDir.join('go').rename(installDir);
-    }
+    await replaceDirectoryFromArchive(installDir, archive, file.filename, async (extractedDir) => extractedDir.join('go'));
 
     for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join('bin', binary));
     logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);

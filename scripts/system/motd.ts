@@ -5,7 +5,8 @@ import { run } from '@kikiutils/scripts-kit/exec';
 import {
     isPackageInstalled,
     isPackageOwnedPath,
-} from '@kikiutils/scripts-kit/linux/dpkg';
+    setDebconfSelections,
+} from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -32,7 +33,7 @@ await installConf('etc/update-motd.d/9999-cat', 0o755);
 
 if (await isPackageInstalled('landscape-common')) {
     // An upgrade recreates the login link from debconf even if the link was removed by hand.
-    await execa({ input: 'landscape-common landscape-common/sysinfo select Do not display sysinfo on login\n' })`debconf-set-selections`;
+    await setDebconfSelections('landscape-common landscape-common/sysinfo select Do not display sysinfo on login\n');
     const motdLink = motdDir.join('50-landscape-sysinfo');
     const profileLink = new Path('/etc/profile.d/50-landscape-sysinfo.sh');
     if (await motdLink.lstat({ throwIfNoEntry: false }) || await profileLink.lstat({ throwIfNoEntry: false })) {
@@ -44,7 +45,7 @@ if (await isPackageInstalled('landscape-common')) {
 for (const name of (await motdDir.readdir()).sort()) {
     const script = motdDir.join(name);
     // Other scripts no package owns are the administrator's.
-    if (keep.has(name) || (!imageScripts.has(name) && !await isPackageOwnedPath(script.value))) continue;
+    if (keep.has(name) || (!imageScripts.has(name) && !await isPackageOwnedPath(script))) continue;
     if ((await execa({ reject: false })`dpkg-statoverride --list ${script.value}`).exitCode === 0) continue;
 
     logger.info(`Disabling ${script.value}...`);

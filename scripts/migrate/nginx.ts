@@ -1,12 +1,14 @@
 // Usage: sudo scripts/kit/run.sh scripts/migrate/nginx.ts
 
-import type { Stats } from 'node:fs';
-
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runParsed,
 } from '@kikiutils/scripts-kit/exec';
+import {
+    backupFiles,
+    updateTextFile,
+} from '@kikiutils/scripts-kit/files';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -51,65 +53,38 @@ const apparmorLocalPath = new Path('/etc/apparmor.d/local/usr.sbin.nginx');
 // Installed for the GeoIP modules. Marked automatic rather than purged: something else may still depend on it.
 const maxmindPackage = 'libmaxminddb0';
 
-interface Saved {
-    data: Uint8Array;
-    stat: Stats;
-}
-
-async function listSiteFiles() {
+/** Only the sites the migration edits: a rollback rewrites what it backed up, which would break hard links and drop later edits of the others. */
+async function listSitesToEdit() {
     if (!await domainsDir.exists()) return [];
-    return (await domainsDir.readdir({
+    const sites: Path[] = [];
+    for (const entry of await domainsDir.readdir({
         recursive: true,
         withFileTypes: true,
-    })).filter((entry) => entry.isFile()).map((entry) => new Path(entry.parentPath, entry.name));
+    })) {
+        const path = new Path(entry.parentPath, entry.name);
+        if (entry.isFile() && (await path.readFile('utf8')).search(websocketInclude) !== -1) sites.push(path);
+    }
+
+    return sites;
 }
 
 async function migrateConf() {
-    const previous = new Map<string, Saved | undefined>();
-
-    async function save(path: Path) {
-        if (previous.has(path.value)) return;
-        const stat = await path.lstat({ throwIfNoEntry: false });
-        previous.set(
-            path.value,
-            stat
-                ? {
-                    data: await path.readFile(),
-                    stat,
-                }
-                : undefined,
-        );
-    }
-
-    async function strip(path: Path, pattern: RegExp) {
-        const content = await path.readFile('utf8');
-        const stripped = content.replaceAll(pattern, '');
-        if (stripped === content) return;
-        await save(path);
-        await writeAs(path, stripped, await path.lstat());
-    }
+    const sitePaths = await listSitesToEdit();
+    const restore = await backupFiles([
+        ...replacements.map((conf) => new Path('/', conf)),
+        mainPath,
+        ...sitePaths,
+        ...legacyConfPaths,
+    ]);
 
     try {
-        for (const conf of replacements) {
-            await save(new Path('/', conf));
-            await installConf(conf, 0o644);
-        }
-
-        await strip(mainPath, geoipLoad);
-        for (const path of await listSiteFiles()) await strip(path, websocketInclude);
-        for (const path of legacyConfPaths) {
-            await save(path);
-            await path.rm({ force: true });
-        }
-
+        for (const conf of replacements) await installConf(conf, 0o644);
+        await updateTextFile(mainPath, (text) => text.replaceAll(geoipLoad, ''));
+        for (const path of sitePaths) await updateTextFile(path, (text) => text.replaceAll(websocketInclude, ''));
+        for (const path of legacyConfPaths) await path.rm({ force: true });
         await run`nginx -t -q`;
     } catch (error) {
-        for (const [file, saved] of previous) {
-            const path = new Path(file);
-            if (saved) await writeAs(path, saved.data, saved.stat);
-            else await path.rm({ force: true });
-        }
-
+        await restore();
         throw new Error('The installed nginx rejects the migrated configuration; every file is back as it was. Fix what nginx names, then rerun.', { cause: error });
     }
 }
@@ -122,12 +97,6 @@ async function removeApparmorProfile() {
     if (loaded) await run`apparmor_parser --remove ${apparmorProfilePath.value}`;
     await apparmorProfilePath.rm();
     if ((await apparmorLocalPath.readFileIfExists())?.length === 0) await apparmorLocalPath.rm();
-}
-
-// Sites may belong to an administrator who edits them without root, so a rewritten or restored file keeps its owner and mode.
-async function writeAs(path: Path, data: string | Uint8Array, stat: Stats) {
-    await path.replaceFile(data, stat.mode & 0o7777);
-    await path.chown(stat.uid, stat.gid);
 }
 
 assertRoot();
@@ -145,7 +114,7 @@ for (const name of await new Path('/etc').readdir()) {
     if (/^nginx\.bak(?:\.\d{14})?$/.test(name)) await new Path('/etc', name).remove();
 }
 
-if ((await execaParsed({ reject: false })`apt-mark showmanual ${maxmindPackage}`).stdout.trim() === maxmindPackage) {
+if ((await runParsed({ reject: false })`apt-mark showmanual ${maxmindPackage}`).stdout.trim() === maxmindPackage) {
     await run`apt-mark auto ${maxmindPackage}`;
 }
 

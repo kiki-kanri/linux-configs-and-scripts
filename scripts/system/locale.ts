@@ -2,10 +2,11 @@
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
+import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -23,22 +24,25 @@ assertRoot();
 if (!await isPackageInstalled('locales')) throw new Error('The locales package is missing; run scripts/install/base-packages.ts first.');
 
 // A prebuilt locale can already be available without being selected for the next package rebuild.
-const config = await localeGenPath.readFile('utf8');
-const lines = config.split('\n');
-if (lines.at(-1) === '') lines.pop();
+await updateTextFile(
+    localeGenPath,
+    (config) => {
+        const lines = config.split('\n');
+        if (lines.at(-1) === '') lines.pop();
 
-const normalized = lines.map((line) => line.trim().replaceAll(/[ \t]+/g, ' '));
-let index = normalized.indexOf(localeGenEntry);
-if (index === -1) index = normalized.findIndex((line) => line.replace(/^# */, '') === localeGenEntry);
-if (index === -1) lines.push(localeGenEntry);
-else lines[index] = localeGenEntry;
+        const normalized = lines.map((line) => line.trim().replaceAll(/[ \t]+/g, ' '));
+        let index = normalized.indexOf(localeGenEntry);
+        if (index === -1) index = normalized.findIndex((line) => line.replace(/^# */, '') === localeGenEntry);
+        if (index === -1) lines.push(localeGenEntry);
+        else lines[index] = localeGenEntry;
 
-// Debian's locale-gen reads newline-terminated records.
-const updated = `${lines.join('\n')}\n`;
-if (updated !== config) await localeGenPath.replaceFile(updated);
+        // Debian's locale-gen reads newline-terminated records.
+        return `${lines.join('\n')}\n`;
+    },
+);
 
 // locale -a prints normalized names such as en_US.utf8.
-const { stdout: available } = await execaParsed`locale -a`;
+const { stdout: available } = await runParsed`locale -a`;
 if (!available.split('\n').includes(locale.replace('UTF-8', 'utf8'))) {
     logger.info(`Generating ${locale}...`);
     await run`locale-gen --keep-existing`;

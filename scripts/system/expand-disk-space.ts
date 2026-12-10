@@ -2,11 +2,10 @@
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
-import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
+import { installMissingPackages } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -40,10 +39,7 @@ async function growDevice(device: BlockDevice) {
         const rescanPath = sysPath.join('device/rescan');
         if (await rescanPath.exists()) await rescanPath.writeFile('1');
     } else if (device.type === 'part') {
-        if (!await isPackageInstalled('cloud-guest-utils')) {
-            await updateAptIndex();
-            await run`apt-get install -y cloud-guest-utils`;
-        }
+        await installMissingPackages(['cloud-guest-utils'], { recommends: true });
 
         const number = (await sysPath.join('partition').readFile('utf8')).trim();
         const result = await execa({
@@ -56,8 +52,8 @@ async function growDevice(device: BlockDevice) {
         logger.info(result.all.trim());
     } else if (device.type === 'lvm') {
         for (const parent of device.children ?? []) await run`pvresize ${parent.name}`;
-        const volumeGroup = (await execaParsed`lvs --noheadings --options vg_name ${device.name}`).stdout.trim();
-        const freeExtents = (await execaParsed`vgs --noheadings --options vg_free_count ${volumeGroup}`).stdout.trim();
+        const volumeGroup = (await runParsed`lvs --noheadings --options vg_name ${device.name}`).stdout.trim();
+        const freeExtents = (await runParsed`vgs --noheadings --options vg_free_count ${volumeGroup}`).stdout.trim();
 
         // lvextend fails when there is nothing to add.
         if (freeExtents !== '0') await run`lvextend --extents +100%FREE ${device.name}`;
@@ -69,7 +65,7 @@ async function growDevice(device: BlockDevice) {
 /** The mount on top when several are stacked on the mount point: findmnt lists that one last. */
 async function readMount(columns: string) {
     // --nofsroot: without it Btrfs appends the subvolume to the source.
-    const { stdout } = await execaParsed`findmnt --bytes --noheadings --nofsroot --output ${columns} ${mountPoint}`;
+    const { stdout } = await runParsed`findmnt --bytes --noheadings --nofsroot --output ${columns} ${mountPoint}`;
     const lines = stdout.split('\n');
 
     return lines.at(-1)!.trim().split(/\s+/);
@@ -95,7 +91,7 @@ const growFilesystem = {
 if (!growFilesystem) throw new Error(`${mountPoint} is ${fsType}, which this script does not grow; grow it by hand.`);
 
 const sizeBefore = await readSize();
-const { stdout: devicesJson } = await execaParsed`lsblk --inverse --json --output NAME,KNAME,TYPE --paths ${source}`;
+const { stdout: devicesJson } = await runParsed`lsblk --inverse --json --output NAME,KNAME,TYPE --paths ${source}`;
 const { blockdevices } = JSON.parse(devicesJson) as { blockdevices: BlockDevice[] };
 
 await growDevice(blockdevices[0]!);

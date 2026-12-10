@@ -5,7 +5,11 @@ import {
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
-import { isUnitActive } from '@kikiutils/scripts-kit/linux/system';
+import {
+    backupFiles,
+    writeFileIfChanged,
+} from '@kikiutils/scripts-kit/files';
+import { isUnitActive } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -41,10 +45,6 @@ async function restartSshd(usesSocket: boolean) {
     await run`systemctl restart ssh.socket ssh.service`;
 }
 
-function validateChoice(choices: string[]) {
-    return (value: string) => choices.includes(value) ? undefined : `Expected one of: ${choices.join(', ')}.`;
-}
-
 function validatePort(value: string) {
     return /^[1-9]\d*$/.test(value) && Number(value) <= 65535 ? undefined : 'Expected a port from 1 to 65535.';
 }
@@ -67,18 +67,18 @@ const port = await resolveValue({
 
 const rootLogin = await resolveValue({
     default: currentRootLogin,
-    message: `Root login (${rootLoginModes.join(', ')})`,
-    validate: validateChoice(rootLoginModes),
+    choices: rootLoginModes,
+    message: 'Root login',
     value: options.permitRootLogin,
 });
 
 const passwordAuthentication = await resolveValue({
     default: current.get('passwordauthentication')![0]!,
-    message: 'Password authentication (yes, no)',
-    validate: validateChoice([
+    choices: [
         'yes',
         'no',
-    ]),
+    ],
+    message: 'Password authentication',
     value: options.passwordAuthentication,
 });
 
@@ -99,13 +99,9 @@ PrintMotd no
 AcceptEnv LANG LC_* COLORTERM NO_COLOR
 `;
 
-const previousDropIn = await dropInPath.readFileIfExists('utf8');
-if (previousDropIn === dropIn) {
-    logger.info(`${dropInPath.value} is up to date.`);
-} else {
-    logger.info(`Writing ${dropInPath.value}...`);
-    await dropInPath.replaceFile(dropIn, 0o644);
-}
+const restoreDropIn = await backupFiles([dropInPath]);
+const dropInChanged = await writeFileIfChanged(dropInPath, dropIn, 0o644);
+logger.info(dropInChanged ? `Wrote ${dropInPath.value}.` : `${dropInPath.value} is up to date.`);
 
 let restartAttempted = false;
 try {
@@ -125,10 +121,9 @@ try {
     restartAttempted = true;
     await restartSshd(usesSocket);
 } catch (error) {
-    if (previousDropIn !== dropIn) {
+    if (dropInChanged) {
         logger.warn(`Restoring the previous ${dropInPath.value}...`);
-        if (previousDropIn === undefined) await dropInPath.rm();
-        else await dropInPath.replaceFile(previousDropIn, 0o644);
+        await restoreDropIn();
 
         // A restart that failed, for one because something else holds the port, leaves sshd not listening at all.
         if (restartAttempted) await restartSshd(usesSocket);

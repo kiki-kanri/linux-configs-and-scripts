@@ -1,15 +1,15 @@
 import { availableParallelism } from 'node:os';
 
 import { downloadVerified } from '@kikiutils/scripts-kit/download';
+import { extractTar } from '@kikiutils/scripts-kit/files';
 import {
-    execaParsed,
-    run,
-} from '@kikiutils/scripts-kit/exec';
-import {
-    configureAptRepository,
+    installPackages,
+    listInstalledPackages,
+    purgePackages,
     removeAptRepository,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
+import { configureLlvmRepository } from '@kikiutils/scripts-kit/linux/llvm';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -27,7 +27,6 @@ import {
 const cacheDir = new Path('/var/cache/linux-configs/nginx');
 const buildDir = cacheDir.join('build');
 const llvmBinDir = new Path(`/usr/lib/llvm-${llvmMajor}/bin`);
-const llvmRepositoryName = 'linux-configs-llvm';
 const jobs = availableParallelism();
 const compileFlags = nginxCompileFlags.join(' ');
 const linkFlags = [
@@ -76,36 +75,30 @@ async function buildBrotli() {
 /**
  * Builds nginx with its libraries and returns the stripped binary and the directory of the configuration files the source ships. Both are in the returned build directory, which the caller removes when done with them.
  */
-export async function buildNginx(versionCodename: string) {
+export async function buildNginx() {
     logger.info('Installing the build tools...');
     await updateAptIndex();
     // Kept afterwards: small, and ccache is what makes the next build fast.
-    await run`apt-get install -y --no-install-recommends ccache make perl`;
-    // An administrator's own apt.llvm.org source stays the only one: a second one with another key fails apt-get update.
-    const addsRepository = !/Candidate: \d/.test((await execaParsed`apt-cache policy clang-${llvmMajor}`).stdout);
+    await installPackages([
+        'ccache',
+        'make',
+        'perl',
+    ]);
 
+    const llvm = await configureLlvmRepository(llvmMajor);
     let installedByBuild: string[] = [];
     try {
-        if (addsRepository) {
-            await configureAptRepository({
-                architecture: 'amd64',
-                components: 'main',
-                keyChecksum: '8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d',
-                keyUrl: 'https://apt.llvm.org/llvm-snapshot.gpg.key',
-                name: llvmRepositoryName,
-                suite: `llvm-toolchain-${versionCodename}-${llvmMajor}`,
-                uri: `https://apt.llvm.org/${versionCodename}/`,
-            });
-
-            await updateAptIndex();
-        }
-
-        // Compared right around the installation: a difference taken over the whole build would also hold what an unattended upgrade installed meanwhile, and purge it.
-        const installedBefore = await listPresentPackages();
+        // Compared right around the installation: a difference taken over the whole build would also hold what an unattended upgrade installed meanwhile, and purge it. Packages a failed installation left unpacked or half-configured count too, so they are purged as well.
+        const installedBefore = await listInstalledPackages({ includePartial: true });
         try {
-            await run`apt-get install -y --no-install-recommends clang-${llvmMajor} lld-${llvmMajor} llvm-${llvmMajor} libc6-dev`;
+            await installPackages([
+                `clang-${llvmMajor}`,
+                `lld-${llvmMajor}`,
+                `llvm-${llvmMajor}`,
+                'libc6-dev',
+            ]);
         } finally {
-            installedByBuild = [...(await listPresentPackages()).difference(installedBefore)];
+            installedByBuild = [...(await listInstalledPackages({ includePartial: true })).difference(installedBefore)];
         }
 
         await buildDir.remove();
@@ -144,10 +137,10 @@ export async function buildNginx(versionCodename: string) {
         try {
             if (installedByBuild.length > 0) {
                 logger.info('Removing the build-only packages...');
-                await run`apt-get remove --purge -y ${installedByBuild}`;
+                await purgePackages(installedByBuild);
             }
         } finally {
-            if (addsRepository) await removeAptRepository(llvmRepositoryName);
+            if (llvm.added) await removeAptRepository(llvm.name);
         }
     }
 }
@@ -155,14 +148,8 @@ export async function buildNginx(versionCodename: string) {
 async function fetchSources() {
     for (const [name, source] of objectEntries(nginxSources)) {
         const archive = await downloadVerified(source.url, source.sha256, name);
-        await execa({ input: archive })`tar --extract --gzip --directory ${buildDir.value}`;
+        await extractTar(archive, new Path(new URL(source.url).pathname).basename(), buildDir);
     }
-}
-
-/** Any state with files on disk, so packages an interrupted installation left unpacked or half-configured are purged too. */
-async function listPresentPackages() {
-    const { stdout } = await execaParsed`dpkg-query --show --showformat ${`\${binary:Package}\t\${db:Status-Status}\n`}`;
-    return new Set(stdout.split('\n').filter((line) => !/\t(?:config-files|not-installed)$/.test(line)).map((line) => line.split('\t')[0]!));
 }
 
 function sourceDir(name: keyof typeof nginxSources) {

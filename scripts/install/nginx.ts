@@ -3,11 +3,12 @@
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import {
-    getDebianArch,
+    getArch,
     readSupportedOsRelease,
-} from '@kikiutils/scripts-kit/linux/system';
+} from '@kikiutils/scripts-kit/linux/os';
+import { getPasswdEntry } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { confirmUnlessYes } from '@kikiutils/scripts-kit/prompt';
+import { confirm } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -34,19 +35,17 @@ const previousBinaryPath = paths.nginx.bin.withName('nginx.old');
 new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
 
 assertRoot();
-const osRelease = await readSupportedOsRelease();
-if (getDebianArch() !== 'amd64') throw new Error('Only x86-64 is supported: the build flags are not verified on other architectures.');
-// apt.llvm.org has no repository for Ubuntu 26.10 yet, and the packages for 26.04 install on it. They are only there for the build, so one that stops installing fails the run before anything of the running nginx is touched.
-const llvmCodename = osRelease.release === 'ubuntu:26.10' ? 'resolute' : osRelease.versionCodename;
+await readSupportedOsRelease();
+if (getArch('debian') !== 'amd64') throw new Error('Only x86-64 is supported: the build flags are not verified on other architectures.');
 
 const {
     binary,
     buildDir,
     confDir,
-} = await buildNginx(llvmCodename);
+} = await buildNginx();
 
 logger.info('Installing nginx...');
-if ((await execa({ reject: false })`id --user nginx`).failed) {
+if (!await getPasswdEntry('nginx')) {
     await run`useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin nginx`;
 }
 
@@ -120,7 +119,13 @@ if (Bun.which('ufw')) {
     if (missingRules.length > 0) {
         const commands = missingRules.map(({ comment, rule }) => `ufw allow ${rule} comment ${comment}`).join('; ');
         // Some hosts run nginx without serving the internet.
-        if (process.stdin.isTTY && await confirmUnlessYes(undefined, `Allow the web ports in UFW (${commands})?`, true)) {
+        if (
+            process.stdin.isTTY
+            && await confirm({
+                default: true,
+                message: `Allow the web ports in UFW (${commands})?`,
+            })
+        ) {
             for (const { comment, rule } of missingRules) await run`ufw allow ${rule} comment ${comment}`;
         } else {
             logger.info(`UFW is left alone; allow the web ports with: ${commands}`);

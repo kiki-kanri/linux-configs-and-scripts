@@ -1,7 +1,10 @@
 import { X509Certificate } from 'node:crypto';
 
-import { execaParsed } from '@kikiutils/scripts-kit/exec';
-import { isUnitActive } from '@kikiutils/scripts-kit/linux/system';
+import { runParsed } from '@kikiutils/scripts-kit/exec';
+import {
+    isUnitActive,
+    listUnits,
+} from '@kikiutils/scripts-kit/linux/systemd';
 
 import * as paths from '../../constants/paths';
 
@@ -32,7 +35,7 @@ async function checkCertificates() {
         else results.push(ok(`The certificate for ${domain} is valid for ${daysLeft} more days.`));
     }
 
-    if (results.length > 0 && !(await execaParsed({ reject: false })`crontab -l`).stdout.includes('acme.sh')) {
+    if (results.length > 0 && !(await runParsed({ reject: false })`crontab -l`).stdout.includes('acme.sh')) {
         results.push(warn('root has no acme.sh cron job, so certificates are not renewed; rerun scripts/install/acme.ts.'));
     }
 
@@ -42,7 +45,7 @@ async function checkCertificates() {
 async function checkFail2ban(nginxInstalled: boolean) {
     if (!Bun.which('fail2ban-client')) return [];
     if (!await isUnitActive('fail2ban.service')) return [warn('Fail2Ban is installed but not running; see journalctl -u fail2ban.')];
-    const { stdout } = await execaParsed`fail2ban-client status`;
+    const { stdout } = await runParsed`fail2ban-client status`;
     const jails = /Jail list:\s*(.*)/.exec(stdout)?.[1]?.split(/,\s*/) ?? [];
     const expected = [
         'recidive',
@@ -61,7 +64,7 @@ async function checkFail2ban(nginxInstalled: boolean) {
 }
 
 async function checkNginx() {
-    const { failed, stderr } = await execaParsed({ reject: false })`${paths.nginx.bin.value} -t -q`;
+    const { failed, stderr } = await runParsed({ reject: false })`${paths.nginx.bin.value} -t -q`;
     if (failed) return [fail(`nginx rejects its configuration, so the next reload or restart fails: ${stderr}`)];
     if (!await isUnitActive('nginx.service')) return [warn('nginx is installed but not running; see journalctl -u nginx.')];
     return [ok('nginx runs and accepts its configuration.')];
@@ -69,8 +72,7 @@ async function checkNginx() {
 
 export async function checkServices() {
     const results: CheckResult[] = [];
-    const { stdout: failedUnits } = await execaParsed`systemctl --failed --plain --no-legend --no-pager`;
-    const units = failedUnits.split('\n').filter(Boolean).map((line) => line.split(/\s+/)[0]!);
+    const units = (await listUnits({ failed: true })).map(({ name }) => name);
     if (units.length > 0) results.push(warn(`Failed units: ${units.join(', ')}; see systemctl status <unit>.`));
     else results.push(ok('No failed units.'));
 

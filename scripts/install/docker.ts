@@ -4,13 +4,14 @@ import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import {
     configureAptRepository,
+    installPackages,
+    isPackageInstalled,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
-import { isPackageInstalled } from '@kikiutils/scripts-kit/linux/dpkg';
 import {
-    getDebianArch,
+    applySysctl,
     readSupportedOsRelease,
-} from '@kikiutils/scripts-kit/linux/system';
+} from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -18,7 +19,6 @@ import { isEqual } from 'es-toolkit';
 import { execa } from 'execa';
 
 import { dockerAddressPool } from '../constants/docker';
-import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { markApplied } from '../libs/state';
 
@@ -41,7 +41,6 @@ const options = new Command()
     .opts();
 
 assertRoot();
-const arch = getDebianArch();
 const osRelease = await readSupportedOsRelease();
 if (await isPackageInstalled('docker-ce') && !options.reinstall) {
     const { stdout } = await execa`docker --version`;
@@ -50,7 +49,6 @@ if (await isPackageInstalled('docker-ce') && !options.reinstall) {
     // Not get.docker.com: Docker documents it as unsuitable for production.
     logger.info('Configuring the Docker repository...');
     await configureAptRepository({
-        architecture: arch,
         components: 'stable',
         keyChecksum: '1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570',
         keyUrl: `https://download.docker.com/linux/${osRelease.id}/gpg`,
@@ -61,13 +59,24 @@ if (await isPackageInstalled('docker-ce') && !options.reinstall) {
 
     logger.info('Installing Docker...');
     await updateAptIndex();
-    await run`apt-get install -y ${options.reinstall ? ['--reinstall'] : []}
-        containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin`;
+    await installPackages(
+        [
+            'containerd.io',
+            'docker-buildx-plugin',
+            'docker-ce',
+            'docker-ce-cli',
+            'docker-compose-plugin',
+        ],
+        {
+            recommends: true,
+            reinstall: options.reinstall,
+        },
+    );
 }
 
 logger.info('Keeping IPv4 forwarding enabled for Docker...');
 const forwardingConfigPath = await installConf('etc/sysctl.d/99-zz-docker.conf', 0o644);
-await run`${paths.system.systemdSysctl.value} --strict ${forwardingConfigPath.value}`;
+await applySysctl(forwardingConfigPath);
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
 const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });

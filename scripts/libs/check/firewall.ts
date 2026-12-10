@@ -1,8 +1,6 @@
-import { execaParsed } from '@kikiutils/scripts-kit/exec';
-import {
-    isProxmoxFirewallEnabled,
-    isUnitActive,
-} from '@kikiutils/scripts-kit/linux/system';
+import { runParsed } from '@kikiutils/scripts-kit/exec';
+import { isProxmoxFirewallEnabled } from '@kikiutils/scripts-kit/linux/os';
+import { isUnitActive } from '@kikiutils/scripts-kit/linux/systemd';
 import ipaddr from 'ipaddr.js';
 
 import { ufwDockerSubnets } from '../../constants/docker';
@@ -40,7 +38,7 @@ const dhcpClientPorts = new Set([
 
 async function checkDocker(rules: UfwRule[]) {
     const results: CheckResult[] = [];
-    const { stdout: containers } = await execaParsed`docker ps --format ${'{{.Names}}\t{{.Ports}}'}`;
+    const { stdout: containers } = await runParsed`docker ps --format ${'{{.Names}}\t{{.Ports}}'}`;
     const published: string[] = [];
     for (const line of containers.split('\n').filter(Boolean)) {
         const [name, ports = ''] = line.split('\t');
@@ -133,7 +131,7 @@ function isLoopback(address: string) {
 }
 
 async function readListeners() {
-    const { stdout } = await execaParsed`ss -Htulnp`;
+    const { stdout } = await runParsed`ss -Htulnp`;
     return stdout.split('\n').filter(Boolean).map((line): Listener => {
         const [
             protocol,,,,

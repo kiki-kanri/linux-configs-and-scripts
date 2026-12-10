@@ -1,6 +1,8 @@
+import {
+    projectDir,
+    scriptsDir,
+} from '@kikiutils/scripts-kit/constants/paths';
 import { Path } from '@kikiutils/shared/classes/path';
-
-const repoDir = new Path(import.meta.dir, '..', '..', '..');
 
 export const acme = { bin: new Path('/root/.acme.sh/acme.sh') };
 
@@ -17,10 +19,10 @@ export const nginx = {
 };
 
 export const repo = {
-    bin: repoDir.join('bin'),
-    conf: repoDir.join('conf'),
-    dir: repoDir,
-    scripts: repoDir.join('scripts'),
+    bin: projectDir.join('bin'),
+    conf: projectDir.join('conf'),
+    dir: projectDir,
+    scripts: scriptsDir,
 };
 
 export const ufw = {
@@ -31,5 +33,4 @@ export const ufw = {
 export const system = {
     localBin: new Path('/usr/local/bin'),
     sudoers: new Path('/etc/sudoers.d'),
-    systemdSysctl: new Path('/usr/lib/systemd/systemd-sysctl'),
 };

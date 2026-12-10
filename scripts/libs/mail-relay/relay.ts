@@ -2,12 +2,11 @@ import {
     createPublicKey,
     generateKeyPairSync,
 } from 'node:crypto';
-import { once } from 'node:events';
-import { createConnection } from 'node:net';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import { run } from '@kikiutils/scripts-kit/exec';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { canConnect } from '@kikiutils/scripts-kit/net';
+import { waitUntil } from '@kikiutils/scripts-kit/wait';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 import { uniq } from 'es-toolkit';
@@ -53,10 +52,15 @@ export async function applyRelay(hostname: string, action: 'reload-or-restart' |
     await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
 
     await run`systemctl ${action} opendkim`;
-    for (let attempt = 0; !await canConnect('127.0.0.1', milterPort, 500); attempt++) {
-        if (attempt === 20) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
-        await sleep(500);
-    }
+    const listening = await waitUntil(
+        async () => await canConnect('127.0.0.1', milterPort, 500, 4),
+        {
+            intervalMs: 500,
+            timeoutMs: 10_000,
+        },
+    );
+
+    if (!listening) throw new Error(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
 
     // main.cf goes last: new smtpd processes read it without a reload, so the sender map and the milter must be ready.
     const listenersBefore = await postconf('-h', 'inet_interfaces', 'inet_protocols');
@@ -82,23 +86,6 @@ function assertNetwork(value: string) {
 export function assertSenderDomain(domain: string, hostname: string) {
     assertDomain(domain);
     if (domain === hostname) throw new Error(`The relay hostname ${hostname} cannot be used as a sender domain.`);
-}
-
-export async function canConnect(host: string, port: number, timeout: number) {
-    const socket = createConnection({
-        family: 4,
-        host,
-        port,
-    });
-
-    try {
-        await once(socket, 'connect', { signal: AbortSignal.timeout(timeout) });
-        return true;
-    } catch {
-        return false;
-    } finally {
-        socket.destroy();
-    }
 }
 
 async function chown(owner: string, ...paths: Path[]) {

@@ -1,11 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/kernel.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { run } from '@kikiutils/scripts-kit/exec';
+import { applySysctl } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
-import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { markApplied } from '../libs/state';
 
@@ -16,6 +15,6 @@ const sysctlPath = await installConf('etc/sysctl.d/99-zz-kernel-security.conf', 
 
 // Apply only this file, with the parser systemd uses at boot.
 logger.info('Applying the kernel security baseline...');
-await run`${paths.system.systemdSysctl.value} --strict ${sysctlPath.value}`;
+await applySysctl(sysctlPath);
 await markApplied();
 logger.success(`Kernel security baseline installed and applied from ${sysctlPath.value}.`);

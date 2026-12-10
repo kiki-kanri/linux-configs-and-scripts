@@ -1,6 +1,6 @@
 import { uptime } from 'node:os';
 
-import { execaParsed } from '@kikiutils/scripts-kit/exec';
+import { runParsed } from '@kikiutils/scripts-kit/exec';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
@@ -21,7 +21,7 @@ const securityUpdatesPath = new Path('/var/lib/misc/linux-configs-security-updat
 
 async function checkDisks() {
     // Local file systems that hold data; the pseudo ones are full by design or live in memory.
-    const { stdout } = await execaParsed`df --local --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs`;
+    const { stdout } = await runParsed`df --local --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs`;
     const full = stdout.split('\n').slice(1).map((line) => line.trim().split(/\s+/)).filter(([usage]) => Number.parseInt(usage!) >= diskUsageLimit);
     if (full.length > 0) return [warn(`File systems at least ${diskUsageLimit}% full: ${full.map(([usage, target]) => `${target} ${usage}`).join(', ')}.`)];
     return [ok(`Every file system is below ${diskUsageLimit}% full.`)];
@@ -47,7 +47,7 @@ export async function checkSystem() {
     const pending = objectEntries(await readAppliedScripts()).filter(([script, { time }]) => script.startsWith('tuning/') && Date.parse(time) > bootTime).map(([script]) => script);
     if (pending.length > 0) results.push(info(`Installed since the last boot and not in effect until the next: ${pending.join(', ')}.`));
 
-    const { stdout: synchronized } = await execaParsed`timedatectl show --property=NTPSynchronized --value`;
+    const { stdout: synchronized } = await runParsed`timedatectl show --property=NTPSynchronized --value`;
     if (synchronized === 'yes') results.push(ok('The clock is synchronized.'));
     else results.push(warn('The clock is not synchronized; see timedatectl timesync-status.'));
 

@@ -1,23 +1,19 @@
 // Usage: sudo scripts/kit/run.sh scripts/system/remove-user.ts [name] [--yes]
 
-import { setTimeout as sleep } from 'node:timers/promises';
-
 import { Command } from '@commander-js/extra-typings';
 import { select } from '@inquirer/prompts';
 import {
-    execaParsed,
     run,
+    runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import {
-    isRegularUid,
-    listPasswdEntries,
-} from '@kikiutils/scripts-kit/linux/users';
+import { listPasswdEntries } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
-    assertCanConfirm,
-    confirmUnlessYes,
+    assertConfirmed,
+    assertInteractive,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { waitUntil } from '@kikiutils/scripts-kit/wait';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
@@ -33,20 +29,23 @@ const options = program.opts();
 
 assertRoot();
 // Local accounts only: userdel cannot remove one that a directory service provides.
-const users = await listPasswdEntries(true);
+const users = await listPasswdEntries({ localOnly: true });
+const regularUsers = await listPasswdEntries({
+    localOnly: true,
+    regularOnly: true,
+});
 
-const regularUsers = users.filter(({ uid }) => isRegularUid(uid));
 const invokerUid = Number(process.env.SUDO_UID);
 let user;
 if (nameArgument) {
     user = users.find(({ name }) => name === nameArgument);
     if (!user) throw new Error(`There is no local user ${nameArgument}.`);
-    if (!regularUsers.includes(user)) throw new Error(`${user.name} has UID ${user.uid} and is not a regular user.`);
+    if (!regularUsers.some(({ name }) => name === nameArgument)) throw new Error(`${user.name} has UID ${user.uid} and is not a regular user.`);
     if (user.uid === invokerUid) throw new Error(`${user.name} is the user running this script; use another administrator account.`);
 } else {
-    if (!process.stdin.isTTY) throw new Error('No terminal to choose a user on; pass the name.');
+    assertInteractive('pass the name');
     const choices = regularUsers.filter(({ uid }) => uid !== invokerUid).map((user) => ({
-        name: `${user.name} (UID ${user.uid}, ${user.home})`,
+        name: `${user.name} (UID ${user.uid}, ${user.home.value})`,
         value: user,
     }));
 
@@ -65,8 +64,12 @@ const {
 
 const sudoersPath = paths.system.sudoers.join(name);
 
-assertCanConfirm(options.yes, 'remove the user');
-if (!await confirmUnlessYes(options.yes, `Remove ${name} (UID ${uid}) and delete ${home}?`, false)) throw new Error('Cancelled.');
+assertInteractive('pass --yes to remove the user', options.yes);
+await assertConfirmed({
+    default: false,
+    message: `Remove ${name} (UID ${uid}) and delete ${home.value}?`,
+    yes: options.yes,
+});
 
 logger.info(`Ending the sessions of ${name}...`);
 // Lingering would keep the user's service manager alive after the sessions end. logind may know neither. By UID: logind would read a name made of digits as one.
@@ -82,7 +85,13 @@ const ownNamespace = [
 
 await execa({ reject: false })`pkill ${ownNamespace} --signal KILL --uid ${uid}`;
 // They exit in the background.
-for (let attempt = 0; attempt < 20 && (await execa({ reject: false })`pgrep ${ownNamespace} --uid ${uid}`).exitCode === 0; attempt++) await sleep(500);
+await waitUntil(
+    async () => (await execa({ reject: false })`pgrep ${ownNamespace} --uid ${uid}`).exitCode !== 0,
+    {
+        intervalMs: 500,
+        timeoutMs: 10_000,
+    },
+);
 
 logger.info(`Removing ${name}...`);
 // userdel leaves the crontab behind, where a later account of the same name would run it.
@@ -92,13 +101,13 @@ await sudoersPath.rm({ force: true });
 await run`userdel --remove ${name}`;
 
 // Real file systems only, each searched on its own, so that /proc, network mounts and the like are skipped.
-const { filesystems } = JSON.parse((await execaParsed`findmnt --json --list --output TARGET --types ext2,ext3,ext4,xfs,btrfs,zfs`).stdout) as { filesystems: Array<{ target: string }> };
+const { filesystems } = JSON.parse((await runParsed`findmnt --json --list --output TARGET --types ext2,ext3,ext4,xfs,btrfs,zfs`).stdout) as { filesystems: Array<{ target: string }> };
 const mountPoints = filesystems.map(({ target }) => target);
 // Stopped after 51 lines: the user may own a data directory's worth of files.
-const { stdout: owned } = await execaParsed({ reject: false })`find ${mountPoints} -xdev -uid ${uid} -print`.pipe({ reject: false })`head --lines 51`;
+const { stdout: owned } = await runParsed({ reject: false })`find ${mountPoints} -xdev -uid ${uid} -print`.pipe({ reject: false })`head --lines 51`;
 logger.success(`Removed ${name}.`);
 if (owned) {
     const ownedPaths = owned.split('\n');
     const more = ownedPaths.length > 50 ? `\n... and more; list them with: find ${mountPoints.join(' ')} -xdev -uid ${uid}` : '';
-    logger.warn(`Paths outside ${home} still belong to UID ${uid}; a new account with that UID would own them. Remove them or give them to another owner:\n${ownedPaths.slice(0, 50).join('\n')}${more}`);
+    logger.warn(`Paths outside ${home.value} still belong to UID ${uid}; a new account with that UID would own them. Remove them or give them to another owner:\n${ownedPaths.slice(0, 50).join('\n')}${more}`);
 }

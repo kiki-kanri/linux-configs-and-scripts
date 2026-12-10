@@ -3,12 +3,11 @@ import {
     resolveTxt,
 } from 'node:dns/promises';
 
+import { logger } from '@kikiutils/scripts-kit/logger';
 import {
     confirm,
-    input,
-    password,
-} from '@inquirer/prompts';
-import { logger } from '@kikiutils/scripts-kit/logger';
+    resolveValue,
+} from '@kikiutils/scripts-kit/prompt';
 import {
     groupBy,
     takeWhile,
@@ -69,15 +68,21 @@ export async function connectCloudflare(name: string): Promise<CloudflareZone | 
     if (!process.stdin.isTTY) return;
     const zoneName = await findCloudflareZoneName(name);
     if (!zoneName) return;
-    const token = process.env.CF_Token || await password({
-        mask: true,
+    const token = await resolveValue({
+        env: 'CF_Token',
         message: `${zoneName} is on Cloudflare. API token with DNS Edit to publish the records (Enter to skip)`,
+        required: false,
+        secret: true,
     });
 
     if (!token) return;
     const zone = await findCloudflareZone(token, name);
     if (zone) return zone;
-    const id = await input({ message: `Zone ID of ${name}; the token cannot list zones (Enter to skip)` });
+    const id = await resolveValue({
+        message: `Zone ID of ${name}; the token cannot list zones (Enter to skip)`,
+        required: false,
+    });
+
     if (!id) return;
     return {
         id,

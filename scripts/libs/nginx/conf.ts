@@ -1,3 +1,4 @@
+import { backupFiles } from '@kikiutils/scripts-kit/files';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 
@@ -78,18 +79,12 @@ export async function syncNginxConf(upstreamConfDir: Path) {
 
     await prefixDir.join('certs').makeDirectory(0o700);
 
-    const previous = new Map<Path, Uint8Array | undefined>();
+    const restore = await backupFiles([...files.keys()].map((file) => new Path(file)));
     for (const [file, data] of files) {
         const path = new Path(file);
-        previous.set(path, await path.readFileIfExists());
         await path.parent.makeDirectory(0o755);
         await path.replaceFile(data, 0o644);
     }
 
-    return async () => {
-        for (const [path, data] of previous) {
-            if (data) await path.replaceFile(data, 0o644);
-            else await path.rm({ force: true });
-        }
-    };
+    return restore;
 }

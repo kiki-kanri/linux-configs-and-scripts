@@ -2,21 +2,31 @@
 
 import { Command } from '@commander-js/extra-typings';
 import {
-    execaParsed,
     run,
+    runInherited,
+    runParsed,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
-import { selectPurgeable } from '@kikiutils/scripts-kit/linux/apt';
 import {
     isPackageOwnedPath,
     listInstalledPackages,
-} from '@kikiutils/scripts-kit/linux/dpkg';
+    purgePackages,
+    selectPurgeable,
+    simulatePurge,
+} from '@kikiutils/scripts-kit/linux/apt';
+import {
+    getUnitProperty,
+    listUnits,
+} from '@kikiutils/scripts-kit/linux/systemd';
 import {
     listLoginUsers,
     listPasswdEntries,
 } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { confirmUnlessYes } from '@kikiutils/scripts-kit/prompt';
+import {
+    assertConfirmed,
+    assertInteractive,
+} from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -163,7 +173,7 @@ async function existingPaths(paths: string[]) {
 async function listSnaps() {
     if (!Bun.which('snap')) return [];
     // Without the list, a vendor snap would stay while the state it leaves behind is removed.
-    const { stdout } = await execaParsed`snap list --all`;
+    const { stdout } = await runParsed`snap list --all`;
     return stdout.split('\n').slice(1).filter(Boolean).map((line) => {
         const columns = line.split(/\s+/);
         return {
@@ -177,7 +187,7 @@ async function listSnaps() {
 
 /** The distribution's deb822 sources with a provider's mirror for the security suite replaced by the distribution's security archive, which is where its fixes are published first; a mirror may lag behind it, and APT cannot tell a stale one from a current one. The other suites keep the image's mirror, usually the fastest from inside the provider's network, and any URI under ubuntu.com or debian.org stays. */
 async function officialSecuritySources() {
-    const architecture = (await execaParsed`dpkg --print-architecture`).stdout;
+    const architecture = (await runParsed`dpkg --print-architecture`).stdout;
     // Ubuntu publishes the other architectures, security suite included, only on its ports archive.
     const ubuntuSecurityUri = [
         'amd64',
@@ -212,8 +222,8 @@ async function officialSecuritySources() {
 async function removablePaths(paths: string[]) {
     const removable: Path[] = [];
     for (const path of await existingPaths(paths)) {
-        if (!await isPackageOwnedPath(path.value)) removable.push(path);
-        else if (await path.isDirectory()) for (const name of await path.readdir()) if (!await isPackageOwnedPath(path.join(name).value)) removable.push(path.join(name));
+        if (!await isPackageOwnedPath(path)) removable.push(path);
+        else if (await path.isDirectory()) for (const name of await path.readdir()) if (!await isPackageOwnedPath(path.join(name))) removable.push(path.join(name));
     }
 
     return removable;
@@ -229,7 +239,7 @@ function scanFiles(dir: string) {
 }
 
 async function storageInUse() {
-    const types = (await execaParsed`lsblk --raw --noheadings --output TYPE`).stdout.split('\n');
+    const types = (await runParsed`lsblk --raw --noheadings --output TYPE`).stdout.split('\n');
     if (types.some((type) => /^(?:crypt|lvm|mpath|raid\d+)$/.test(type))) return true;
     const iscsiSessionsDir = new Path('/sys/class/iscsi_session');
     return await iscsiSessionsDir.exists() && (await iscsiSessionsDir.readdir()).length > 0;
@@ -260,7 +270,7 @@ async function vendorUnits(units: string[]) {
     }> = [];
 
     for (const unit of units) {
-        const fragment = (await execaParsed`systemctl show --property=FragmentPath --value ${unit}`).stdout;
+        const fragment = await getUnitProperty(unit, 'FragmentPath');
         if (fragment) {
             found.push({
                 fragment: new Path(fragment),
@@ -273,7 +283,7 @@ async function vendorUnits(units: string[]) {
 }
 
 assertRoot();
-if (!process.stdin.isTTY) throw new Error('A terminal is required to confirm; run it from an interactive shell.');
+assertInteractive('run it from an interactive shell to confirm');
 
 // Until the first boot's provisioning finishes, it may still install packages and write logs.
 if (Bun.which('cloud-init') && !await cloudInitDisabledPath.exists()) {
@@ -304,11 +314,11 @@ const purgeCandidates = [
 if (await storageInUse()) logger.warn('LVM, RAID, dm-crypt, multipath or iSCSI is in use; the storage tools are kept.');
 else purgeCandidates.push(...storagePackages);
 
-if ((await execaParsed({ reject: false })`findmnt --raw --noheadings --types xfs`).exitCode !== 0) purgeCandidates.push('xfsprogs');
+if ((await runParsed({ reject: false })`findmnt --raw --noheadings --types xfs`).exitCode !== 0) purgeCandidates.push('xfsprogs');
 
-const packages = await selectPurgeable(purgeCandidates, installed);
+const packages = await selectPurgeable(purgeCandidates);
 // What apt would remove beyond them: their unused dependencies, and whatever was unused already.
-const purged = packages.length > 0 ? [...(await execaParsed`apt-get -s purge --autoremove ${packages}`).stdout.matchAll(/^Purg (\S+)/gm)].map((match) => match[1]!) : [];
+const purged = packages.length > 0 ? await simulatePurge(packages, { autoremove: true }) : [];
 const allRevisions = await listSnaps();
 const snaps = allRevisions.filter((snap) => !snap.disabled);
 const removedSnaps = snaps.filter((snap) => vendor.snaps.includes(snap.name)).map((snap) => snap.name);
@@ -331,7 +341,7 @@ const paths = await removablePaths([
     ...homes.flatMap((home) => vendor.homeFiles.map((name) => home.join(name).value)),
 ]);
 
-const localUsers = new Set((await listPasswdEntries(true)).map(({ name }) => name));
+const localUsers = new Set((await listPasswdEntries({ localOnly: true })).map(({ name }) => name));
 const users = vendor.users.filter((user) => localUsers.has(user));
 const rcLocal = vendorName === 'Tencent Cloud' ? await strippedRcLocal() : undefined;
 const sources = await officialSecuritySources();
@@ -359,17 +369,17 @@ for (const question of [
     'The logs cannot be restored afterwards. Continue?',
     'Is there a snapshot to roll back to, and console access should SSH stop working?',
 ]) {
-    if (!await confirmUnlessYes(undefined, question, false)) throw new Error('Cancelled; nothing changed.');
+    await assertConfirmed({
+        default: false,
+        message: question,
+    });
 }
 
 for (const path of uninstallers) {
     logger.info(`Running ${path.value}...`);
     // Some are ELF binaries and some scripts; the kernel runs either once it is executable.
     await path.chmod(0o755);
-    const { exitCode } = await execa({
-        reject: false,
-        stdio: 'inherit',
-    })`${path.value}`;
+    const { exitCode } = await runInherited({ reject: false })`${path.value}`;
 
     if (exitCode !== 0) logger.warn(`${path.value} exited with ${exitCode}; its files are removed below regardless.`);
 }
@@ -379,7 +389,7 @@ for (const { fragment, unit } of units) {
     if (!await fragment.exists()) continue;
     logger.info(`Removing ${unit}...`);
     await run`systemctl disable --now ${unit}`;
-    if (!await isPackageOwnedPath(fragment.value)) await fragment.rm();
+    if (!await isPackageOwnedPath(fragment)) await fragment.rm();
 }
 
 for (const snap of snapsToRemove) {
@@ -394,7 +404,7 @@ for (const { name, revision } of oldRevisions) {
 
 if (packages.length > 0) {
     logger.info(`Purging ${purged.join(', ')}...`);
-    await run`apt-get purge --autoremove -y ${packages}`;
+    await purgePackages(packages, { autoremove: true });
     // The state, caches and logs they created at runtime, which dpkg does not own and so leaves behind.
     for (const name of purged) {
         for (const dir of [
@@ -403,7 +413,7 @@ if (packages.length > 0) {
             'log',
         ]) {
             const path = new Path('/var', dir, name);
-            if (await path.exists() && !await isPackageOwnedPath(path.value)) await path.remove();
+            if (await path.exists() && !await isPackageOwnedPath(path)) await path.remove();
         }
     }
 }
@@ -428,7 +438,7 @@ if (disableCloudInit) {
 
 await run`systemctl daemon-reload`;
 // The removed units that had failed stay listed as failed until the next boot; the failures of units still installed are left to see.
-const removedFailedUnits = (await execaParsed`systemctl list-units --failed --plain --no-legend`).stdout.split('\n').map((line) => line.split(/\s+/)).filter((columns) => columns[1] === 'not-found').map((columns) => columns[0]!);
+const removedFailedUnits = (await listUnits({ failed: true })).filter(({ load }) => load === 'not-found').map(({ name }) => name);
 if (removedFailedUnits.length > 0) await run`systemctl reset-failed ${removedFailedUnits}`;
 
 logger.info('Clearing the logs and caches...');

@@ -7,8 +7,8 @@ import {
 } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
-    assertCanConfirm,
-    confirmUnlessYes,
+    assertInteractive,
+    confirm,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
@@ -30,18 +30,23 @@ const options = new Command()
     .opts();
 
 assertRoot();
-assertCanConfirm(options.yes, 'replace the files of every user');
+assertInteractive('pass --yes to replace the files of every user', options.yes);
 await installConf('etc/profile.d/js-package-managers.sh', 0o644);
 // 0600 as these files are where registry tokens end up; useradd keeps the mode of the skel copy.
 for (const file of configFiles) await installConf(`etc/skel/${file}`, 0o600);
 for (const { home, name } of await listLoginUsers()) {
-    if (!await confirmUnlessYes(options.yes, `Replace the npm, pnpm and Bun configuration of ${name} (${home.value})?`)) {
+    if (
+        !await confirm({
+            message: `Replace the npm, pnpm and Bun configuration of ${name} (${home.value})?`,
+            yes: options.yes,
+        })
+    ) {
         logger.info(`${name}: skipped.`);
         continue;
     }
 
     // Read as root and passed in: the user may be unable to read the repository or the skel copy.
-    for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.repo.conf.join('etc/skel', file).readFile(), '600');
+    for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.repo.conf.join('etc/skel', file).readFile(), 0o600);
 
     logger.success(`${name}: configuration installed.`);
 }
