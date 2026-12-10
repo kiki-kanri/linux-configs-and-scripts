@@ -13,7 +13,7 @@ import { isDomain } from '../../libs/domain';
 
 const renewSkippedExitCode = 2;
 // Where a server block includes its certificate from; only an nginx set up from this repository has it.
-const sslConfigDir = paths.nginx.ssls;
+const sslConfigDir = paths.nginx.sslsDir;
 const sslTemplatePath = new Path(import.meta.dir, 'ssl.conf');
 
 const options = new Command()
@@ -30,7 +30,7 @@ function validateCloudflareId(value: string) {
 }
 
 assertRoot();
-if (!await paths.acme.bin.exists()) throw new Error(`acme.sh is not installed at ${paths.acme.bin.value}; run scripts/install/acme.ts first.`);
+if (!await paths.acmeBinPath.exists()) throw new Error(`acme.sh is not installed at ${paths.acmeBinPath.value}; run scripts/install/acme.ts first.`);
 
 const domain = (await resolveValue({
     message: 'Domain',
@@ -52,14 +52,14 @@ const cloudflareEnv = {
     }),
 };
 
-const certDir = paths.nginx.certs.join(domain, 'ecc');
+const certDir = paths.nginx.certsDir.join(domain, 'ecc');
 await certDir.makeDirectory(0o700);
 
 logger.info(`Issuing an ECC-384 certificate for ${domain} and *.${domain}...`);
 const { exitCode, stdout } = await run({
     env: cloudflareEnv,
     reject: false,
-})`${paths.acme.bin.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${options.force ? ['--force'] : []}`;
+})`${paths.acmeBinPath.value} --issue -d ${domain} -d *.${domain} --dns dns_cf --keylength ec-384 --server letsencrypt ${options.force ? ['--force'] : []}`;
 
 if (exitCode === renewSkippedExitCode) {
     // acme.sh saves the Cloudflare credentials only while issuing.
@@ -91,7 +91,7 @@ const fileOptions = objectEntries(files).flatMap(([option, path]) => [
     path.value,
 ]);
 
-await run`${paths.acme.bin.value} --install-cert -d ${domain} --ecc ${fileOptions} --reloadcmd ${options.reloadCmd}`;
+await run`${paths.acmeBinPath.value} --install-cert -d ${domain} --ecc ${fileOptions} --reloadcmd ${options.reloadCmd}`;
 await files['key-file'].chmod(0o600);
 for (const [option, path] of objectEntries(files)) if (option !== 'key-file') await path.chmod(0o644);
 

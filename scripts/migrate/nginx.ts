@@ -18,8 +18,8 @@ import { installConf } from '../libs/conf';
 
 new Command().description('Removes what the earlier nginx installer left on a host, ahead of scripts/install/nginx.ts. The result still passes the test of the installed nginx, so the running one keeps working until install/nginx.ts replaces it; nothing is reloaded.').parse();
 
-const prefixDir = paths.nginx.dir;
-const domainsDir = paths.nginx.domains;
+const prefixDir = paths.nginx.prefixDir;
+const domainsDir = paths.nginx.domainsDir;
 const mainPath = prefixDir.join('nginx.conf');
 
 // Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the WebSocket snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here, not left to install/nginx.ts, because a Fail2Ban ban reloads the running nginx before that.

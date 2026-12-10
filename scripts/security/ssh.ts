@@ -133,7 +133,7 @@ try {
 }
 
 if (port !== currentPort) {
-    if (await paths.fail2ban.sshdJail.exists()) await runScript('security/fail2ban.ts');
+    if (await paths.fail2banSshdJailPath.exists()) await runScript('security/fail2ban.ts');
     logger.warn(`sshd moved from port ${currentPort} to ${port}. Keep this session open until a new one on port ${port} works; then remove the UFW rule for port ${currentPort}.`);
 }
 

@@ -68,8 +68,8 @@ if (installed === release.version) {
 
     await replaceDirectoryFromArchive(installDir, archive, file.filename, async (extractedDir) => extractedDir.join('go'));
 
-    for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join('bin', binary));
-    logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);
+    for (const binary of binaries) await paths.system.localBinDir.join(binary).replaceSymlink(installDir.join('bin', binary));
+    logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBinDir.join(binary).value).join(', ')}`);
 }
 
 await markApplied();

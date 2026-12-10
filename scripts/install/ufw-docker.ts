@@ -19,10 +19,10 @@ import { isUfwActive } from '../libs/ufw';
 const commit = '020a8699f95592561f254d8d4ad1bb40d401dfc7';
 const checksum = '643e56b080567c567b4aa28650196849b2a2da5dd0473fd3e5216b0886035ab0';
 
-const binPath = paths.system.localBin.join('ufw-docker');
+const binPath = paths.system.localBinDir.join('ufw-docker');
 const rulesPaths = [
-    paths.ufw.afterRules,
-    paths.ufw.after6Rules,
+    paths.ufw.afterRulesPath,
+    paths.ufw.after6RulesPath,
 ];
 
 new Command().description('Installs ufw-docker for Docker\'s iptables backend on a host with active UFW. Use ufw-docker allow to add route exceptions.').parse();

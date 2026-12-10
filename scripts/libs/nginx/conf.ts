@@ -8,9 +8,9 @@ import {
     listConfFiles,
 } from '../conf';
 
-const prefixDir = paths.nginx.dir;
+const prefixDir = paths.nginx.prefixDir;
 const mainPath = prefixDir.join('nginx.conf');
-const repoDir = paths.repo.conf.join('etc/nginx');
+const repoDir = paths.repo.confDir.join('etc/nginx');
 
 // What an administrator adjusts per host. Their values survive a reinstall; every other line of nginx.conf follows the repository, and a setting the new file no longer has is dropped.
 const tunables = [

@@ -50,6 +50,6 @@ await replaceDirectoryFromArchive(
     },
 );
 
-for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join(binary));
+for (const binary of binaries) await paths.system.localBinDir.join(binary).replaceSymlink(installDir.join(binary));
 await markApplied();
-logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);
+logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => paths.system.localBinDir.join(binary).value).join(', ')}`);

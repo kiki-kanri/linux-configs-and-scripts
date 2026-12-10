@@ -47,7 +47,7 @@ async function checkDocker(rules: UfwRule[]) {
         }
     }
 
-    const ufwDockerInstalled = (await paths.ufw.afterRules.readFileIfExists('utf8'))?.includes('# BEGIN UFW AND DOCKER');
+    const ufwDockerInstalled = (await paths.ufw.afterRulesPath.readFileIfExists('utf8'))?.includes('# BEGIN UFW AND DOCKER');
     if (published.length > 0 && !ufwDockerInstalled) {
         results.push(warn(`Docker publishes on non-loopback addresses, which UFW does not filter, so these are open to every source: ${published.join(', ')}. Run scripts/install/ufw-docker.ts, or publish on 127.0.0.1.`));
     } else if (published.length > 0) {

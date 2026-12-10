@@ -22,13 +22,13 @@ export async function hashScriptFiles(script: Path) {
     const pending = [script];
     while (pending.length > 0) {
         const file = pending.pop()!;
-        const key = paths.repo.dir.relative(file).value;
+        const key = paths.repo.rootDir.relative(file).value;
         if (hashes[key]) continue;
         const source = await file.readFile();
         hashes[key] = cryptoSha256(source);
         for (const { path } of transpiler.scan(source).imports) {
             const resolved = Bun.resolveSync(path, file.parent.value);
-            if (resolved.startsWith(`${paths.repo.dir.value}/`) && !resolved.includes('/node_modules/')) pending.push(new Path(resolved));
+            if (resolved.startsWith(`${paths.repo.rootDir.value}/`) && !resolved.includes('/node_modules/')) pending.push(new Path(resolved));
         }
     }
 
@@ -40,7 +40,7 @@ export async function markApplied() {
     const script = new Path(Bun.main);
     const exists = await statePath.exists();
     const applied = await readAppliedScripts();
-    const key = paths.repo.scripts.relative(script).value;
+    const key = paths.repo.scriptsDir.relative(script).value;
     const files = await hashScriptFiles(script);
     // A rerun of the same version keeps the first time: rerunning a tuning script after the reboot must not mark its settings as pending again.
     applied[key] = {

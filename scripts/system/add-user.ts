@@ -20,7 +20,7 @@ import { execa } from 'execa';
 import * as paths from '../constants/paths';
 
 const dataDir = new Path('/data');
-const nginxSitesDir = paths.nginx.domains;
+const nginxSitesDir = paths.nginx.domainsDir;
 
 const program = new Command()
     .description('Adds a regular user that logs in with SSH keys only: the account has no password. Optionally grants sudo, creates /data for it, and gives it the nginx site configurations. A terminal is asked for whatever the options leave open.')
@@ -81,7 +81,7 @@ if (await getGroupEntry(name)) throw new Error(`${name} is already in group; cho
 // adduser would reuse a home directory userdel left behind, with its keys.
 if (await new Path('/home', name).exists()) throw new Error(`/home/${name} already exists; remove it or choose another name.`);
 // sudo would apply rules left from an earlier account of this name, without any option here.
-const sudoersPath = paths.system.sudoers.join(name);
+const sudoersPath = paths.system.sudoersDir.join(name);
 if (await sudoersPath.exists()) throw new Error(`${sudoersPath.value} already exists; remove it or choose another name.`);
 
 if (options.ownNginxSites && !await nginxSitesDir.isDirectory()) throw new Error(`${nginxSitesDir.value} does not exist; install nginx with scripts/install/nginx.ts first, or leave out --own-nginx-sites.`);
@@ -92,7 +92,7 @@ for (const [index, key] of options.sshKey.entries()) {
 }
 
 const sudo = options.nopasswd || await ask(options.sudo, `Add ${name} to the sudo group?`);
-if (sudo && !await paths.system.sudoers.isDirectory()) throw new Error(`${paths.system.sudoers.value} does not exist; install sudo first, or leave out sudo.`);
+if (sudo && !await paths.system.sudoersDir.isDirectory()) throw new Error(`${paths.system.sudoersDir.value} does not exist; install sudo first, or leave out sudo.`);
 const nopasswd = sudo && await ask(options.nopasswd, `Let ${name} run sudo without a password?`);
 const dataExists = await dataDir.exists();
 const data = !dataExists && await ask(options.data, `Create ${dataDir.value} owned by ${name}?`);

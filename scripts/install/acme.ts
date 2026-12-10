@@ -47,8 +47,8 @@ if (missingPackages.length > 0) {
 }
 
 logger.info('Setting Let\'s Encrypt as the default CA...');
-await run`${paths.acme.bin.value} --set-default-ca --server letsencrypt`;
+await run`${paths.acmeBinPath.value} --set-default-ca --server letsencrypt`;
 logger.info('Enabling acme.sh auto-upgrade...');
-await run`${paths.acme.bin.value} --upgrade --auto-upgrade`;
+await run`${paths.acmeBinPath.value} --upgrade --auto-upgrade`;
 await markApplied();
-logger.success(`acme.sh installed: ${paths.acme.bin.value}`);
+logger.success(`acme.sh installed: ${paths.acmeBinPath.value}`);

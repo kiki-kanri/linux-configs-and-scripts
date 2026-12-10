@@ -19,10 +19,10 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 async function checkCertificates() {
     const results: CheckResult[] = [];
-    if (!await paths.nginx.certs.exists()) return results;
+    if (!await paths.nginx.certsDir.exists()) return results;
     const now = Date.now();
-    for (const domain of await paths.nginx.certs.readdir()) {
-        const certPath = paths.nginx.certs.join(domain, 'ecc', 'cert.pem');
+    for (const domain of await paths.nginx.certsDir.readdir()) {
+        const certPath = paths.nginx.certsDir.join(domain, 'ecc', 'cert.pem');
         const data = await certPath.readFileIfExists();
         if (!data) continue;
         const certificate = new X509Certificate(data);
@@ -64,7 +64,7 @@ async function checkFail2ban(nginxInstalled: boolean) {
 }
 
 async function checkNginx() {
-    const { failed, stderr } = await runParsed({ reject: false })`${paths.nginx.bin.value} -t -q`;
+    const { failed, stderr } = await runParsed({ reject: false })`${paths.nginx.binPath.value} -t -q`;
     if (failed) return [fail(`nginx rejects its configuration, so the next reload or restart fails: ${stderr}`)];
     if (!await isUnitActive('nginx.service')) return [warn('nginx is installed but not running; see journalctl -u nginx.')];
     return [ok('nginx runs and accepts its configuration.')];
@@ -76,7 +76,7 @@ export async function checkServices() {
     if (units.length > 0) results.push(warn(`Failed units: ${units.join(', ')}; see systemctl status <unit>.`));
     else results.push(ok('No failed units.'));
 
-    const nginxInstalled = await paths.nginx.bin.exists();
+    const nginxInstalled = await paths.nginx.binPath.exists();
     results.push(...await checkFail2ban(nginxInstalled));
     if (nginxInstalled) results.push(...await checkNginx());
     results.push(...await checkCertificates());

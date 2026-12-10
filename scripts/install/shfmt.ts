@@ -13,7 +13,7 @@ import { execa } from 'execa';
 import * as paths from '../constants/paths';
 import { markApplied } from '../libs/state';
 
-const binPath = paths.system.localBin.join('shfmt');
+const binPath = paths.system.localBinDir.join('shfmt');
 
 new Command().description('Installs the latest shfmt release to /usr/local/bin.').parse();
 

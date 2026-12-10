@@ -62,7 +62,7 @@ const {
     uid,
 } = user;
 
-const sudoersPath = paths.system.sudoers.join(name);
+const sudoersPath = paths.system.sudoersDir.join(name);
 
 assertInteractive('pass --yes to remove the user', options.yes);
 await assertConfirmed({

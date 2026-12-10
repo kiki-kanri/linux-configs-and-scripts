@@ -35,7 +35,7 @@ export async function checkAppliedScripts() {
         ]),
     ].sort()) {
         const entry = applied[script];
-        const scriptPath = paths.repo.scripts.join(script);
+        const scriptPath = paths.repo.scriptsDir.join(script);
         if (!entry) {
             results.push(fail(`${script} has not run on this host; it is a step of bootstrap.ts, so rerun bootstrap.sh or run the script.`));
             continue;
@@ -95,7 +95,7 @@ function formatDay(time: string) {
 
 /** The scripts bootstrap.ts runs, and bootstrap.ts itself. */
 async function readBootstrapSteps() {
-    const source = await paths.repo.scripts.join('bootstrap.ts').readFile('utf8');
+    const source = await paths.repo.scriptsDir.join('bootstrap.ts').readFile('utf8');
     return [
         'bootstrap.ts',
         ...[...source.matchAll(/runScript\('([^']+)'/g)].map(([, script]) => script!),
