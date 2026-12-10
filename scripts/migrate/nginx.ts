@@ -18,9 +18,7 @@ import { installConf } from '../libs/conf';
 
 new Command().description('Removes what the earlier nginx installer left on a host, ahead of scripts/install/nginx.ts. The result still passes the test of the installed nginx, so the running one keeps working until install/nginx.ts replaces it; nothing is reloaded.').parse();
 
-const prefixDir = paths.nginx.prefixDir;
-const domainsDir = paths.nginx.domainsDir;
-const mainPath = prefixDir.join('nginx.conf');
+const mainPath = paths.nginx.prefixDir.join('nginx.conf');
 
 // Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the WebSocket snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here, not left to install/nginx.ts, because a Fail2Ban ban reloads the running nginx before that.
 const replacements = [
@@ -30,13 +28,13 @@ const replacements = [
 ];
 
 const legacyConfPaths = [
-    domainsDir.join('default.conf'),
-    domainsDir.join('ssl-example.conf.d'),
-    prefixDir.join('public/proxies/websocket.conf'),
-    prefixDir.join('public/ssls/example.conf'),
-    prefixDir.join('conf.d/.gitkeep'),
+    paths.nginx.domainsDir.join('default.conf'),
+    paths.nginx.domainsDir.join('ssl-example.conf.d'),
+    paths.nginx.prefixDir.join('public/proxies/websocket.conf'),
+    paths.nginx.prefixDir.join('public/ssls/example.conf'),
+    paths.nginx.prefixDir.join('conf.d/.gitkeep'),
     // The deny file the jails shared before each got its own; no jail clears its bans any more.
-    prefixDir.join('conf.d/fail2ban-deny.conf'),
+    paths.nginx.prefixDir.join('conf.d/fail2ban-deny.conf'),
 ];
 
 const geoipLoad = /^[ \t]*load_module[ \t]+\S*geoip2?_module\.so;[ \t]*(?:\n|$)/gm;
@@ -55,9 +53,9 @@ const maxmindPackage = 'libmaxminddb0';
 
 /** Only the sites the migration edits: a rollback rewrites what it backed up, which would break hard links and drop later edits of the others. */
 async function listSitesToEdit() {
-    if (!await domainsDir.exists()) return [];
+    if (!await paths.nginx.domainsDir.exists()) return [];
     const sites: Path[] = [];
-    for (const entry of await domainsDir.readdir({
+    for (const entry of await paths.nginx.domainsDir.readdir({
         recursive: true,
         withFileTypes: true,
     })) {
