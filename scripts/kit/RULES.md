@@ -23,7 +23,7 @@ cd "${SCRIPT_DIR}"
 
 - 入口檔在 `scripts/` 下、頂層直接執行；被匯入的放 `scripts/libs/`，常數放 `scripts/constants/`。
 - kit 已提供的（`@kikiutils/scripts-kit/*`，見 `kit/package.json` 的 `exports`）不另寫。
-- 多檔共用的路徑放 `scripts/constants/paths/index.ts`，`import * as paths` 後以 `paths.<群組>.<名稱>` 取用。
+- 多檔共用的路徑放 `scripts/constants/paths/`：`index.ts` 直接匯出各路徑常數，群組各放一檔，以 `export * as <群組> from './<群組>'` 匯出；`import * as paths` 後以 `paths.<名稱>`、`paths.<群組>.<名稱>` 取用。
 - 可重跑：重複執行結果不變；破壞性操作前先確認狀態，需要使用者確認時以 `assertInteractive` 先擋下無終端又沒傳 `--yes` 的執行。
 - 錯誤訊息寫原因與下一步。
 

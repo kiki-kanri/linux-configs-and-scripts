@@ -28,6 +28,5 @@ export const runParsed = execa({
 /** Runs another entry script with the same Bun, given relative to scripts/. */
 export async function runScript(script: string, ...args: string[]) {
     logger.info(`Running ${script}...`);
-    // Inherited in full: the script logs and may ask.
     await runInherited`${process.execPath} ${kitPaths.scriptsDir.join(script).value} ${args}`;
 }
