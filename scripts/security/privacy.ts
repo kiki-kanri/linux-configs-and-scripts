@@ -13,6 +13,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 const removedPackages = [
     'kerneloops',
@@ -61,6 +62,10 @@ const installed = await listInstalledPackages();
 const removable = await selectPurgeable(removedPackages, installed);
 if (removable.length > 0) {
     logger.info(`Removing ${removable.join(', ')}...`);
+    // Purging leaves a running timer behind, such as sysstat's on Ubuntu 24.04, which fails once its service is gone and stays failed until the next boot.
+    const { stdout: packageFiles } = await execaParsed`dpkg-query --listfiles ${removable}`;
+    const units = packageFiles.split('\n').map((file) => /\/systemd\/system\/([^/@]+\.(?:service|socket|timer))$/.exec(file)?.[1]).filter((unit) => unit !== undefined);
+    if (units.length > 0) await run`systemctl stop ${units}`;
     await run`apt-get purge -y ${removable}`;
 }
 
@@ -128,4 +133,5 @@ await installConf('etc/systemd/journald.conf.d/zz-linux-configs.conf', 0o644);
 await run`systemctl restart systemd-journald.service`;
 // Where the journal was only in memory, this boot's entries stay in /run until flushed.
 await run`journalctl --flush`;
+await markApplied();
 logger.success('Telemetry turned off; the service environment applies from the next boot.');

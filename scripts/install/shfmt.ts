@@ -11,6 +11,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
+import { markApplied } from '../libs/state';
 
 const binPath = paths.system.localBin.join('shfmt');
 
@@ -24,4 +25,5 @@ logger.info(`Downloading shfmt ${release.tag_name} for Linux ${arch}...`);
 const binary = await downloadGithubReleaseAsset(release, `shfmt_${release.tag_name}_linux_${arch}`);
 await binPath.replaceFile(binary, 0o755);
 const { stdout: version } = await execa`${binPath.value} --version`;
+await markApplied();
 logger.success(`shfmt installed: ${version}`);

@@ -6,6 +6,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
+import { markApplied } from '../libs/state';
 
 new Command().description('Installs every bin/*.sh to /usr/local/bin.').parse();
 
@@ -16,3 +17,5 @@ for (const file of (await paths.repo.bin.readdir()).filter((file) => file.endsWi
     await target.replaceFile(await paths.repo.bin.join(file).readFile(), 0o755);
     logger.success(`${name} installed: ${target.value}`);
 }
+
+await markApplied();

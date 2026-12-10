@@ -19,6 +19,8 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import { markApplied } from '../libs/state';
+
 const nodeMajor = 26;
 
 const options = new Command()
@@ -65,4 +67,5 @@ await run`npm install -g --no-audit --prefix /usr npm@latest`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
 await runScript('security/js-package-managers.ts', ...options.yes ? ['--yes'] : []);
+await markApplied();
 logger.success(`Node.js installed: ${nodeVersion}; npm ${npmVersion}`);

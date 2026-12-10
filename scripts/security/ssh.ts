@@ -14,6 +14,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { readSshdConfig } from '../libs/sshd';
+import { markApplied } from '../libs/state';
 
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
@@ -141,4 +142,5 @@ if (port !== currentPort) {
     logger.warn(`sshd moved from port ${currentPort} to ${port}. Keep this session open until a new one on port ${port} works; then remove the UFW rule for port ${currentPort}.`);
 }
 
+await markApplied();
 logger.success(`sshd configured: port ${port}, root login ${rootLogin}, password authentication ${passwordAuthentication}.`);

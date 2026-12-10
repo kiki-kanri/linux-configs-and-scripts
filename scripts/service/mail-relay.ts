@@ -64,6 +64,7 @@ import {
     readSenderDomains,
     relayConfPath,
 } from '../libs/mail-relay/relay';
+import { markApplied } from '../libs/state';
 
 async function addDomain(domain: string, newKey = false) {
     const hostname = await getRelayHostname();
@@ -231,6 +232,7 @@ async function install(hostnameOption?: string) {
     await applyRelay(hostname, 'restart');
     await run`systemctl --quiet enable opendkim postfix`;
 
+    await markApplied();
     logger.success(`Relay installed as ${hostname}. Publish these records, using the public IPv4 that mail leaves from:`);
     logDnsRecords(getRelayRecords(hostname, await resolve4(hostname).catch(() => [])));
     const zone = await connectCloudflare(hostname);
@@ -269,6 +271,7 @@ program
     .description(`Regenerates the configuration from ${networksPath.value} and ${domainsPath.value}.`)
     .action(async () => {
         await applyRelay(await getRelayHostname());
+        await markApplied();
         logger.success('Relay configuration applied.');
     });
 

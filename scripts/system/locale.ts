@@ -8,6 +8,8 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import { markApplied } from '../libs/state';
+
 const locale = 'en_US.UTF-8';
 const localeGenPath = new Path('/etc/locale.gen');
 const localeGenEntry = `${locale} UTF-8`;
@@ -40,4 +42,5 @@ if (!available.split('\n').includes(locale.replace('UTF-8', 'utf8'))) {
 }
 
 await execa`update-locale LANG=${locale}`;
+await markApplied();
 logger.success(`System locale set to ${locale}; new login sessions use it.`);

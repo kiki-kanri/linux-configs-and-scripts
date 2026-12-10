@@ -15,6 +15,7 @@ import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 interface GoRelease {
     files: Array<{ arch: string; filename: string; kind: string; os: string; sha256: string }>;
@@ -70,3 +71,5 @@ if (installed === release.version) {
     for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join('bin', binary));
     logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);
 }
+
+await markApplied();

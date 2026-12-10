@@ -12,6 +12,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 const motdDir = new Path('/etc/update-motd.d');
 const keep = new Set([
@@ -53,4 +54,5 @@ for (const name of (await motdDir.readdir()).sort()) {
 // Ubuntu: the statoverride hides 50-motd-news, but its timer still fetches from Canonical.
 if (await new Path('/usr/lib/systemd/system/motd-news.timer').exists()) await run`systemctl --quiet disable --now motd-news.timer`;
 
+await markApplied();
 logger.success('MOTD configured.');

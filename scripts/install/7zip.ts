@@ -14,6 +14,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import * as paths from '../constants/paths';
+import { markApplied } from '../libs/state';
 
 const binaries = [
     '7zz',
@@ -51,4 +52,5 @@ const archive = await downloadGithubReleaseAsset(release, filename);
 }
 
 for (const binary of binaries) await paths.system.localBin.join(binary).replaceSymlink(installDir.join(binary));
+await markApplied();
 logger.success(`7-Zip ${release.tag_name} installed: ${binaries.map((binary) => paths.system.localBin.join(binary).value).join(', ')}`);

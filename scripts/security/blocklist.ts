@@ -12,6 +12,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 const allowListPath = new Path('/etc/nft-blocklist/allow.list');
 const requiredPackages = [
@@ -55,4 +56,5 @@ logger.info('Downloading the lists and loading the blocklist...');
 const { failed } = await run({ reject: false })`systemctl start nft-blocklist-update.service`;
 if (failed && (await execaParsed({ reject: false })`nft list table inet blocklist`).failed) throw new Error('The blocklist was not loaded; see journalctl -u nft-blocklist-update.service, fix the cause and run this again.');
 if (failed) logger.warn('The update did not fully succeed; see journalctl -u nft-blocklist-update.service.');
+await markApplied();
 logger.success(`Blocklist installed; it updates daily. Add exceptions to ${allowListPath.value}.`);

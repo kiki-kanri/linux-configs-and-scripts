@@ -18,6 +18,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
 import { setMarkedBlock } from '../libs/marked-block';
+import { markApplied } from '../libs/state';
 
 const confFiles = [
     'etc/bashrc.d/aliases.sh',
@@ -78,4 +79,5 @@ for (const { home, name } of await listLoginUsers()) {
     logger.success(`${name}: loader written to ${bashrcPath.value}.`);
 }
 
+await markApplied();
 logger.success('Shell settings installed: /etc/profile.d applies from the next login, /etc/bashrc.d from the next shell.');

@@ -11,6 +11,8 @@ export const nginx = { bin: new Path('/usr/sbin/nginx') };
 export const repo = {
     bin: repoDir.join('bin'),
     conf: repoDir.join('conf'),
+    dir: repoDir,
+    scripts: repoDir.join('scripts'),
 };
 
 export const system = {

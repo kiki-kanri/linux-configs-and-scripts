@@ -3,6 +3,7 @@
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import { updateAptIndex } from '@kikiutils/scripts-kit/linux/apt';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/dpkg';
 import {
     isProxmox,
     readSupportedOsRelease,
@@ -11,6 +12,7 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 const basePackages = [
     'acl',
@@ -53,6 +55,15 @@ const basePackages = [
     'xz-utils',
 ];
 
+// systemd-timesyncd conflicts with the others, so installing it where one of them runs, such as chrony on Ubuntu 25.10 and later or on Proxmox VE, would remove that one.
+const timeSyncPackages = [
+    'chrony',
+    'ntp',
+    'ntpsec',
+    'openntpd',
+    'systemd-timesyncd',
+];
+
 const options = new Command()
     .description('Installs the base packages and turns automatic upgrades off: the package lists are still refreshed daily, but updates are only installed by hand.')
     .option('--initial-setup', 'also upgrade installed packages and remove open-vm-tools')
@@ -74,9 +85,17 @@ if (options.initialSetup) {
 
 logger.info('Installing base packages...');
 await run`apt-get install -y --no-install-recommends ${basePackages} ${release === 'debian:13' ? [] : ['software-properties-common']}`;
+// Some minimal images, such as LXD's Debian ones, come without any, and the clock then drifts.
+const installed = await listInstalledPackages();
+if (!timeSyncPackages.some((name) => installed.has(name))) {
+    logger.info('Installing systemd-timesyncd: no time synchronization is installed...');
+    await run`apt-get install -y --no-install-recommends systemd-timesyncd`;
+}
+
 if (options.initialSetup) {
     logger.info('Removing open-vm-tools and unused dependencies...');
     await run`apt-get remove -y --auto-remove --purge open-vm-tools`;
 }
 
+await markApplied();
 logger.success('Base packages installed.');

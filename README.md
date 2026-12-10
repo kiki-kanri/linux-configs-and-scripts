@@ -52,6 +52,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 
 | 腳本 | 用途 |
 |---|---|
+| `check/host.ts` | 只讀檢查：腳本是否跑過且為 repo 目前版本、`conf/` 與 `bin/` 裝的檔案是否與 repo 一致、UFW 對照 sshd／nginx／實際監聽的 port、Docker 對外發佈的 port、失敗的 unit、Fail2Ban、nginx、憑證效期、待裝的安全更新、時間同步、磁碟；有 FAIL 時結束碼為 1。各腳本成功跑完時把執行到的 repo 檔案雜湊記在 `/var/lib/linux-configs-and-scripts/applied.json`，與目前 repo 比對 |
 | `install/base-packages.ts` ★ | 基本套件；關閉自動升級，套件清單仍每日更新，更新改為手動安裝 |
 | `install/7zip.ts` ★、`install/shfmt.ts` ★、`install/bin.ts` ★ | 7-Zip、shfmt 最新版，`bin/*.sh` 裝到 `/usr/local/bin` |
 | `install/acme.ts` | acme.sh；重跑會更新並保留既有憑證 |

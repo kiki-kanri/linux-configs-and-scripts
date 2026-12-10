@@ -7,6 +7,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
 import { rebuildDracutImagesOlderThan } from '../libs/dracut';
+import { markApplied } from '../libs/state';
 
 new Command().description('Installs the network tuning, which applies at the next boot.').parse();
 
@@ -19,4 +20,5 @@ if (await isPackageInstalled('dracut')) {
     await rebuildDracutImagesOlderThan(Math.max((await sysctlPath.stat()).mtimeMs, (await dracut.stat()).mtimeMs));
 }
 
+await markApplied();
 logger.success('Network tuning installed; it applies at the next boot.');

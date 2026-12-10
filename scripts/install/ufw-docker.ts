@@ -17,6 +17,7 @@ import ipaddr from 'ipaddr.js';
 
 import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
+import { markApplied } from '../libs/state';
 
 // Pinned because upstream has no releases; update both together after reviewing the diff.
 const commit = '020a8699f95592561f254d8d4ad1bb40d401dfc7';
@@ -76,4 +77,5 @@ if (after.some((rules, index) => rules !== before[index])) {
     logger.info('The UFW rules for Docker are up to date.');
 }
 
+await markApplied();
 logger.success(`ufw-docker installed: ${binPath.value}`);

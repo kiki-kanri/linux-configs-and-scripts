@@ -14,6 +14,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 // npm, pnpm and Bun each read these from the home directory only; none has a system-wide file that every way of running them picks up. /etc/skel covers users created later.
 const configFiles = [
@@ -45,4 +46,5 @@ for (const { home, name } of await listLoginUsers()) {
     logger.success(`${name}: configuration installed.`);
 }
 
+await markApplied();
 logger.success('Package manager configuration installed: the environment in /etc/profile.d/js-package-managers.sh applies from the next login.');

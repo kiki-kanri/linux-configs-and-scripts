@@ -16,6 +16,7 @@ import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { installNginxJails } from '../libs/nginx/conf';
 import { readSshdConfig } from '../libs/sshd';
+import { markApplied } from '../libs/state';
 
 new Command().description('Installs Fail2Ban with the sshd and recidive jails, and the nginx jails where nginx is installed.').parse();
 
@@ -61,4 +62,5 @@ await run`systemctl --quiet enable fail2ban`;
 await run`systemctl restart fail2ban`;
 await waitForFail2ban();
 const { stdout: status } = await execaParsed`fail2ban-client status`;
+await markApplied();
 logger.success(`Fail2Ban installed; jails: ${/Jail list:\s*(.*)/.exec(status)?.[1]}.`);

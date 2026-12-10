@@ -20,6 +20,7 @@ import { execa } from 'execa';
 import { dockerAddressPool } from '../constants/docker';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
+import { markApplied } from '../libs/state';
 
 interface DockerDaemonConfig {
     'default-address-pools'?: Array<typeof dockerAddressPool>;
@@ -98,4 +99,5 @@ logger.info('Enabling and starting the Docker service...');
 await run`systemctl --quiet enable --now docker`;
 const { stdout: dockerVersion } = await execa`docker --version`;
 const { stdout: composeVersion } = await execa`docker compose version`;
+await markApplied();
 logger.success(`Docker installed: ${dockerVersion}; ${composeVersion}`);

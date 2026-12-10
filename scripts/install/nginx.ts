@@ -20,6 +20,7 @@ import {
     installNginxJails,
     syncNginxConf,
 } from '../libs/nginx/conf';
+import { markApplied } from '../libs/state';
 
 const previousBinaryPath = paths.nginx.bin.withName('nginx.old');
 const webPortRules = [
@@ -159,4 +160,5 @@ if (Bun.which('ufw')) {
 }
 
 const { stderr: version } = await execa`${paths.nginx.bin.value} -v`;
+await markApplied();
 logger.success(`nginx installed: ${version.replace('nginx version: ', '')} with ${nginxSources.openssl.directory}`);
