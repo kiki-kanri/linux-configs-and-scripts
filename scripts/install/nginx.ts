@@ -63,6 +63,17 @@ try {
     logger.warn(`Could not fetch the Cloudflare address ranges; ${cloudflareUpdaterPath.value} retries daily, or run it by hand.`);
 }
 
+const trustedProxiesPath = paths.nginx.prefixDir.join('conf.d/trusted-proxies.conf');
+if (!await trustedProxiesPath.exists()) {
+    await trustedProxiesPath.replaceFile(
+        `# The proxies in front of this nginx, such as another nginx that ends TLS, one per line as: set_real_ip_from ADDRESS_OR_CIDR;
+# Every site then takes the visitor address from X-Forwarded-For on their connections; list only the proxy itself, never a whole network.
+# Apply with: systemctl reload nginx.service
+`,
+        0o644,
+    );
+}
+
 try {
     // With the new binary, while the installed one still serves.
     await run`${binary.value} -t -q`;

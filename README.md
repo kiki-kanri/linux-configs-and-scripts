@@ -87,3 +87,14 @@ include public/access/cloudflare-only.conf;
 - 非 Cloudflare 的連線以 444 直接關閉，沒加的站不受影響。
 - 同一個站的每個 `server` 區塊都要加（含其他主機名稱與 listen），否則仍可從沒加的那個直連。
 - 這是站台層級的 HTTP 存取控制，不是防火牆：TCP／TLS 連線仍會到達主機，其他 Cloudflare 客戶也能從 Cloudflare 的 IP 送流量。需要更強的保證時用防火牆或 Authenticated Origin Pulls。
+
+## nginx：前面還有一層代理
+
+nginx 前面還有別的代理（例如另一台終結 TLS 的 nginx）時，在 `/etc/nginx/conf.d/trusted-proxies.conf` 加上那台的位址，所有站就會從 `X-Forwarded-For` 還原訪客 IP，之後 `systemctl reload nginx.service`：
+
+```nginx
+set_real_ip_from 10.0.0.5;
+```
+
+- 只列上一層代理本身，不要列整段內網，否則同網段的任何主機都能偽造訪客 IP。多層代理時每一層都只列自己的上一層。
+- 這個檔案只在不存在時建立，重跑 `install/nginx.ts` 不會覆蓋。
