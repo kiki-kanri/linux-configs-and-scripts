@@ -156,12 +156,33 @@ export async function removeAptRepository(name: string) {
 export async function selectPurgeable(names: readonly string[]) {
     const installed = await listInstalledPackages();
     const purgeable: string[] = [];
+    const swapped: Array<{ name: string; replacements: string[] }> = [];
+    // With the ones already chosen: alternatives such as two providers of what a kept package needs can each go alone, but not both.
     for (const name of names.filter((name) => installed.has(name))) {
-        const plan = await simulatePurgePlan([name]);
+        const plan = await simulatePurgePlan([
+            ...purgeable,
+            name,
+        ]);
+
         const dependents = plan.purged.filter((purged) => !names.includes(purged));
         if (dependents.length > 0) logger.warn(`${name} is kept: removing it would also remove ${dependents.join(', ')}.`);
-        else if (plan.installed.length > 0) logger.warn(`${name} is kept: removing it would install ${plan.installed.join(', ')} in its place.`);
-        else purgeable.push(name);
+        else if (plan.installed.length > 0) {
+            swapped.push({
+                name,
+                replacements: plan.installed,
+            });
+        } else purgeable.push(name);
+    }
+
+    // Retried once the rest are chosen: purged together with the package that depends on it, as apport-core-dump-handler with apport, nothing takes its place.
+    for (const { name, replacements } of swapped) {
+        const plan = await simulatePurgePlan([
+            ...purgeable,
+            name,
+        ]);
+
+        if (plan.installed.length === 0 && plan.purged.every((purged) => names.includes(purged))) purgeable.push(name);
+        else logger.warn(`${name} is kept: removing it would install ${replacements.join(', ')} in its place.`);
     }
 
     return purgeable;
