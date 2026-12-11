@@ -78,6 +78,7 @@ assertRoot();
 const { release } = await readSupportedOsRelease();
 // Before the index update, whose hook then writes the count of waiting security updates for the MOTD.
 await installConf('etc/apt/apt.conf.d/99-linux-configs-updates', 0o644);
+await installConf('etc/apt/apt.conf.d/80-linux-configs-retries', 0o644);
 logger.info('Updating the package index...');
 await updateAptIndex();
 if (options.initialSetup) {

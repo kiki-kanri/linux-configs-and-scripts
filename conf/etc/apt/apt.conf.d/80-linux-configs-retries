@@ -1,0 +1,2 @@
+// Cloud mirrors answer 503 for a few seconds at a time, and the default 3 retries give up after 7 s. apt retries only such transient errors, waiting 1, 2, 4… up to 30 s between attempts, so 8 retries wait about 2 minutes.
+Acquire::Retries "8";
