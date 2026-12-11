@@ -92,7 +92,8 @@ print_set() {
 }
 
 # Run
-tmp_dir="$(mktemp -d)"
+# Not under /tmp: at boot this runs alongside systemd-tmpfiles-setup.service, which empties a disk-backed /tmp (Debian 12).
+tmp_dir="$(mktemp -d -p /run)"
 trap 'rm -rf -- "${tmp_dir}"' EXIT
 install -d -m 755 "${STATE_DIR}"
 
@@ -101,19 +102,6 @@ if [[ "${1:-}" != --no-download ]]; then
     download_spamhaus v6 || failed=true
     download_et_compromised || failed=true
 fi
-
-# The administrator's exceptions, one address or CIDR range per line; connections to them are never refused.
-touch "${tmp_dir}/allow"
-if [[ -r "${ALLOW_FILE}" ]]; then
-    sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "${ALLOW_FILE}" >"${tmp_dir}/allow"
-    if grep -qvE -e "${IPV4_CIDR_PATTERN}" -e "${IPV6_CIDR_PATTERN}" "${tmp_dir}/allow"; then
-        echo "${ALLOW_FILE} has a line that is neither an address nor a CIDR range; the loaded table is unchanged." >&2
-        exit 1
-    fi
-fi
-
-grep -E "${IPV4_CIDR_PATTERN}" "${tmp_dir}/allow" >"${tmp_dir}/allow-v4" || true
-grep -vE "${IPV4_CIDR_PATTERN}" "${tmp_dir}/allow" >"${tmp_dir}/allow-v6" || true
 
 # Outbound SMTP is how a compromised host sends spam; only Postfix, where this host relays mail, may connect out.
 smtp_owner=''
@@ -126,8 +114,8 @@ fi
     echo 'table inet blocklist'
     echo 'delete table inet blocklist'
     echo 'table inet blocklist {'
-    print_set allow_v4 ipv4_addr interval "${tmp_dir}/allow-v4"
-    print_set allow_v6 ipv6_addr interval "${tmp_dir}/allow-v6"
+    print_set allow_v4 ipv4_addr interval /dev/null
+    print_set allow_v6 ipv6_addr interval /dev/null
     print_set drop_v4 ipv4_addr interval "${STATE_DIR}/spamhaus-v4.list"
     print_set drop_v6 ipv6_addr interval "${STATE_DIR}/spamhaus-v6.list"
     print_set compromised_v4 ipv4_addr '' "${STATE_DIR}/et-compromised.list"
@@ -178,4 +166,26 @@ EOF
 } >"${tmp_dir}/blocklist.nft"
 
 nft -f "${tmp_dir}/blocklist.nft"
+
+# The administrator's exceptions, one address or CIDR range per line; connections to them are never refused. Added one by one after the table, so a line nft rejects only loses its own exception: in the same transaction it would fail the whole load, and after the flush ruleset of an nftables.service start or reload leave no table at all.
+if [[ -r "${ALLOW_FILE}" ]]; then
+    # The second test keeps a last line without a newline.
+    while IFS= read -r entry || [[ -n "${entry}" ]]; do
+        # nft resolves a host name in place of an address, reads a number with a leading zero as octal (010 is 8), and could read anything else as more than one element.
+        set=''
+        if [[ "${entry}" =~ ^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}(/(0|[1-9][0-9]?))?$ ]]; then
+            set=allow_v4
+        elif [[ "${entry}" =~ ^[0-9A-Fa-f.:]*:[0-9A-Fa-f.:]*(/(0|[1-9][0-9]{0,2}))?$ ]]; then
+            set=allow_v6
+        fi
+
+        if [[ -n "${set}" ]] && nft add element inet blocklist "${set}" "{ ${entry} }"; then
+            continue
+        fi
+
+        echo "${ALLOW_FILE}: ${entry} is ignored." >&2
+        failed=true
+    done < <(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "${ALLOW_FILE}")
+fi
+
 [[ "${failed}" == false ]]
