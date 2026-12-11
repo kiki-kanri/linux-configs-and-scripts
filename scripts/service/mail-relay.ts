@@ -8,6 +8,7 @@ import {
 
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
+import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
     installPackages,
     setDebconfSelections,
@@ -79,8 +80,7 @@ async function addDomain(domain: string, newKey = false) {
     if (domains.includes(domain)) {
         logger.info(`${domain} is already allowed.`);
     } else {
-        const config = await domainsPath.readFile('utf8');
-        await domainsPath.replaceFile(`${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`);
+        await updateTextFile(domainsPath, (config) => `${config}${config === '' || config.endsWith('\n') ? '' : '\n'}${domain}\n`);
         logger.info(`Allowed ${domain}.`);
     }
 

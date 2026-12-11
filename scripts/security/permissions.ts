@@ -64,9 +64,9 @@ if (!suRestricted && !hasSudoMembers) logger.warn('The sudo group has no members
 if (!suRestricted && hasSudoMembers) {
     logger.info('Limiting su to the sudo group...');
     // After pam_rootok, so root still switches without a password.
-    const restricted = suPam.replace(/^auth\s+sufficient\s+pam_rootok\.so.*$/m, (line) => `${line}\n${suRestriction}`);
-    if (restricted === suPam) throw new Error(`${suPamPath.value} has no pam_rootok line to place the restriction after; add "${suRestriction}" by hand.`);
-    await suPamPath.replaceFile(restricted);
+    if (!await updateTextFile(suPamPath, (text) => text.replace(/^auth\s+sufficient\s+pam_rootok\.so.*$/m, (line) => `${line}\n${suRestriction}`))) {
+        throw new Error(`${suPamPath.value} has no pam_rootok line to place the restriction after; add "${suRestriction}" by hand.`);
+    }
 }
 
 logger.info('Turning off core dumps...');
