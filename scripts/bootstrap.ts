@@ -61,7 +61,10 @@ if (!proxmox) {
         validate: validateHostname,
     });
 
-    if (hostname !== currentHostname) {
+    // The current one may be only transient: GCP's images write no /etc/hostname, and with cloud-init off and no polkit to let networkd take the DHCP name, the host boots as localhost.
+    const staticHostname = (await new Path('/etc/hostname').readFileIfExists('utf8'))?.trim();
+    const changed = hostname !== currentHostname || hostname !== staticHostname;
+    if (changed) {
         await run`hostnamectl set-hostname ${hostname}`;
         // The line Debian and Ubuntu resolve the host's own name with; its other names stay.
         await updateTextFile(new Path('/etc/hosts'), (hosts) => hosts.replace(/^127\.0\.1\.1\s.*$/m, (line) => line.split(/(\s+)/).map((word) => word === currentHostname ? hostname : word).join('')));
@@ -70,7 +73,7 @@ if (!proxmox) {
     // cloud-init would put the instance's name back at the next boot, in the hostname and in /etc/hosts.
     const cloudConfigDir = new Path('/etc/cloud/cloud.cfg.d');
     const cloudConfigPath = cloudConfigDir.join('99-linux-configs-hostname.cfg');
-    if (await cloudConfigDir.exists() && hostname !== currentHostname) {
+    if (await cloudConfigDir.exists() && changed) {
         await cloudConfigPath.replaceFile('preserve_hostname: true\nmanage_etc_hosts: false\n', 0o644);
     }
 }
