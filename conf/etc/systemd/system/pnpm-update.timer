@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily update of pnpm within its major version
+
+[Timer]
+OnBootSec=5m
+OnUnitActiveSec=1d
+RandomizedDelaySec=30m
+
+[Install]
+WantedBy=timers.target

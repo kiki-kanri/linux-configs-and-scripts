@@ -14,14 +14,21 @@ import { readSupportedOsRelease } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertInteractive } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import {
+    installConf,
+    installFile,
+} from '../libs/conf';
 import { markApplied } from '../libs/state';
 
 const nodeMajor = 26;
+// pnpm-update.timer updates within this major; a new major is taken by changing it and rerunning this script.
+const pnpmMajor = 12;
 
 const options = new Command()
-    .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm and runs scripts/security/js-package-managers.ts.`)
+    .description(`Installs Node.js ${nodeMajor} from NodeSource, updates npm, installs pnpm ${pnpmMajor} with a daily update timer and runs scripts/security/js-package-managers.ts.`)
     .option('--reinstall', 'install the latest release over an existing installation')
     .option('-y, --yes', 'passed on to security/js-package-managers.ts: replace every user\'s configuration without asking')
     .parse()
@@ -55,11 +62,29 @@ if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)
     await installPackages(['nodejs'], { reinstall: options.reinstall });
 }
 
-logger.info('Updating npm...');
+logger.info('Updating npm and pnpm...');
 // Root's ~/.npmrc, once security/js-package-managers.ts has run, points the prefix at its home directory.
-await run`npm install -g --no-audit --prefix /usr npm@latest`;
+await run`npm install -g --no-audit --prefix /usr npm@latest pnpm@${pnpmMajor}`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
+const { stdout: pnpmVersion } = await execa`pnpm --version`;
+await installFile(
+    new Path('/etc/systemd/system/pnpm-update.service'),
+    new TextEncoder().encode(`[Unit]
+Description=Update pnpm within major version ${pnpmMajor}
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/npm install -g --no-audit --prefix /usr pnpm@${pnpmMajor}
+`),
+    0o644,
+);
+
+await installConf('etc/systemd/system/pnpm-update.timer', 0o644);
+await run`systemctl daemon-reload`;
+await run`systemctl --quiet enable --now pnpm-update.timer`;
 await runScript('security/js-package-managers.ts', ...options.yes ? ['--yes'] : []);
 await markApplied();
-logger.success(`Node.js installed: ${nodeVersion}; npm ${npmVersion}`);
+logger.success(`Node.js installed: ${nodeVersion}; npm ${npmVersion}; pnpm ${pnpmVersion}`);

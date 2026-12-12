@@ -58,7 +58,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/acme.ts` | acme.sh；重跑會更新並保留既有憑證 |
 | `install/docker.ts` | Docker Engine；之後建立的 bridge 網路發佈 port 預設只綁 loopback，要對外須明確指定位址 |
 | `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
-| `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js |
+| `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js；npm、pnpm 裝到 `/usr`，pnpm 由 timer 每日在 `node.ts` 寫死的大版本內更新 |
 | `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd），附 Cloudflare 網段更新與 Fail2Ban jail；每次執行都重建並重啟，`nginx.conf` 回到 repo 版本，只保留各主機的部分調整值，舊檔留在 `nginx.conf.old` |
 | `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
