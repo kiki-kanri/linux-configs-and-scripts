@@ -14,7 +14,10 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
-import { installConf } from '../libs/conf';
+import {
+    installConf,
+    installFile,
+} from '../libs/conf';
 import { markApplied } from '../libs/state';
 
 const removedPackages = [
@@ -109,9 +112,7 @@ for (const dir of [
     '/etc/systemd/system.conf.d',
     '/etc/systemd/user.conf.d',
 ]) {
-    const path = new Path(dir, 'zz-linux-configs-telemetry.conf');
-    await path.parent.makeDirectory(0o755);
-    await path.replaceFile(managerConf, 0o644);
+    await installFile(new Path(dir, 'zz-linux-configs-telemetry.conf'), managerConf, 0o644);
 }
 
 // Go reads its telemetry mode from the user's configuration only; existing users can run go telemetry off.

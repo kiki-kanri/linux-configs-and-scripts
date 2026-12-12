@@ -70,7 +70,7 @@ const { stdout: npmVersion } = await execa`npm --version`;
 const { stdout: pnpmVersion } = await execa`pnpm --version`;
 await installFile(
     new Path('/etc/systemd/system/pnpm-update.service'),
-    new TextEncoder().encode(`[Unit]
+    `[Unit]
 Description=Update pnpm within major version ${pnpmMajor}
 Wants=network-online.target
 After=network-online.target
@@ -78,7 +78,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/npm install -g --no-audit --prefix /usr --allow-scripts=pnpm pnpm@${pnpmMajor}
-`),
+`,
     0o644,
 );
 

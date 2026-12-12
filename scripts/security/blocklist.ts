@@ -10,7 +10,10 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
-import { installConf } from '../libs/conf';
+import {
+    installConf,
+    installFile,
+} from '../libs/conf';
 import { markApplied } from '../libs/state';
 
 const allowListPath = new Path('/etc/nft-blocklist/allow.list');
@@ -32,8 +35,8 @@ await installConf('etc/systemd/system/nft-blocklist-update.service', 0o644);
 await installConf('etc/systemd/system/nft-blocklist-update.timer', 0o644);
 await installConf('etc/systemd/system/nftables.service.d/zz-nft-blocklist.conf', 0o644);
 if (!await allowListPath.exists()) {
-    await allowListPath.parent.makeDirectory(0o755);
-    await allowListPath.replaceFile(
+    await installFile(
+        allowListPath,
         `# Addresses or CIDR ranges the blocklist never refuses connections to, one per line; SMTP to public addresses stays refused.
 # Apply with: systemctl restart nft-blocklist.service
 `,

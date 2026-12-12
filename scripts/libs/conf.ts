@@ -1,4 +1,3 @@
-import { writeFileIfChanged } from '@kikiutils/scripts-kit/files';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
@@ -10,9 +9,18 @@ export async function installConf(path: string, mode: number) {
     return await installFile(new Path('/', path), await paths.repo.confDir.join(path).readFile(), mode);
 }
 
-export async function installFile(target: Path, data: Uint8Array, mode: number) {
+export async function installFile(target: Path, data: string | Uint8Array, mode: number) {
     await target.parent.makeDirectory(0o755);
-    await writeFileIfChanged(target, data, mode);
+    // Owned by root as well: a file left to another user with the same content would otherwise stay theirs to edit.
+    await target.replaceFile(
+        data,
+        {
+            gid: 0,
+            mode,
+            uid: 0,
+        },
+    );
+
     return target;
 }
 

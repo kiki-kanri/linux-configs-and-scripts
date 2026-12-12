@@ -5,10 +5,7 @@ import {
     run,
     runScript,
 } from '@kikiutils/scripts-kit/exec';
-import {
-    backupFiles,
-    writeFileIfChanged,
-} from '@kikiutils/scripts-kit/files';
+import { backupFiles } from '@kikiutils/scripts-kit/files';
 import { isUnitActive } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
@@ -100,7 +97,15 @@ AcceptEnv LANG LC_* COLORTERM NO_COLOR
 `;
 
 const restoreDropIn = await backupFiles([dropInPath]);
-const dropInChanged = await writeFileIfChanged(dropInPath, dropIn, 0o644);
+const dropInChanged = await dropInPath.replaceFile(
+    dropIn,
+    {
+        gid: 0,
+        mode: 0o644,
+        uid: 0,
+    },
+);
+
 logger.info(dropInChanged ? `Wrote ${dropInPath.value}.` : `${dropInPath.value} is up to date.`);
 
 let restartAttempted = false;

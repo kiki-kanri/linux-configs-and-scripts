@@ -5,6 +5,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import * as paths from '../../constants/paths';
 import {
     installConf,
+    installFile,
     listConfFiles,
 } from '../conf';
 
@@ -80,11 +81,7 @@ export async function syncNginxConf(upstreamConfDir: Path) {
     await prefixDir.join('certs').makeDirectory(0o700);
 
     const restore = await backupFiles([...files.keys()].map((file) => new Path(file)));
-    for (const [file, data] of files) {
-        const path = new Path(file);
-        await path.parent.makeDirectory(0o755);
-        await path.replaceFile(data, 0o644);
-    }
+    for (const [file, data] of files) await installFile(new Path(file), data, 0o644);
 
     return restore;
 }

@@ -4,6 +4,7 @@ import {
 } from 'node:crypto';
 
 import { run } from '@kikiutils/scripts-kit/exec';
+import { getGroupEntry } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { canConnect } from '@kikiutils/scripts-kit/net';
 import { waitUntil } from '@kikiutils/scripts-kit/wait';
@@ -40,16 +41,18 @@ export async function applyRelay(hostname: string, action: 'reload-or-restart' |
     const keys = await Array.fromAsync(domains, ensureDkimKey);
     // Also repairs a key left root-owned by an interrupted run.
     if (keys.length > 0) await chown('opendkim:opendkim', ...keys.map((key) => key.path));
-    await writeTable(senderAccessPath, domains.map((domain) => `${domain} OK`), 0o644, 'root:root');
+    // Installed with the opendkim package.
+    const opendkimGid = (await getGroupEntry('opendkim'))!.gid;
+    await writeTable(senderAccessPath, domains.map((domain) => `${domain} OK`), 0o644, 0);
     await writeTable(
         opendkimDir.join('KeyTable'),
         keys.map((key) => `${key.selector}._domainkey.${key.domain} ${key.domain}:${key.selector}:${key.path.value}`),
         0o640,
-        'root:opendkim',
+        opendkimGid,
     );
 
-    await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, 'root:opendkim');
-    await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, 'root:opendkim');
+    await writeTable(opendkimDir.join('SigningTable'), keys.map((key) => `*@${key.domain} ${key.selector}._domainkey.${key.domain}`), 0o640, opendkimGid);
+    await writeTable(opendkimDir.join('TrustedHosts'), networks, 0o640, opendkimGid);
 
     await run`systemctl ${action} opendkim`;
     const listening = await waitUntil(
@@ -230,7 +233,13 @@ export async function readSenderDomains(hostname: string) {
     return domains;
 }
 
-async function writeTable(path: Path, lines: string[], mode: number, owner: string) {
-    await path.replaceFile(lines.map((line) => `${line}\n`).join(''), mode);
-    await chown(owner, path);
+async function writeTable(path: Path, lines: string[], mode: number, gid: number) {
+    await path.replaceFile(
+        lines.map((line) => `${line}\n`).join(''),
+        {
+            gid,
+            mode,
+            uid: 0,
+        },
+    );
 }

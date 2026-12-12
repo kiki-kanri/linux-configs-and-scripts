@@ -79,8 +79,8 @@ const forwardingConfigPath = await installConf('etc/sysctl.d/99-zz-docker.conf',
 await applySysctl(forwardingConfigPath);
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
-const configStat = await daemonConfigPath.stat({ throwIfNoEntry: false });
-const daemonConfig = configStat ? JSON.parse(await daemonConfigPath.readFile('utf8')) as DockerDaemonConfig : {};
+const configText = await daemonConfigPath.readFileIfExists('utf8');
+const daemonConfig = configText === undefined ? {} : JSON.parse(configText) as DockerDaemonConfig;
 // ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
 const changeBridgeDefault = daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
 const addressPools = [dockerAddressPool];
@@ -99,7 +99,7 @@ if (daemonConfigChanged) {
     }
 
     await daemonConfigPath.parent.makeDirectory(0o755);
-    await daemonConfigPath.replaceFile(`${JSON.stringify(daemonConfig, undefined, 4)}\n`, configStat ? undefined : 0o644);
+    await daemonConfigPath.replaceFile(`${JSON.stringify(daemonConfig, undefined, 4)}\n`, configText === undefined ? 0o644 : undefined);
     // Right after the write: a rerun only sees an unchanged file and would leave the daemon on the old settings.
     await run`systemctl restart docker`;
 }
