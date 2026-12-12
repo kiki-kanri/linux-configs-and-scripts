@@ -64,7 +64,7 @@ if (installedVersion && Bun.semver.satisfies(installedVersion, `>=${nodeMajor}`)
 
 logger.info('Updating npm and pnpm...');
 // Root's ~/.npmrc, once security/js-package-managers.ts has run, points the prefix at its home directory.
-await run`npm install -g --no-audit --prefix /usr npm@latest pnpm@${pnpmMajor}`;
+await run`npm install -g --no-audit --prefix /usr --allow-scripts=pnpm npm@latest pnpm@${pnpmMajor}`;
 const { stdout: nodeVersion } = await execa`node --version`;
 const { stdout: npmVersion } = await execa`npm --version`;
 const { stdout: pnpmVersion } = await execa`pnpm --version`;
@@ -77,7 +77,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/npm install -g --no-audit --prefix /usr pnpm@${pnpmMajor}
+ExecStart=/usr/bin/npm install -g --no-audit --prefix /usr --allow-scripts=pnpm pnpm@${pnpmMajor}
 `),
     0o644,
 );
