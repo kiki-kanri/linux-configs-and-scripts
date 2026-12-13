@@ -62,8 +62,9 @@ add_repository() {
 }
 
 # Usage: size_kib DIR
+# du still prints the total, without what it cannot read, when part of DIR is unreadable, such as files a root-run Git left behind; those failures are Git's to report.
 size_kib() {
-    du -sk -- "$1" | cut -f 1
+    { du -sk -- "$1" 2>/dev/null || true; } | cut -f 1
 }
 
 # Usage: run_gc COMMON_DIR LOG_FILE
@@ -143,12 +144,16 @@ wait_for_one() {
 # Run
 main() {
     local cpu_count jobs scan_directory scan_failed directory marker candidate index
-    local -a directories=() scan_directories=()
+    local -a directories=() git_env_vars=() scan_directories=()
 
     # Read by the functions above through dynamic scoping.
     local prune_now=false failed work_dir
     local -a repositories=() pids=()
     local -A seen=()
+
+    # A variable such as GIT_DIR or GIT_OBJECT_DIRECTORY inherited from a hook or alias would point discovery and GC, including --prune=now, at another repository; CDPATH would send relative directories elsewhere.
+    mapfile -t git_env_vars < <(git rev-parse --local-env-vars)
+    unset CDPATH "${git_env_vars[@]}"
 
     cpu_count="$(nproc)"
     jobs=$((cpu_count > 4 ? 4 : cpu_count))
@@ -211,7 +216,9 @@ main() {
     done
 
     work_dir="$(mktemp -d)"
-    trap 'rm -rf -- "${work_dir}"' EXIT
+    # Expanded now: an errexit inside main runs the trap after main's locals are gone.
+    # shellcheck disable=SC2064
+    trap "rm -rf -- $(printf '%q' "${work_dir}")" EXIT
     trap 'terminate_children 129' HUP
     trap 'terminate_children 130' INT
     trap 'terminate_children 143' TERM
