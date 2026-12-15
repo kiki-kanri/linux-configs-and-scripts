@@ -37,6 +37,9 @@ const legacyConfPaths = [
     paths.nginx.prefixDir.join('conf.d/fail2ban-deny.conf'),
 ];
 
+// proxies/default-no-host.conf sends $forwarded_proto, which the old nginx.conf does not define; its map, with the comment above it, goes into the old http block.
+const forwardedProtoMap = /^[ \t]*#[^\n]*\n[ \t]*map[^\n]*\$forwarded_proto \{\n[\s\S]*?^[ \t]*\}\n/m;
+const httpBlockStart = /^[ \t]*http[ \t]*\{[ \t]*\n/m;
 const geoipLoad = /^[ \t]*load_module[ \t]+\S*geoip2?_module\.so;[ \t]*(?:\n|$)/gm;
 const websocketInclude = /^[ \t]*include[ \t]+public\/proxies\/websocket\.conf;[ \t]*(?:\n|$)/gm;
 
@@ -77,7 +80,15 @@ async function migrateConf() {
 
     try {
         for (const conf of replacements) await installConf(conf, 0o644);
-        await updateTextFile(mainPath, (text) => text.replaceAll(geoipLoad, ''));
+        const map = (await paths.repo.confDir.join('etc/nginx/nginx.conf').readFile('utf8')).match(forwardedProtoMap)![0];
+        await updateTextFile(
+            mainPath,
+            (text) => {
+                text = text.replaceAll(geoipLoad, '');
+                return text.includes('$forwarded_proto') ? text : text.replace(httpBlockStart, (start) => `${start}${map}\n`);
+            },
+        );
+
         for (const path of sitePaths) await updateTextFile(path, (text) => text.replaceAll(websocketInclude, ''));
         for (const path of legacyConfPaths) await path.rm({ force: true });
         await run`nginx -t -q`;
