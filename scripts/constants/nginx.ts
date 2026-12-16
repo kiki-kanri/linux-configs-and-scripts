@@ -31,9 +31,9 @@ export const nginxSources = {
         url: 'https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz',
     },
     pcre2: {
-        directory: 'pcre2-10.49',
-        sha256: '929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae',
-        url: 'https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.gz',
+        directory: 'pcre2-10.50',
+        sha256: '6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d',
+        url: 'https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.gz',
     },
     zlib: {
         directory: 'zlib-1.4',
