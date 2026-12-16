@@ -198,7 +198,6 @@ if (onlySwapFile && (size === undefined ? activeSwaps.length === 0 && swapFiles.
     if (size !== undefined) {
         if (!swapFileSystems.includes(fileSystem)) throw new Error(`${swapFilePath.parent.value} is on ${fileSystem}, which cannot hold a swap file; this script supports ${swapFileSystems.join(', ')}.`);
         const available = Number((await runParsed`df --output=avail --block-size=1 ${swapFilePath.parent.value}`).stdout.split('\n')[1]) + (swapFileSize ?? 0);
-        // Leaving a gigabyte so that the disk is not left full.
         if (available < size + gib) throw new Error(`${swapFilePath.parent.value} has ${formatSize(available)} free, not enough for ${formatSize(size)} of swap with a gigabyte to spare.`);
     }
 

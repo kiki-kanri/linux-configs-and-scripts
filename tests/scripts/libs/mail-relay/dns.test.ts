@@ -21,6 +21,7 @@ describe('isDmarcRecord', () => {
         expect(isDmarcRecord('v=DMARC10; p=none')).toBe(false);
         expect(isDmarcRecord('v=spf1 -all')).toBe(false);
         expect(isDmarcRecord('p=none; v=DMARC1')).toBe(false);
+        expect(isDmarcRecord('v=dmarc1; p=none')).toBe(false);
     });
 });
 
