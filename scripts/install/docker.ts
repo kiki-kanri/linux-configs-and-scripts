@@ -23,6 +23,7 @@ import { installConf } from '../libs/conf';
 import { markApplied } from '../libs/state';
 
 interface DockerDaemonConfig {
+    'bip'?: string;
     'default-address-pools'?: Array<typeof dockerAddressPool>;
     'default-network-opts'?: { bridge?: Record<string, string> };
     'ip'?: string;
@@ -31,6 +32,8 @@ interface DockerDaemonConfig {
 }
 
 const daemonConfigPath = new Path('/etc/docker/daemon.json');
+// The pool's first /24. Without bip, docker0 keeps the 172.17.0.1/16 from the package's first start, which covers the whole pool, so every new network fails until a reboot.
+const bridgeAddress = '172.17.0.1/24';
 const loopback = '127.0.0.1';
 const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
 
@@ -86,9 +89,10 @@ const changeBridgeDefault = daemonConfig['default-network-opts']?.bridge?.[bindi
 const addressPools = [dockerAddressPool];
 // json-file, the default, grows without bound; local rotates and compresses. A driver or options chosen by the administrator stay: options written for json-file can be invalid for local.
 const setLogDriver = daemonConfig['log-driver'] === undefined && daemonConfig['log-opts'] === undefined;
-const daemonConfigChanged = daemonConfig.ip !== loopback || changeBridgeDefault || setLogDriver || !isEqual(daemonConfig['default-address-pools'], addressPools);
+const daemonConfigChanged = daemonConfig.bip !== bridgeAddress || daemonConfig.ip !== loopback || changeBridgeDefault || setLogDriver || !isEqual(daemonConfig['default-address-pools'], addressPools);
 if (daemonConfigChanged) {
-    logger.info(`Setting the default port binding (${loopback}), the address pool (${dockerAddressPool.base}) and the log driver in ${daemonConfigPath.value}...`);
+    logger.info(`Setting the default port binding (${loopback}), the address pool (${dockerAddressPool.base}), the default bridge address (${bridgeAddress}) and the log driver in ${daemonConfigPath.value}...`);
+    daemonConfig.bip = bridgeAddress;
     daemonConfig.ip = loopback;
     daemonConfig['default-address-pools'] = addressPools;
     if (setLogDriver) daemonConfig['log-driver'] = 'local';
