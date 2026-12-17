@@ -67,9 +67,9 @@ if (installed === release.version) {
     const archive = await downloadVerified(`https://go.dev/dl/${file.filename}`, file.sha256, file.filename);
 
     await replaceDirectoryFromArchive(installDir, archive, file.filename, async (extractedDir) => extractedDir.join('go'));
-
-    for (const binary of binaries) await paths.system.localBinDir.join(binary).replaceSymlink(installDir.join('bin', binary));
     logger.success(`${release.version} installed: ${binaries.map((binary) => paths.system.localBinDir.join(binary).value).join(', ')}`);
 }
 
+// Also when nothing was downloaded, so a rerun restores links an interrupted run or a user left missing.
+for (const binary of binaries) await paths.system.localBinDir.join(binary).replaceSymlink(installDir.join('bin', binary));
 await markApplied();
