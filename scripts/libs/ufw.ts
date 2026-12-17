@@ -3,15 +3,15 @@ import { runParsed } from '@kikiutils/scripts-kit/exec';
 export interface UfwRule {
     action: string;
     /** Absent for a rule to any address of the host. */
-    destination?: string;
+    destination?: string | undefined;
     inbound: boolean;
-    interface?: string;
+    interface?: string | undefined;
     /** Absent for a rule on every port. */
-    ports?: Array<[number, number]>;
-    protocol?: string;
+    ports?: Array<[number, number]> | undefined;
+    protocol?: string | undefined;
     route: boolean;
     /** Absent for a rule open to any source. */
-    source?: string;
+    source?: string | undefined;
     text: string;
 }
 

@@ -18,7 +18,7 @@ export interface CloudflareZone {
 
 export interface DnsRecordSet {
     /** Existing records of the same type and name are replaced only when their content starts with this, case-insensitively. */
-    contentPrefix?: string;
+    contentPrefix?: string | undefined;
     contents: string[];
     name: string;
     proxied?: boolean;
