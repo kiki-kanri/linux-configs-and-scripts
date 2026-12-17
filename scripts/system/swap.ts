@@ -154,6 +154,9 @@ const blockDevices = [
     ...new Set([
         ...activeSwaps.filter(({ name, type }) => type === 'partition' && isBlockDevice(name)).map(({ name }) => name),
         ...(await readSwapUnitTargets()).filter((what) => isBlockDevice(what)),
+        // Also those systemd has not loaded, such as a noauto line or a disabled unit, which the cleanup below would otherwise remove.
+        ...fstabSwaps.filter((spec) => isBlockDevice(spec)),
+        ...otherUnits.map(({ what }) => what).filter((what) => isBlockDevice(what)),
     ]),
 ];
 
