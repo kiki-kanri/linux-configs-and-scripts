@@ -14,7 +14,10 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
-import { readSshdConfig } from '../libs/sshd';
+import {
+    readSshdConfig,
+    readSshdPorts,
+} from '../libs/sshd';
 import { markApplied } from '../libs/state';
 
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
@@ -111,10 +114,10 @@ logger.info(dropInChanged ? `Wrote ${dropInPath.value}.` : `${dropInPath.value} 
 let restartAttempted = false;
 try {
     await run`sshd -t`;
-    // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well.
-    const ports = (await readSshdConfig()).get('port')!;
-    if (ports.length !== 1 || ports[0] !== port) {
-        throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port. Remove that line, then rerun.`);
+    // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well, and a ListenAddress with a port of its own ignores Port.
+    const ports = await readSshdPorts();
+    if (ports.length !== 1 || ports[0] !== Number(port)) {
+        throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port or a ListenAddress with a port. Remove that line, then rerun.`);
     }
 
     if (Bun.which('ufw')) {
