@@ -33,7 +33,7 @@ const upstreamFiles = [
     'uwsgi_params',
 ];
 
-function carryOverTunables(next: string, previous: string) {
+export function carryOverTunables(next: string, previous: string) {
     for (const name of tunables) {
         const pattern = new RegExp(`^([ \\t]*${name}[ \\t]+)([^;\\n]+;)`, 'm');
         const value = pattern.exec(previous)?.[2];

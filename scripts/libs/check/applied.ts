@@ -7,6 +7,7 @@ import {
     listBinFiles,
     listConfFiles,
 } from '../conf';
+import { carryOverTunables } from '../nginx/conf';
 import {
     hashScriptFiles,
     readAppliedScripts,
@@ -20,8 +21,8 @@ import {
     warn,
 } from './result';
 
-// The per-host tunables make the installed nginx.conf differ by design.
-const skippedConfFiles = new Set(['etc/nginx/nginx.conf']);
+// Compared with the per-host tunables it keeps carried over, as install/nginx.ts writes it.
+const nginxMainConf = 'etc/nginx/nginx.conf';
 
 export async function checkAppliedScripts() {
     const results: CheckResult[] = [];
@@ -73,9 +74,10 @@ export async function checkInstalledFiles() {
         source,
         target,
     } of await listConfFiles()) {
-        if (skippedConfFiles.has(relative)) continue;
         const installed = await target.readFileIfExists();
-        if (installed && Buffer.compare(installed, await source.readFile()) !== 0) changed.push(target.value);
+        if (!installed) continue;
+        const expected = relative === nginxMainConf ? Buffer.from(carryOverTunables(await source.readFile('utf8'), installed.toString())) : await source.readFile();
+        if (Buffer.compare(installed, expected) !== 0) changed.push(target.value);
     }
 
     if ((await readAppliedScripts())['install/bin.ts']) {
