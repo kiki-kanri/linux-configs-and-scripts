@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/install/acme.ts --email <address>
+// Usage: sudo scripts/kit/run.sh scripts/install/acme.ts [--email <address>]
 
 import { tmpdir } from 'node:os';
 
@@ -9,6 +9,7 @@ import {
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
@@ -17,13 +18,17 @@ import { markApplied } from '../libs/state';
 
 const options = new Command()
     .description('Installs acme.sh. Rerunning updates acme.sh and keeps existing certificates and the account.')
-    .requiredOption('-e, --email <address>', 'ACME account email')
+    .option('-e, --email <address>', 'ACME account email; without it, a terminal asks')
     .parse()
     .opts();
 
-if (!/^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(options.email)) throw new Error(`Invalid ACME account email: ${options.email}.`);
-
 assertRoot();
+const email = await resolveValue({
+    message: 'ACME account email',
+    validate: (value) => /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(value) ? undefined : 'Not an email address.',
+    value: options.email,
+});
+
 const missingPackages = [
     ...Bun.which('crontab') ? [] : ['cron'],
     ...Bun.which('git') ? [] : ['git'],
@@ -41,9 +46,9 @@ if (missingPackages.length > 0) {
     logger.info('Cloning acme.sh...');
     await run`git clone --depth=1 https://github.com/acmesh-official/acme.sh.git ${cloneDir.value}`;
 
-    logger.info(`Installing acme.sh for ${options.email}...`);
+    logger.info(`Installing acme.sh for ${email}...`);
     // The installer copies itself from its working directory.
-    await run({ cwd: cloneDir.value })`./acme.sh --install -m ${options.email}`;
+    await run({ cwd: cloneDir.value })`./acme.sh --install -m ${email}`;
 }
 
 logger.info('Setting Let\'s Encrypt as the default CA...');
