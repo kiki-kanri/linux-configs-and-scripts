@@ -16,14 +16,16 @@ import {
 import { logger } from '@kikiutils/scripts-kit/logger';
 import {
     assertInteractive,
+    confirm,
     resolveValue,
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { markApplied } from './libs/state';
+import { isUfwActive } from './libs/ufw';
 
-new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname and the sshd settings. Safe to rerun: every step brings the host to the same state.').parse();
+new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname and the sshd settings, then offers to enable UFW and install Docker, nginx and acme.sh. Safe to rerun: every step brings the host to the same state.').parse();
 
 function validateHostname(value: string) {
     // Dots too: a host may carry its fully qualified name, and the one it has now is the default.
@@ -78,7 +80,7 @@ if (!proxmox) {
     }
 }
 
-// The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port rule, so no v6 copy of it is left behind. Enabling UFW is left to the administrator.
+// The hosts have no IPv6 connectivity, so UFW's v6 rules would only be noise. Before ssh.ts, which adds the sshd port rule, so no v6 copy of it is left behind.
 await updateTextFile(new Path('/etc/default/ufw'), (defaults) => defaults.replace(/^IPV6=yes$/m, 'IPV6=no'));
 
 // The nodes of a cluster reach one another as root over SSH on port 22, for migrations among other things.
@@ -106,10 +108,39 @@ try {
     logger.warn('shfmt was not installed; rerun scripts/install/shfmt.ts later.');
 }
 
-logger.info('UFW has the sshd port allowed but is not enabled; enable it with: ufw enable');
-if (await isProxmoxFirewallEnabled()) {
-    logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
+await markApplied();
+
+if (await isProxmoxFirewallEnabled()) logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
+// Not on Proxmox VE, which has its own firewall: UFW allowing only SSH would block the web interface and corosync.
+const enableUfw = !proxmox && await confirm({
+    default: true,
+    message: 'Enable UFW? The setup has allowed the sshd port.',
+});
+
+const docker = await confirm({
+    default: true,
+    message: 'Install Docker and ufw-docker?',
+});
+
+const nginx = await confirm({
+    default: true,
+    message: 'Install nginx?',
+});
+
+const acme = await confirm({
+    default: true,
+    message: 'Install acme.sh?',
+});
+
+// --force skips UFW's own prompt about disrupting SSH; ssh.ts has allowed the sshd port.
+if (enableUfw) await run`ufw --force enable`;
+// Before the long nginx build, so that its email question comes right after the ones above.
+if (acme) await runScript('install/acme.ts');
+if (docker) {
+    await runScript('install/docker.ts');
+    if (await isUfwActive()) await runScript('install/ufw-docker.ts');
+    else logger.warn('UFW is not active, so ufw-docker was not installed; after enabling UFW, run scripts/install/ufw-docker.ts.');
 }
 
-await markApplied();
+if (nginx) await runScript('install/nginx.ts');
 logger.success('The host is set up. Reboot to apply the kernel and memory tuning.');

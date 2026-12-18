@@ -20,8 +20,7 @@ BOOTSTRAP
 ```
 
 - 無訂閱的 Proxmox VE 先把 APT 換成 no-subscription 套件庫，否則 `apt-get update` 會失敗。
-- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；只詢問時區、主機名稱（PVE 不問）與 sshd 設定，完成後自行重開機。
-- UFW 只放行 sshd 的 port，不會啟用。
+- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；詢問時區、主機名稱（PVE 不問）與 sshd 設定，最後詢問是否啟用 UFW（會放行 sshd 的 port；Proxmox VE 上不問）、安裝 Docker 與 ufw-docker（UFW 未啟用時只裝 Docker）、nginx、acme.sh，完成後自行重開機。
 - 系統 log 只留 journal（`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
 - 主機與容器主動連往每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`）的位址會被拒絕，外部連入不受影響；連往公網的 SMTP 只有 Postfix 能發出。要放行某個目的地，加進 `/etc/nft-blocklist/allow.list` 後執行 `systemctl restart nft-blocklist.service`。
 
