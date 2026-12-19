@@ -162,8 +162,9 @@ async function check() {
 
         if (!resolvable.includes(true)) fail(`${domain} needs an A, AAAA or MX record; receivers commonly reject sender domains without one.`);
         if (!(await getSpfTerms(domain))?.includes(`include:${hostname}`)) fail(`${domain} needs one SPF record including ${hostname}: ${spf[2]}`);
-        // Bun returns each string of a multi-string TXT record as a separate record (oven-sh/bun#44692). A selector holds one record, so its strings are joined back.
-        const published = parseTags((await getTxtRecords(dkim[1])).join('').replaceAll(/\s+/g, ''));
+        // A selector must hold one record; verifiers may pick any of several.
+        const records = await getTxtRecords(dkim[1]);
+        const published = parseTags(records.length === 1 ? records[0]!.replaceAll(/\s+/g, '') : '');
         if (published.get('p') !== parseTags(dkim[2].replaceAll(/\s+/g, '')).get('p') || (published.get('k') ?? 'rsa') !== 'rsa') fail(`${dkim[1]} does not publish the signing key: ${dkim[2]}`);
 
         const dmarc = (await getTxtRecords(`_dmarc.${domain}`)).filter(isDmarcRecord);
