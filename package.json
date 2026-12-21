@@ -32,7 +32,7 @@
     "eslint": "^10.17.0",
     "execa": "^10.2.1",
     "ipaddr.js": "^2.5.0",
-    "ts-extras": "^3.0.1",
+    "ts-extras": "^3.0.2",
     "typescript": "^6.0.3"
   },
   "overrides": {
