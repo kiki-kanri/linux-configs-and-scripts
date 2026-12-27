@@ -40,10 +40,21 @@ const policies: Array<[string, object]> = [
 const removedApps = /^(?:libreoffice|remmina|rhythmbox|shotwell|thunderbird)(?:-|$)/;
 const removedPackages = new Set([
     'cups-browsed',
+    'deja-dup',
+    'gnome-calendar',
+    'gnome-characters',
+    'gnome-clocks',
+    'gnome-font-viewer',
+    'gnome-logs',
+    'gnome-snapshot',
     'hplip',
     // LibreOffice's Python bridge; left out, it would hold back the packages it depends on.
     'python3-uno',
+    'showtime',
+    'simple-scan',
+    'sysprof',
     'transmission-gtk',
+    'usb-creator-gtk',
 ]);
 
 // The switch in GNOME's Settings > Privacy > Connectivity, which NetworkManager remembers.
@@ -54,7 +65,7 @@ const networkManager = [
 ];
 
 const options = new Command()
-    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird and Transmission, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
     .option('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
     .parse()
     .opts();
