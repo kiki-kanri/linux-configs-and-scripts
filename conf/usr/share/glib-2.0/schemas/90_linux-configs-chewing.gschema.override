@@ -1,5 +1,7 @@
 # Installed by scripts/install/chewing.ts. Defaults only: what a user sets in the Chewing preferences wins.
 
 [org.freedesktop.IBus.Chewing]
+cand-per-page=9
 # The right Shift switches between Chinese and English, leaving the left one for typing; the package's default is Caps Lock.
 chi-eng-mode-toggle='shift_r'
+vertical-lookup-table=true
