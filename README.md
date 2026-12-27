@@ -59,6 +59,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
 | `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js；npm、pnpm 裝到 `/usr`，pnpm 由 timer 每日在 `node.ts` 寫死的大版本內更新 |
 | `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd），附 Cloudflare 網段更新與 Fail2Ban jail；每次執行都重建並重啟，`nginx.conf` 回到 repo 版本，只保留各主機的部分調整值，舊檔留在 `nginx.conf.old` |
+| `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，加入已登入使用者的輸入來源；預設以右 Shift 切換中英文，不蓋掉使用者自己的設定 |
 | `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
 | `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
