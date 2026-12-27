@@ -5,10 +5,7 @@ import {
     run,
     runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import {
-    installMissingPackages,
-    isPackageInstalled,
-} from '@kikiutils/scripts-kit/linux/apt';
+import { installMissingPackages } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -25,7 +22,7 @@ const unit = 'gnome-remote-desktop.service';
 const unset = '(null)';
 
 const options = new Command()
-    .description('Turns on GNOME\'s Remote Login, which shows the login screen over RDP from boot on without anyone logged in at the host. The firewall is left alone: allow port 3389/tcp in it yourself. A connection first takes a user name and password of its own, read from RDP_PASSWORD or asked for, then those of an account on the host. Also keeps the host from sleeping.')
+    .description('Turns on the Remote Login of GNOME 47 or later, which shows the login screen over RDP from boot on without anyone logged in at the host. The firewall is left alone: allow the port, 3389/tcp by default, in it yourself. A connection first takes a user name and password of its own, read from RDP_PASSWORD or asked for, then those of an account on the host. Also keeps the host from sleeping.')
     .option('--username <name>', 'user name for connecting, set together with its password; without it, asked when run from a terminal, and the current one, or "rdp", otherwise')
     .parse()
     .opts();
@@ -42,7 +39,9 @@ async function readStatus() {
 }
 
 assertRoot();
-if (!await isPackageInstalled('gnome-shell')) throw new Error('Remote Login is a part of GNOME, which is not installed.');
+// grdctl takes the password from standard input since 47.
+const gnomeVersion = /^GNOME Shell (\d+)/.exec((await runParsed({ reject: false })`gnome-shell --version`).stdout ?? '')?.[1];
+if (!gnomeVersion || Number(gnomeVersion) < 47) throw new Error('This needs GNOME 47 or later, which Debian has from 13 and Ubuntu from 26.04 on.');
 await installMissingPackages([
     'gnome-remote-desktop',
     'openssl',
@@ -86,10 +85,11 @@ await run`systemctl --quiet enable --now ${unit}`;
 if (username || !hasCertificate) await run`systemctl restart ${unit}`;
 
 const applied = await readStatus();
-if (applied.get('Status') !== 'enabled' || applied.get('TLS fingerprint') === unset || applied.get('Username') === unset) {
+const credentialsApplied = username ? applied.get('Username') === username && applied.get('Password') === password : applied.get('Username') === currentUsername;
+if (applied.get('Status') !== 'enabled' || applied.get('TLS fingerprint') === unset || !credentialsApplied) {
     throw new Error('Remote Login did not take the settings; see grdctl --system status and journalctl -u gnome-remote-desktop.service.');
 }
 
 await markApplied();
 logger.info(`TLS fingerprint: ${applied.get('TLS fingerprint')}`);
-logger.success('Remote Login is on, on port 3389/tcp; allow it in the firewall for the addresses you connect from. Log out at the host\'s own screen before connecting with the same account. Windows needs "use redirection server name:i:1" in its .rdp file.');
+logger.success(`Remote Login is on, on port ${applied.get('Port')}/tcp; allow it in the firewall for the addresses you connect from. Log out at the host's own screen before connecting with the same account. Windows needs "use redirection server name:i:1" in its .rdp file.`);

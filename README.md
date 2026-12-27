@@ -72,7 +72,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `security/blocklist.ts` ★ | 上述的 IP 封鎖清單 |
 | `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測）；**直接覆蓋**所有帳號的設定檔，包括 `.npmrc` 裡的私有 registry 與 token |
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
-| `service/remote-desktop.ts` | 開啟 GNOME 的「遠端登入」（RDP），重開機後不必先在本機登入就能連；設定連線專用的帳密，並停用睡眠。防火牆的 3389/tcp 需自行放行；Windows 的 `.rdp` 檔需有 `use redirection server name:i:1` |
+| `service/remote-desktop.ts` | 開啟 GNOME 47 以上（Debian 13、Ubuntu 26.04 起）的「遠端登入」（RDP），重開機後不必先在本機登入就能連；設定連線專用的帳密，並停用睡眠。防火牆需自行放行，預設 3389/tcp；Windows 的 `.rdp` 檔需有 `use redirection server name:i:1` |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
 | `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），以政策檔關閉 Firefox 的遙測、贊助內容與 Firefox Suggest，以及 VS Code 的遙測與意見回饋；詢問是否保留網路連線檢查、列印與區網探索 |
 | `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除只對實體硬體有用的韌體更新（`fwupd` 與 Ubuntu 的 snap）；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |

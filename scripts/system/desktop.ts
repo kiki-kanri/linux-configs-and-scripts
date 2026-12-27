@@ -21,7 +21,7 @@ import {
 import { resolveYesNo } from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
-// Enforced settings; read whether the application is installed now or later.
+// Read whether the application is installed now or later. What FirefoxHome and FirefoxSuggest set are defaults, which a user can change in Settings.
 const policies: Array<[string, object]> = [
     [
         '/etc/firefox/policies/policies.json',
