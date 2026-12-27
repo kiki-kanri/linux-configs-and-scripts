@@ -92,6 +92,7 @@ await runScript('security/js-package-managers.ts', '--yes');
 await runScript('system/locale.ts');
 await runScript('system/motd.ts');
 await runScript('system/vim.ts');
+await runScript('system/desktop.ts');
 await runScript('security/fail2ban.ts');
 await runScript('security/kernel.ts');
 await runScript('security/privacy.ts');

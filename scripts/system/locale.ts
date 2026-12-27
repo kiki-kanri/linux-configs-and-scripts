@@ -13,10 +13,9 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
 import { installConf } from '../libs/conf';
+import { isDesktop } from '../libs/desktop';
 import { markApplied } from '../libs/state';
 
-// Every display manager's package links its unit here. The default target does not tell: Ubuntu Server's is graphical.target too.
-const displayManagerPath = new Path('/etc/systemd/system/display-manager.service');
 const locale = 'en_US.UTF-8';
 const localeGenPath = new Path('/etc/locale.gen');
 const localeGenEntry = `${locale} UTF-8`;
@@ -51,7 +50,7 @@ if (!available.split('\n').includes(locale.replace('UTF-8', 'utf8'))) {
     await run`locale-gen --keep-existing`;
 }
 
-const desktop = await displayManagerPath.exists();
+const desktop = await isDesktop();
 if (desktop) await installConf('etc/ssh/ssh_config.d/10-linux-configs-locale.conf', 0o644);
 else await execa`update-locale LANG=${locale}`;
 
