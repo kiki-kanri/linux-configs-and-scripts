@@ -29,14 +29,14 @@ const overridePath = await installConf('usr/share/glib-2.0/schemas/90_linux-conf
 await run`glib-compile-schemas ${overridePath.parent.value}`;
 
 for (const {
-    home,
     name,
     uid,
 } of await listLoginUsers()) {
     if (uid === 0) continue;
     // Through the user's own session bus: a running desktop would not notice, and could overwrite, a change made beside it.
     const runtimeDir = new Path('/run/user', String(uid));
-    if (!await runtimeDir.join('bus').exists()) {
+    const bus = runtimeDir.join('bus');
+    if (!await bus.exists()) {
         logger.warn(`${name} is not logged in; add Chewing in Settings > Keyboard, or rerun this after logging in.`);
         continue;
     }
@@ -47,8 +47,8 @@ for (const {
         name,
         '--',
         'env',
-        // runuser keeps root's.
-        `HOME=${home.value}`,
+        // A root login, over SSH for one, has a bus of its own, which runuser would pass on; gsettings exits with 0 even when it cannot save.
+        `DBUS_SESSION_BUS_ADDRESS=unix:path=${bus.value}`,
         `XDG_RUNTIME_DIR=${runtimeDir.value}`,
         'gsettings',
     ];
