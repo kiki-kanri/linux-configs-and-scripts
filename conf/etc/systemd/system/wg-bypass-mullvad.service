@@ -1,0 +1,12 @@
+[Unit]
+Description=Let the system's WireGuard interfaces bypass Mullvad VPN
+# After the distribution's loader, whose flush ruleset would otherwise remove the table.
+After=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/wg-bypass-mullvad.nft
+
+[Install]
+WantedBy=multi-user.target

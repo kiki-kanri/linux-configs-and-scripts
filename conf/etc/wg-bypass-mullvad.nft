@@ -1,0 +1,4 @@
+# Installed by scripts/service/wg-bypass-mullvad.ts of linux-configs-and-scripts, which also writes the file of each interface; to let one go through Mullvad again, delete its file and the mark in its configuration.
+table inet wg_bypass_mullvad
+delete table inet wg_bypass_mullvad
+include "/etc/wg-bypass-mullvad.d/*.nft"
