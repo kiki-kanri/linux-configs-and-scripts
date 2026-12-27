@@ -7,10 +7,10 @@ import {
 } from '@kikiutils/scripts-kit/exec';
 import { isContainer } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
+import { resolveYesNo } from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
 interface BlockDevice {
@@ -47,17 +47,13 @@ async function listBlockingVolumes() {
 assertRoot();
 const volumes = await listBlockingVolumes();
 if (volumes.length > 0) {
-    const allow = await resolveValue({
-        default: 'no',
-        choices: [
-            'yes',
-            'no',
-        ],
+    const allow = await resolveYesNo({
+        default: false,
         message: `TRIM through the encryption of ${volumes.join(', ')}, which shows whoever can read the disk how much is in use`,
         value: options.allow,
     });
 
-    if (allow === 'yes') {
+    if (allow) {
         for (const volume of volumes) await runInherited`cryptsetup refresh --allow-discards --persistent ${volume}`;
         // LVM reads what the volume under it supports only when it is activated.
         logger.success('TRIM allowed; it reaches every file system from the next boot, weekly through fstrim.timer.');

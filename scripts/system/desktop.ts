@@ -5,21 +5,20 @@ import {
     run,
     runParsed,
 } from '@kikiutils/scripts-kit/exec';
-import {
-    listInstalledPackages,
-    purgePackages,
-    selectPurgeable,
-} from '@kikiutils/scripts-kit/linux/apt';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/apt';
 import { isUnitEnabled } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { merge } from 'es-toolkit';
 import { objectEntries } from 'ts-extras';
 
 import { isDesktop } from '../libs/desktop';
-import { removeSnaps } from '../libs/snap';
+import {
+    removePackages,
+    removeSnaps,
+} from '../libs/packages';
+import { resolveYesNo } from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
 // Enforced settings; read whether the application is installed now or later.
@@ -92,37 +91,29 @@ assertRoot();
 if (await isDesktop()) {
     // Fails without NetworkManager, and is false where no address to check is configured, as on Debian without its connectivity package.
     if ((await runParsed({ reject: false })`busctl get-property ${networkManager} ConnectivityCheckAvailable`).stdout === 'b true') {
-        const current = (await runParsed`busctl get-property ${networkManager} ConnectivityCheckEnabled`).stdout === 'b true' ? 'yes' : 'no';
-        const connectivityCheck = await resolveValue({
+        const current = (await runParsed`busctl get-property ${networkManager} ConnectivityCheckEnabled`).stdout === 'b true';
+        const connectivityCheck = await resolveYesNo({
             default: current,
-            choices: [
-                'yes',
-                'no',
-            ],
             message: 'Connectivity check, which regularly contacts the distribution\'s server and opens the login pages of public Wi-Fi',
             value: options.connectivityCheck,
         });
 
-        if (connectivityCheck !== current) await run`busctl set-property ${networkManager} ConnectivityCheckEnabled b ${String(connectivityCheck === 'yes')}`;
+        if (connectivityCheck !== current) await run`busctl set-property ${networkManager} ConnectivityCheckEnabled b ${String(connectivityCheck)}`;
     }
 
     const installed = await listInstalledPackages();
     // Turned off, not removed: apt would install another print service in the place of CUPS.
     if (installed.has('cups-daemon')) {
-        const current = await isUnitEnabled('cups.service') ? 'yes' : 'no';
-        const printing = await resolveValue({
+        const current = await isUnitEnabled('cups.service');
+        const printing = await resolveYesNo({
             default: current,
-            choices: [
-                'yes',
-                'no',
-            ],
             message: 'Printing, and finding printers and other devices on the local network',
             value: options.printing,
         });
 
         const units = objectEntries(printingUnits).flatMap(([name, units]) => installed.has(name) ? units : []);
         // The option applies even when it matches: CUPS turned off by hand may have left Avahi, or the socket that starts CUPS, on.
-        if (options.printing || printing !== current) await run`systemctl --quiet ${printing === 'yes' ? 'enable' : 'disable'} --now ${units}`;
+        if (options.printing || printing !== current) await run`systemctl --quiet ${printing ? 'enable' : 'disable'} --now ${units}`;
     }
 
     // Before the packages of those names, of which Thunderbird's only installs the snap.
@@ -131,11 +122,7 @@ if (await isDesktop()) {
         'thunderbird',
     ]);
 
-    const packages = await selectPurgeable([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)));
-    if (packages.length > 0) {
-        logger.info(`Removing ${packages.join(', ')} and unused dependencies...`);
-        await purgePackages(packages, { autoremove: true });
-    }
+    await removePackages([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)));
 
     logger.info('Turning off telemetry in Firefox and VS Code...');
     for (const [file, settings] of policies) {

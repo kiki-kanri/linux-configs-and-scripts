@@ -8,21 +8,20 @@ import {
 import {
     installMissingPackages,
     listInstalledPackages,
-    purgePackages,
-    selectPurgeable,
 } from '@kikiutils/scripts-kit/linux/apt';
 import { listLoginUsers } from '@kikiutils/scripts-kit/linux/users';
 import { logger } from '@kikiutils/scripts-kit/logger';
-import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
+import { removePackages } from '../libs/packages';
+import { resolveYesNo } from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
 const inputSource = '(\'ibus\', \'chewing\')';
 
-// What Ubuntu's installer adds for either Chinese language, beside Chewing. With the libraries that depend on the data packages of fcitx5, and libime, which depends on those in turn.
+// What Ubuntu's installer adds for either Chinese language, beside Chewing. The libraries depend on fcitx5's data packages and would hold them back.
 const otherPackages = /^(?:fcitx5|lib(?:fcitx5|ime)|gnome-user-docs-zh-hans|ibus-(?:libpinyin|m17n|table)|language-pack-(?:gnome-)?zh-hans)/;
 
 const options = new Command()
@@ -36,15 +35,11 @@ const installed = await listInstalledPackages();
 // Another desktop may be using fcitx5, which this can remove, and does not read the settings made here.
 if (!installed.has('gnome-shell')) throw new Error('This sets Chewing up for GNOME, which is not installed; on another desktop, install fcitx5 and fcitx5-chewing instead.');
 const others = [...installed].filter((name) => otherPackages.test(name));
-const removeOthers = others.length > 0 && await resolveValue({
-    default: 'no',
-    choices: [
-        'yes',
-        'no',
-    ],
+const removeOthers = others.length > 0 && await resolveYesNo({
+    default: false,
     message: 'Remove all of fcitx5, the Pinyin, m17n and all table input methods (such as Cangjie, Quick and Wubi) of ibus, and the Simplified Chinese translations',
     value: options.removeOthers,
-}) === 'yes';
+});
 
 await installMissingPackages([
     'ibus-chewing',
@@ -92,13 +87,7 @@ for (const {
     logger.success(`${name}: Chewing added to the input sources.`);
 }
 
-if (removeOthers) {
-    const packages = await selectPurgeable(others);
-    if (packages.length > 0) {
-        logger.info(`Removing ${packages.join(', ')} and unused dependencies...`);
-        await purgePackages(packages, { autoremove: true });
-    }
-}
+if (removeOthers) await removePackages(others);
 
 await markApplied();
 logger.success('Chewing installed. Log out and back in, then switch input sources with Super+Space.');
