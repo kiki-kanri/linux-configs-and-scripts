@@ -29,12 +29,24 @@ const policies: Array<[string, object]> = [
             policies: {
                 DisableFirefoxStudies: true,
                 DisableTelemetry: true,
+                FirefoxHome: {
+                    SponsoredStories: false,
+                    SponsoredTopSites: false,
+                },
+                FirefoxSuggest: {
+                    ImproveSuggest: false,
+                    SponsoredSuggestions: false,
+                    WebSuggestions: false,
+                },
             },
         },
     ],
     [
         '/etc/vscode/policy.json',
-        { TelemetryLevel: 'off' },
+        {
+            EnableFeedback: false,
+            TelemetryLevel: 'off',
+        },
     ],
 ];
 
@@ -81,7 +93,7 @@ const printingUnits = {
 };
 
 const options = new Command()
-    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off, through their policy files and keeping other policies there, telemetry, studies, sponsored content and Firefox Suggest in Firefox, and telemetry and feedback, the issue reporter included, in VS Code. Does nothing on a host without a display manager.')
     .option('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
     .option('--printing <yes|no>', 'whether CUPS runs, and Avahi, which finds printers and other devices on the local network and resolves .local names; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
     .parse()
@@ -124,7 +136,7 @@ if (await isDesktop()) {
 
     await removePackages([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)));
 
-    logger.info('Turning off telemetry in Firefox and VS Code...');
+    logger.info('Setting the policies of Firefox and VS Code...');
     for (const [file, settings] of policies) {
         const path = new Path(file);
         const text = await path.readFileIfExists('utf8');
@@ -133,7 +145,7 @@ if (await isDesktop()) {
         await path.replaceFile(`${JSON.stringify(merge(JSON.parse(text ?? '{}'), settings), undefined, 4)}\n`, text === undefined ? 0o644 : undefined);
     }
 
-    logger.success('Desktop packages pruned and telemetry policies set.');
+    logger.success('Desktop packages pruned and application policies set.');
 } else {
     logger.info('No display manager is installed; nothing to do.');
 }
