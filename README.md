@@ -63,7 +63,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
 | `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
 | `security/fail2ban.ts` ★ | sshd、recidive jail，有 nginx 時加 nginx jail |
-| `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump |
+| `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準，kernel 當機 10 秒後自動重開；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump 並移除 `kdump-tools`（釋放它在開機時保留的記憶體） |
 | `security/privacy.ts` ★ | 關閉遙測與回報；移除 rsyslog，journal 上限 1G |
 | `security/blocklist.ts` ★ | 上述的 IP 封鎖清單 |
 | `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測），寫入 `/etc/skel` 並覆蓋 root 與一般帳號的設定檔；設定主機時不詢問，既有 `.npmrc` 的私有 registry 與 token 也會被蓋掉 |

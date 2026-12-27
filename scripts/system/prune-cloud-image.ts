@@ -31,6 +31,8 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
 
+import { releaseCrashKernelMemory } from '../libs/kdump';
+
 interface VendorPrune {
     /** Removed from every login user's home. */
     homeFiles?: string[];
@@ -54,7 +56,7 @@ const genericPackages = [
     'byobu',
     'fwupd',
     'fwupd-signed',
-    // It reserves memory for a crash kernel at every boot.
+    // It reserves memory for a crash kernel at every boot. Listed although the bootstrap removes it too: as a dependency of the metapackages below, it goes with them anyway.
     'kdump-tools',
     'landscape-common',
     'lxd-agent-loader',
@@ -404,6 +406,7 @@ for (const { name, revision } of oldRevisions) {
 if (packages.length > 0) {
     logger.info(`Purging ${purged.join(', ')}...`);
     await purgePackages(packages, { autoremove: true });
+    if (purged.includes('kdump-tools')) await releaseCrashKernelMemory();
     // The state, caches and logs they created at runtime, which dpkg does not own and so leaves behind.
     for (const name of purged) {
         for (const dir of [

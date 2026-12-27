@@ -4,6 +4,10 @@ import { Command } from '@commander-js/extra-typings';
 import { runParsed } from '@kikiutils/scripts-kit/exec';
 import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
+    purgePackages,
+    selectPurgeable,
+} from '@kikiutils/scripts-kit/linux/apt';
+import {
     getGroupEntry,
     listLoginUsers,
 } from '@kikiutils/scripts-kit/linux/users';
@@ -12,6 +16,7 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
+import { releaseCrashKernelMemory } from '../libs/kdump';
 import { markApplied } from '../libs/state';
 
 const adduserConfPath = new Path('/etc/adduser.conf');
@@ -19,7 +24,7 @@ const loginDefsPath = new Path('/etc/login.defs');
 const suPamPath = new Path('/etc/pam.d/su');
 const suRestriction = 'auth       required   pam_wheel.so use_uid group=sudo';
 
-new Command().description('Tightens permissions: new home directories get no access for other users, su is limited to the sudo group, and core dumps are off for sessions and services (services from the next boot). Lists existing home directories other users can enter and world-writable directories without the sticky bit, without changing them.').parse();
+new Command().description('Tightens permissions: new home directories get no access for other users, su is limited to the sudo group, and core dumps are off for sessions, services (from the next boot) and the kernel, whose kdump-tools is removed. Lists existing home directories other users can enter and world-writable directories without the sticky bit, without changing them.').parse();
 
 function hasOtherAccess(mode: string) {
     return (Number.parseInt(mode, 8) & 0o007) !== 0;
@@ -73,6 +78,13 @@ logger.info('Turning off core dumps...');
 await installConf('etc/security/limits.d/zz-linux-configs-core.conf', 0o644);
 await installConf('etc/systemd/system.conf.d/zz-linux-configs-core.conf', 0o644);
 await installConf('etc/systemd/coredump.conf.d/zz-linux-configs.conf', 0o644);
+// The kernel's own, which also reserves up to 4G of memory at every boot.
+const kernelDumpPackages = await selectPurgeable(['kdump-tools']);
+if (kernelDumpPackages.length > 0) {
+    logger.info(`Removing ${kernelDumpPackages.join(', ')}...`);
+    await purgePackages(kernelDumpPackages);
+    await releaseCrashKernelMemory();
+}
 
 // Changed by hand only: a web server may serve files from a home directory through the other permissions.
 for (const { home, name } of await listLoginUsers()) {
