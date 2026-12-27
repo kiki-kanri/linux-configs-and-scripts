@@ -20,7 +20,8 @@ BOOTSTRAP
 ```
 
 - 無訂閱的 Proxmox VE 先把 APT 換成 no-subscription 套件庫，否則 `apt-get update` 會失敗。
-- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；詢問時區、主機名稱（PVE 不問）、sshd 設定，並視主機情況詢問網路連線檢查與列印（桌面）、QEMU guest agent（虛擬機）、加密磁碟的 TRIM，最後詢問是否啟用 UFW（會放行 sshd 的 port；Proxmox VE 上不問）、安裝 Docker 與 ufw-docker（UFW 未啟用時只裝 Docker）、nginx、acme.sh，完成後自行重開機。
+- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀。
+- 執行中會詢問時區、主機名稱、sshd 與這台主機適用的設定，最後詢問是否啟用 UFW（會放行 sshd 的 port）、安裝 Docker、nginx、acme.sh；完成後自行重開機。
 - 系統 log 只留 journal（`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
 - 主機與容器主動連往每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`）的位址會被拒絕，外部連入不受影響；連往公網的 SMTP 只有 Postfix 能發出。要放行某個目的地，加進 `/etc/nft-blocklist/allow.list` 後執行 `systemctl restart nft-blocklist.service`。
 
@@ -51,15 +52,15 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 
 | 腳本 | 用途 |
 |---|---|
-| `check/host.ts` | 只讀檢查：腳本是否跑過且為 repo 目前版本、`conf/` 與 `bin/` 裝的檔案是否與 repo 一致、UFW 對照 sshd／nginx／實際監聽的 port、Docker 對外發佈的 port、失敗的 unit、Fail2Ban、nginx、憑證效期、待裝的安全更新、時間同步、磁碟；有 FAIL 時結束碼為 1。各腳本成功跑完時把執行到的 repo 檔案雜湊記在 `/var/lib/linux-configs-and-scripts/applied.json`，與目前 repo 比對 |
+| `check/host.ts` | 只讀檢查腳本、設定檔、防火牆、服務、憑證與系統狀態；有 FAIL 時結束碼為 1 |
 | `install/base-packages.ts` ★ | 基本套件；關閉自動升級，套件清單仍每日更新，更新改為手動安裝 |
 | `install/7zip.ts` ★、`install/shfmt.ts` ★、`install/bin.ts` ★ | 7-Zip、shfmt 最新版，`bin/*.sh` 裝到 `/usr/local/bin` |
 | `install/acme.ts` | acme.sh；重跑會更新並保留既有憑證 |
 | `install/docker.ts` | Docker Engine；之後建立的 bridge 網路發佈 port 預設只綁 loopback，要對外須明確指定位址 |
 | `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
 | `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js；npm、pnpm 裝到 `/usr`，pnpm 由 timer 每日在 `node.ts` 寫死的大版本內更新 |
-| `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd），附 Cloudflare 網段更新與 Fail2Ban jail；每次執行都重建並重啟，`nginx.conf` 回到 repo 版本，只保留各主機的部分調整值，舊檔留在 `nginx.conf.old` |
-| `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，加入已登入使用者的輸入來源；沒有 GNOME 的主機會直接報錯停止；預設以右 Shift 切換中英文，不蓋掉使用者自己的設定；Ubuntu 以中文安裝時附帶的其他輸入法（fcitx5 整套，ibus 的拼音、m17n 與倉頡、速成、五筆等字表）與簡體中文語言包，可選擇一併移除 |
+| `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd）；每次執行都重建並重啟，`nginx.conf` 除各主機的調整值外回到 repo 版本，舊檔留在 `nginx.conf.old` |
+| `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，右 Shift 切換中英文；可一併移除 Ubuntu 中文安裝附帶的其他輸入法與簡體中文語言包 |
 | `install/vscode.ts` | 從 Microsoft 的 APT 套件庫安裝 VS Code，不加入 `copilot` 指令；之後隨 `apt upgrade` 更新 |
 | `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
@@ -68,12 +69,12 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準，kernel 當機 10 秒後自動重開；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump 並移除 `kdump-tools`（釋放它在開機時保留的記憶體） |
 | `security/privacy.ts` ★ | 關閉遙測與回報；移除 rsyslog，journal 上限 1G |
 | `security/blocklist.ts` ★ | 上述的 IP 封鎖清單 |
-| `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測），寫入 `/etc/skel` 並覆蓋 root 與一般帳號的設定檔；設定主機時不詢問，既有 `.npmrc` 的私有 registry 與 token 也會被蓋掉 |
+| `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測）；**直接覆蓋**所有帳號的設定檔，包括 `.npmrc` 裡的私有 registry 與 token |
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
-| `system/desktop.ts` ★ | 只對桌面作用：移除 `cups-browsed`、`hplip`、`hwctl`（Ubuntu 硬體認證檢查）、LibreOffice、Remmina、Rhythmbox、Shotwell、Thunderbird、Transmission，以及內建的備份、行事曆、相機、字元、時鐘、字型檢視、記錄檢視、掃描、Sysprof、開機碟製作與影片播放，並以政策檔關閉 Firefox 與 VS Code 的遙測（保留檔案中的其他政策）；詢問是否保留網路連線檢查（會定期連往發行版的伺服器，公共 Wi-Fi 的登入頁靠它自動跳出），以及是否使用列印與區網探索（不用則停用 CUPS 與 Avahi，不移除；`.local` 名稱也不再能解析）；重跑時後來自行裝回的也會再移除 |
-| `system/virtual-machine.ts` ★ | 只對虛擬機作用（桌面與伺服器皆然，不限虛擬化平台）：移除只對實體硬體有用的 `fwupd`、韌體更新 snap、`modemmanager`；宿主機開了 QEMU guest agent 通道（如 Proxmox VE、libvirt）時詢問是否安裝 `qemu-guest-agent`，宿主機可藉它正常關機、做一致的備份，也能在虛擬機內以 root 執行指令 |
-| `system/encrypted-trim.ts` ★ | 有 LUKS2 加密磁碟且底層支援 TRIM 時，詢問是否讓 TRIM 通過加密層（需輸入磁碟密碼，下次開機生效），SSD 才知道哪些區塊已釋放、虛擬磁碟才能縮小；代價是能讀到磁碟的人看得出用量 |
+| `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），關閉 Firefox 與 VS Code 的遙測；詢問是否保留網路連線檢查、列印與區網探索 |
+| `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除 `fwupd`、`modemmanager` 等只對實體硬體有用的套件；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |
+| `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，SSD 與虛擬磁碟才能回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
 | `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |
 | `system/expand-disk-space.ts` | 磁碟加大後，依序擴大分割區、LVM 與檔案系統，可在掛載中進行；LVM 的 LV 會用掉 VG 全部剩餘空間 |
