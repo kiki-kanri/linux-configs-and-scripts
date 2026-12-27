@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/system/desktop.ts
+// Usage: sudo scripts/kit/run.sh scripts/system/desktop.ts [--connectivity-check <yes|no>]
 
 import { Command } from '@commander-js/extra-typings';
 import {
@@ -11,6 +11,7 @@ import {
     selectPurgeable,
 } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
+import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { merge } from 'es-toolkit';
@@ -45,12 +46,39 @@ const removedPackages = new Set([
     'transmission-gtk',
 ]);
 
-new Command().description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird and Transmission, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.').parse();
+// The switch in GNOME's Settings > Privacy > Connectivity, which NetworkManager remembers.
+const networkManager = [
+    'org.freedesktop.NetworkManager',
+    '/org/freedesktop/NetworkManager',
+    'org.freedesktop.NetworkManager',
+];
+
+const options = new Command()
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird and Transmission, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
+    .option('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
+    .parse()
+    .opts();
 
 assertRoot();
 if (await isDesktop()) {
-    // Before the package of that name, which only installs the snap. Without --purge, snapd saves the mail in it as a snapshot first.
-    if (!(await runParsed({ reject: false })`snap list thunderbird`).failed) {
+    // Fails without NetworkManager, and is false where no address to check is configured, as on Debian without its connectivity package.
+    if ((await runParsed({ reject: false })`busctl get-property ${networkManager} ConnectivityCheckAvailable`).stdout === 'b true') {
+        const current = (await runParsed`busctl get-property ${networkManager} ConnectivityCheckEnabled`).stdout === 'b true' ? 'yes' : 'no';
+        const connectivityCheck = await resolveValue({
+            default: current,
+            choices: [
+                'yes',
+                'no',
+            ],
+            message: 'Connectivity check, which regularly contacts the distribution\'s server and opens the login pages of public Wi-Fi',
+            value: options.connectivityCheck,
+        });
+
+        if (connectivityCheck !== current) await run`busctl set-property ${networkManager} ConnectivityCheckEnabled b ${String(connectivityCheck === 'yes')}`;
+    }
+
+    // Before the package of that name, which only installs the snap. Without --purge, snapd saves the mail in it as a snapshot first. Checked on disk: once security/privacy.ts has masked snapd, snap list hangs for two minutes.
+    if (await new Path('/snap/thunderbird').exists()) {
         logger.info('Removing the thunderbird snap...');
         await run`snap remove thunderbird`;
     }
