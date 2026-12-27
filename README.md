@@ -73,7 +73,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
 | `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），以政策檔關閉 Firefox 的遙測、贊助內容與 Firefox Suggest，以及 VS Code 的遙測與意見回饋；詢問是否保留網路連線檢查、列印與區網探索 |
-| `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除 `fwupd`、`modemmanager` 等只對實體硬體有用的套件；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |
+| `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除只對實體硬體有用的韌體更新（`fwupd` 與 Ubuntu 的 snap）；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |
 | `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，SSD 與虛擬磁碟才能回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
 | `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |

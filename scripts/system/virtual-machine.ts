@@ -24,7 +24,7 @@ import { markApplied } from '../libs/state';
 const guestAgent = 'qemu-guest-agent';
 
 const options = new Command()
-    .description('On a virtual machine, with or without a desktop, removes what only serves physical hardware: fwupd, Ubuntu\'s Firmware Updater snap and ModemManager, with every package nothing needs any more. Where the host has turned on the QEMU guest agent\'s channel, as Proxmox VE and libvirt can, also installs the agent. Does nothing on a physical machine or in a container.')
+    .description('On a virtual machine, with or without a desktop, removes the firmware updaters, which only serve physical hardware: fwupd and Ubuntu\'s Firmware Updater snap, with every package nothing needs any more. Where the host has turned on the QEMU guest agent\'s channel, as Proxmox VE and libvirt can, also installs the agent. Does nothing on a physical machine or in a container.')
     .option('--guest-agent <yes|no>', 'whether to install the QEMU guest agent, through which the host shuts the machine down and freezes its file systems for backups, and can also run commands in it as root; without it, asked when run from a terminal and installed otherwise')
     .parse()
     .opts();
@@ -53,7 +53,6 @@ if (!await isContainer() && (await runParsed({ reject: false })`systemd-detect-v
         'fwupd-signed',
         // GNOME Software's, which would hold back fwupd.
         'gnome-software-plugin-fwupd',
-        'modemmanager',
     ]);
 
     logger.success('Set up for a virtual machine.');
