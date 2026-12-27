@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/system/desktop.ts [--connectivity-check <yes|no>]
+// Usage: sudo scripts/kit/run.sh scripts/system/desktop.ts [--connectivity-check <yes|no>] [--printing <yes|no>]
 
 import { Command } from '@commander-js/extra-typings';
 import {
@@ -10,13 +10,16 @@ import {
     purgePackages,
     selectPurgeable,
 } from '@kikiutils/scripts-kit/linux/apt';
+import { isUnitEnabled } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 import { merge } from 'es-toolkit';
+import { objectEntries } from 'ts-extras';
 
 import { isDesktop } from '../libs/desktop';
+import { removeSnaps } from '../libs/snap';
 import { markApplied } from '../libs/state';
 
 // Enforced settings; read whether the application is installed now or later.
@@ -48,6 +51,7 @@ const removedPackages = new Set([
     'gnome-logs',
     'gnome-snapshot',
     'hplip',
+    'hwctl',
     // LibreOffice's Python bridge; left out, it would hold back the packages it depends on.
     'python3-uno',
     'showtime',
@@ -64,9 +68,23 @@ const networkManager = [
     'org.freedesktop.NetworkManager',
 ];
 
+// By the package that ships them.
+const printingUnits = {
+    'avahi-daemon': [
+        'avahi-daemon.service',
+        'avahi-daemon.socket',
+    ],
+    'cups-daemon': [
+        'cups.path',
+        'cups.service',
+        'cups.socket',
+    ],
+};
+
 const options = new Command()
-    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.')
     .option('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
+    .option('--printing <yes|no>', 'whether CUPS runs, and Avahi, which finds printers and other devices on the local network and resolves .local names; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise')
     .parse()
     .opts();
 
@@ -88,13 +106,31 @@ if (await isDesktop()) {
         if (connectivityCheck !== current) await run`busctl set-property ${networkManager} ConnectivityCheckEnabled b ${String(connectivityCheck === 'yes')}`;
     }
 
-    // Before the package of that name, which only installs the snap. Without --purge, snapd saves the mail in it as a snapshot first. Checked on disk: once security/privacy.ts has masked snapd, snap list hangs for two minutes.
-    if (await new Path('/snap/thunderbird').exists()) {
-        logger.info('Removing the thunderbird snap...');
-        await run`snap remove thunderbird`;
+    const installed = await listInstalledPackages();
+    // Turned off, not removed: apt would install another print service in the place of CUPS.
+    if (installed.has('cups-daemon')) {
+        const current = await isUnitEnabled('cups.service') ? 'yes' : 'no';
+        const printing = await resolveValue({
+            default: current,
+            choices: [
+                'yes',
+                'no',
+            ],
+            message: 'Printing, and finding printers and other devices on the local network',
+            value: options.printing,
+        });
+
+        const units = objectEntries(printingUnits).flatMap(([name, units]) => installed.has(name) ? units : []);
+        // The option applies even when it matches: CUPS turned off by hand may have left Avahi, or the socket that starts CUPS, on.
+        if (options.printing || printing !== current) await run`systemctl --quiet ${printing === 'yes' ? 'enable' : 'disable'} --now ${units}`;
     }
 
-    const installed = await listInstalledPackages();
+    // Before the packages of those names, of which Thunderbird's only installs the snap.
+    await removeSnaps([
+        'hwctl',
+        'thunderbird',
+    ]);
+
     const packages = await selectPurgeable([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)));
     if (packages.length > 0) {
         logger.info(`Removing ${packages.join(', ')} and unused dependencies...`);

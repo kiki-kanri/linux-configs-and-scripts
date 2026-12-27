@@ -20,7 +20,7 @@ BOOTSTRAP
 ```
 
 - 無訂閱的 Proxmox VE 先把 APT 換成 no-subscription 套件庫，否則 `apt-get update` 會失敗。
-- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；詢問時區、主機名稱（PVE 不問）、sshd 設定與網路連線檢查（只問桌面），最後詢問是否啟用 UFW（會放行 sshd 的 port；Proxmox VE 上不問）、安裝 Docker 與 ufw-docker（UFW 未啟用時只裝 Docker）、nginx、acme.sh，完成後自行重開機。
+- repo 會 clone 到 `/scripts/linux-configs-and-scripts`，僅 root 可讀；詢問時區、主機名稱（PVE 不問）、sshd 設定、網路連線檢查與列印（只問桌面），最後詢問是否啟用 UFW（會放行 sshd 的 port；Proxmox VE 上不問）、安裝 Docker 與 ufw-docker（UFW 未啟用時只裝 Docker）、nginx、acme.sh，完成後自行重開機。
 - 系統 log 只留 journal（`/var/log/auth.log`、`syslog` 不再產生），以 `journalctl` 查看。
 - 主機與容器主動連往每日更新的 IP 封鎖清單（nftables 表 `inet blocklist`）的位址會被拒絕，外部連入不受影響；連往公網的 SMTP 只有 Postfix 能發出。要放行某個目的地，加進 `/etc/nft-blocklist/allow.list` 後執行 `systemctl restart nft-blocklist.service`。
 
@@ -71,7 +71,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測），寫入 `/etc/skel` 並覆蓋 root 與一般帳號的設定檔；設定主機時不詢問，既有 `.npmrc` 的私有 registry 與 token 也會被蓋掉 |
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
-| `system/desktop.ts` ★ | 只對桌面作用：移除 `cups-browsed`、`hplip`（CUPS 保留，仍可找到網路印表機）、LibreOffice、Remmina、Rhythmbox、Shotwell、Thunderbird、Transmission，以及內建的備份、行事曆、相機、字元、時鐘、字型檢視、記錄檢視、掃描、Sysprof、開機碟製作與影片播放，並以政策檔關閉 Firefox 與 VS Code 的遙測（保留檔案中的其他政策）；詢問是否保留網路連線檢查（會定期連往發行版的伺服器，公共 Wi-Fi 的登入頁靠它自動跳出）；重跑時後來自行裝回的也會再移除 |
+| `system/desktop.ts` ★ | 只對桌面作用：移除 `cups-browsed`、`hplip`、`hwctl`（Ubuntu 硬體認證檢查）、LibreOffice、Remmina、Rhythmbox、Shotwell、Thunderbird、Transmission，以及內建的備份、行事曆、相機、字元、時鐘、字型檢視、記錄檢視、掃描、Sysprof、開機碟製作與影片播放，並以政策檔關閉 Firefox 與 VS Code 的遙測（保留檔案中的其他政策）；詢問是否保留網路連線檢查（會定期連往發行版的伺服器，公共 Wi-Fi 的登入頁靠它自動跳出），以及是否使用列印與區網探索（不用則停用 CUPS 與 Avahi，不移除；`.local` 名稱也不再能解析）；重跑時後來自行裝回的也會再移除 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
 | `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |
 | `system/expand-disk-space.ts` | 磁碟加大後，依序擴大分割區、LVM 與檔案系統，可在掛載中進行；LVM 的 LV 會用掉 VG 全部剩餘空間 |

@@ -25,7 +25,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { markApplied } from './libs/state';
 import { isUfwActive } from './libs/ufw';
 
-new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname, the sshd settings and, on a desktop, the connectivity check, then offers to enable UFW and install Docker, nginx and acme.sh. Safe to rerun: every step brings the host to the same state.').parse();
+new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname, the sshd settings and, on a desktop, the connectivity check and printing, then offers to enable UFW and install Docker, nginx and acme.sh. Safe to rerun: every step brings the host to the same state.').parse();
 
 function validateHostname(value: string) {
     // Dots too: a host may carry its fully qualified name, and the one it has now is the default.
