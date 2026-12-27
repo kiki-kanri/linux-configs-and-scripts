@@ -12,9 +12,28 @@ import {
 } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
+import { Path } from '@kikiutils/shared/classes/path';
+import { merge } from 'es-toolkit';
 
 import { isDesktop } from '../libs/desktop';
 import { markApplied } from '../libs/state';
+
+// Enforced settings; read whether the application is installed now or later.
+const policies: Array<[string, object]> = [
+    [
+        '/etc/firefox/policies/policies.json',
+        {
+            policies: {
+                DisableFirefoxStudies: true,
+                DisableTelemetry: true,
+            },
+        },
+    ],
+    [
+        '/etc/vscode/policy.json',
+        { TelemetryLevel: 'off' },
+    ],
+];
 
 // With their plugins, language packs and data, which are packages of their own.
 const removedApps = /^(?:libreoffice|remmina|rhythmbox|shotwell|thunderbird)(?:-|$)/;
@@ -26,7 +45,7 @@ const removedPackages = new Set([
     'transmission-gtk',
 ]);
 
-new Command().description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird and Transmission, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Does nothing on a host without a display manager.').parse();
+new Command().description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird and Transmission, with every package nothing needs any more; CUPS itself stays, and still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off telemetry in Firefox, with its studies, and VS Code through their policy files, keeping other policies there. Does nothing on a host without a display manager.').parse();
 
 assertRoot();
 if (await isDesktop()) {
@@ -43,7 +62,16 @@ if (await isDesktop()) {
         await purgePackages(packages, { autoremove: true });
     }
 
-    logger.success('Desktop packages pruned.');
+    logger.info('Turning off telemetry in Firefox and VS Code...');
+    for (const [file, settings] of policies) {
+        const path = new Path(file);
+        const text = await path.readFileIfExists('utf8');
+        await path.parent.makeDirectory(0o755);
+        // Merged: neither application reads a second file the administrator's own policies could go into.
+        await path.replaceFile(`${JSON.stringify(merge(JSON.parse(text ?? '{}'), settings), undefined, 4)}\n`, text === undefined ? 0o644 : undefined);
+    }
+
+    logger.success('Desktop packages pruned and telemetry policies set.');
 } else {
     logger.info('No display manager is installed; nothing to do.');
 }

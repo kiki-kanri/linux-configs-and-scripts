@@ -69,7 +69,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測），寫入 `/etc/skel` 並覆蓋 root 與一般帳號的設定檔；設定主機時不詢問，既有 `.npmrc` 的私有 registry 與 token 也會被蓋掉 |
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
-| `system/desktop.ts` ★ | 只對桌面作用：移除 `cups-browsed`、`hplip`（CUPS 保留，仍可找到網路印表機）、LibreOffice、Remmina、Rhythmbox、Shotwell、Thunderbird、Transmission；重跑時後來自行裝回的也會再移除 |
+| `system/desktop.ts` ★ | 只對桌面作用：移除 `cups-browsed`、`hplip`（CUPS 保留，仍可找到網路印表機）、LibreOffice、Remmina、Rhythmbox、Shotwell、Thunderbird、Transmission，並以政策檔關閉 Firefox 與 VS Code 的遙測（保留檔案中的其他政策）；重跑時後來自行裝回的也會再移除 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
 | `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |
 | `system/expand-disk-space.ts` | 磁碟加大後，依序擴大分割區、LVM 與檔案系統，可在掛載中進行；LVM 的 LV 會用掉 VG 全部剩餘空間 |
