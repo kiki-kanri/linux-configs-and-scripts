@@ -31,14 +31,17 @@ export async function checkAppliedScripts() {
     let current = 0;
     for (const script of [
         ...new Set([
-            ...steps,
+            ...steps.all,
             ...objectKeys(applied),
         ]),
     ].sort()) {
         const entry = applied[script];
         const scriptPath = paths.repo.scriptsDir.join(script);
         if (!entry) {
-            results.push(fail(`${script} has not run on this host; it is a step of bootstrap.ts, so rerun bootstrap.sh or run the script.`));
+            results.push(steps.required.has(script)
+                ? fail(`${script} has not run on this host; it is a step of bootstrap.ts, so rerun bootstrap.sh or run the script.`)
+                : info(`${script} has not run on this host; it is an optional step of bootstrap.ts.`));
+
             continue;
         }
 
@@ -95,11 +98,16 @@ function formatDay(time: string) {
     return time.slice(0, 10);
 }
 
-/** The scripts bootstrap.ts runs, and bootstrap.ts itself; only literal runScript('…') calls are found. */
+/** The scripts bootstrap.ts runs, and bootstrap.ts itself; only literal runScript('…') calls are found. The indented or conditional ones are those it asks about or goes on without. */
 async function readBootstrapSteps() {
     const source = await paths.repo.scriptsDir.join('bootstrap.ts').readFile('utf8');
-    return [
+    const findSteps = (pattern: RegExp) => [
         'bootstrap.ts',
-        ...[...source.matchAll(/runScript\('([^']+)'/g)].map(([, script]) => script!),
+        ...[...source.matchAll(pattern)].map(([, script]) => script!),
     ];
+
+    return {
+        all: findSteps(/runScript\('([^']+)'/g),
+        required: new Set(findSteps(/^await runScript\('([^']+)'/gm)),
+    };
 }
