@@ -134,8 +134,8 @@ async function check() {
     };
 
     if (!await canConnect('127.0.0.1', milterPort, 1000, 4)) fail(`OpenDKIM is not listening on port ${milterPort}; check journalctl -u opendkim.`);
-    // On Debian the top-level postfix.service can remain active after the mail instance stops.
-    if ((await execa({ reject: false })`postfix status`).failed) fail('Postfix is not running; check journalctl -u postfix@-.');
+    // On Debian 12 and Ubuntu 24.04, where Postfix runs as postfix@-.service, the top-level postfix.service can remain active after that one stops.
+    if ((await execa({ reject: false })`postfix status`).failed) fail('Postfix is not running; check journalctl -u \'postfix*\'.');
 
     const hostname = await getRelayHostname();
     const addresses = await resolve4(hostname).catch(() => []);
