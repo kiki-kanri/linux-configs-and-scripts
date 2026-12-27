@@ -28,7 +28,6 @@ const [nameArgument] = program.processedArgs;
 const options = program.opts();
 
 assertRoot();
-// Local accounts only: userdel cannot remove one that a directory service provides.
 const users = await listPasswdEntries({ localOnly: true });
 const regularUsers = await listPasswdEntries({
     localOnly: true,

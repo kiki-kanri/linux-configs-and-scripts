@@ -29,7 +29,7 @@ async function checkCertificates() {
         const notBefore = Date.parse(certificate.validFrom);
         const notAfter = Date.parse(certificate.validTo);
         const daysLeft = Math.floor((notAfter - now) / dayMs);
-        // acme.sh renews with a third of the lifetime left, so less than a quarter means renewals are failing.
+        // acme.sh renews with at least a third of the lifetime left, so less than a quarter means renewals are failing.
         if (notAfter <= now) results.push(fail(`The certificate for ${domain} expired on ${certificate.validTo}; see ~/.acme.sh/acme.sh.log, or rerun scripts/issue/acme-cert/index.ts.`));
         else if (notAfter - now < (notAfter - notBefore) / 4) results.push(warn(`The certificate for ${domain} expires in ${daysLeft} days and has not been renewed; see ~/.acme.sh/acme.sh.log.`));
         else results.push(ok(`The certificate for ${domain} is valid for ${daysLeft} more days.`));

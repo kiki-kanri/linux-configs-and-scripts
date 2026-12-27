@@ -42,7 +42,6 @@ export async function checkSystem() {
     const rebootPackages = await rebootRequiredPath.withName('reboot-required.pkgs').readFileIfExists('utf8');
     if (await rebootRequiredPath.exists()) results.push(info(`Packages wait for a reboot${rebootPackages ? `: ${[...new Set(rebootPackages.trim().split('\n'))].join(', ')}` : ''}.`));
 
-    // The tuning scripts install settings that apply at the next boot.
     const bootTime = Date.now() - uptime() * 1000;
     const pending = objectEntries(await readAppliedScripts()).filter(([script, { time }]) => script.startsWith('tuning/') && Date.parse(time) > bootTime).map(([script]) => script);
     if (pending.length > 0) results.push(info(`Installed since the last boot and not in effect until the next: ${pending.join(', ')}.`));

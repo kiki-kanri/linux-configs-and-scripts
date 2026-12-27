@@ -13,7 +13,6 @@ new Command().description('Installs and applies the kernel security baseline.').
 assertRoot();
 const sysctlPath = await installConf('etc/sysctl.d/99-zz-kernel-security.conf', 0o644);
 
-// Apply only this file, with the parser systemd uses at boot.
 logger.info('Applying the kernel security baseline...');
 await applySysctl(sysctlPath);
 await markApplied();

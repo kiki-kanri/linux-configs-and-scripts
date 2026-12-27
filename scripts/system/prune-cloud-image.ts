@@ -56,7 +56,7 @@ const genericPackages = [
     'byobu',
     'fwupd',
     'fwupd-signed',
-    // It reserves memory for a crash kernel at every boot. Listed although the bootstrap removes it too: as a dependency of the metapackages below, it goes with them anyway.
+    // Listed although the bootstrap removes it too: as a dependency of the metapackages below, it goes with them anyway.
     'kdump-tools',
     'landscape-common',
     'lxd-agent-loader',
@@ -170,7 +170,7 @@ async function existingPaths(paths: string[]) {
     return existing;
 }
 
-/** Every revision, with the Name, Rev and Notes columns; `snap list` needs snapd running. */
+/** Every revision; `snap list` needs snapd running. */
 async function listSnaps() {
     if (!Bun.which('snap')) return [];
     // Without the list, a vendor snap would stay while the state it leaves behind is removed.

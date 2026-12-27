@@ -38,6 +38,7 @@ const noMailSpfRecord = 'v=spf1 -all';
 
 export async function addSenderAddress(zone: CloudflareZone, domain: string, hostname: string) {
     // A wildcard stops matching a name once it has records of its own, such as the TXT records just published, so only the name's own records count.
+    // TODO: Copy the wildcard's records instead once a sender domain also hosts a site or receives mail: a name it resolved until now points at the relay from here on.
     const addressTypes = [
         'A',
         'AAAA',
