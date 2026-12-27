@@ -1,2 +1,2 @@
 # Installed by scripts/install/ghostty.ts. What xdg-terminal-exec starts, which Ubuntu's desktop and Files use for Open in Terminal and GNOME for Ctrl+Alt+T; a list in ~/.config comes first.
-com.mitchellh.ghostty.desktop:new-window
+linux-configs-ghostty.desktop

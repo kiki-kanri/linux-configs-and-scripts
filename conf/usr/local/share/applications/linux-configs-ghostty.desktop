@@ -1,0 +1,10 @@
+# Installed by scripts/install/ghostty.ts for xdg-terminal-exec. The package's own entry hands every start over to the running instance, which ignores the folder to open.
+[Desktop Entry]
+Type=Application
+Name=Ghostty
+Exec=/usr/bin/ghostty
+Icon=com.mitchellh.ghostty
+Categories=System;TerminalEmulator;
+NoDisplay=true
+X-TerminalArgDir=--working-directory=
+X-TerminalArgExec=-e

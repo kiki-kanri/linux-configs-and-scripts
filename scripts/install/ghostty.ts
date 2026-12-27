@@ -37,6 +37,7 @@ await installMissingPackages([
 ]);
 
 await installConf('etc/ghostty/themes/Campbell', 0o644);
+await installConf('usr/local/share/applications/linux-configs-ghostty.desktop', 0o644);
 await installConf('etc/xdg/xdg-terminals.list', 0o644);
 for (const {
     home,
