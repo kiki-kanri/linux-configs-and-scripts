@@ -62,6 +62,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd）；每次執行都重建並重啟，`nginx.conf` 除各主機的調整值外回到 repo 版本，舊檔留在 `nginx.conf.old` |
 | `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，右 Shift 切換中英文；可一併移除 Ubuntu 中文安裝附帶的其他輸入法與簡體中文語言包 |
 | `install/vscode.ts` | 從 Microsoft 的 APT 套件庫安裝 VS Code，不加入 `copilot` 指令；之後隨 `apt upgrade` 更新 |
+| `install/chrome.ts` | 從 Google 的 APT 套件庫安裝 Google Chrome，供需要以 Google 帳號登入瀏覽器時使用；以政策檔關閉遙測、搜尋建議、線上拼字檢查、AI 功能、推廣內容、商品價格追蹤與預設瀏覽器提示（Chrome 會顯示由機構管理），之後隨 `apt upgrade` 更新 |
 | `install/ghostty.ts` | Ghostty 終端機（Ubuntu 26.04 起），並設為預設終端機（桌面與「檔案」右鍵的「開啟終端機」、`Ctrl+Alt+T`）；在每個一般帳號的設定檔加入反白即複製、右鍵貼上，以及和 Windows Terminal 相同的 Ctrl+C／Ctrl+V 與配色，保留原有內容 |
 | `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
