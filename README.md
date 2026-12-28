@@ -85,6 +85,49 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `system/prune-cloud-image.ts` | 上述的精簡雲端映像 |
 | `tuning/memory.ts` ★、`tuning/network.ts` ★ | 記憶體（透明大分頁、zswap、記憶體吃緊時保住 sshd）與網路調校，下次開機生效；透明大分頁設定不適用 MongoDB 7.0 以前的版本 |
 
+## 設定桌面
+
+桌面在設定主機、重開機並登入桌面後，再依序執行其中需要的腳本（用途見上表）：
+
+```bash
+sudo -i
+cd /scripts/linux-configs-and-scripts
+
+# 桌面
+scripts/kit/run.sh scripts/install/chewing.ts
+scripts/kit/run.sh scripts/install/ghostty.ts
+scripts/kit/run.sh scripts/install/vscode.ts
+scripts/kit/run.sh scripts/install/chrome.ts
+
+# 遠端連線
+scripts/kit/run.sh scripts/service/remote-desktop.ts
+scripts/kit/run.sh scripts/service/wg-bypass-mullvad.ts
+
+# 開發工具
+scripts/kit/run.sh scripts/install/node.ts
+scripts/kit/run.sh scripts/install/golang.ts
+```
+
+- `chewing.ts` 只會替執行當下已登入桌面的帳號加入輸入法，執行後登出再登入才生效。
+- `remote-desktop.ts` 之後要放行 RDP，只開放給會用到的來源：`ufw allow from <來源 IP> to any port 3389 proto tcp`。
+- `wg-bypass-mullvad.ts` 只有同時使用 Mullvad 與其他 WireGuard 時需要，執行前先依下節啟用該介面。
+- `install/rust-tools.ts` 要以一般帳號執行，而上述目錄只有 root 可讀，需用該帳號另外 clone 一份。
+
+### 匯入 WireGuard 設定
+
+連線與介面名稱取自檔名，以下以 `wg10.conf` 為例：
+
+```bash
+sudo nmcli connection import type wireguard file wg10.conf
+sudo nmcli connection up wg10
+sudo wg show wg10
+```
+
+- 先連一次對端的內網位址，`wg show` 出現近期的 `latest handshake` 才算連上（沒有流量時不一定會交握）；沒有 `wg` 指令時安裝 `wireguard-tools`。
+- 之後開機自動連線，不必先登入；確認能連後刪除 `wg10.conf`，裡面有私鑰。
+- 要換設定時，先 `sudo nmcli connection delete wg10` 再重新匯入；經由這條連線遠端操作時會因此斷線。有用 `wg-bypass-mullvad.ts` 的話，重新匯入並啟用後要重跑它，否則會被 Mullvad 擋下。
+- 同一份設定不要同時用在兩台機器。
+
 ## nginx：讓指定的站只接受 Cloudflare
 
 `install/nginx.ts` 產生的 `/etc/nginx/conf.d/cloudflare-nginx.conf` 每日更新，同一份 Cloudflare 網段同時用於還原訪客 IP 與判斷連線來源。不該被繞過 Cloudflare 直連的站，在它的 `server {}` 內、任何無條件 `return` 之前加：
