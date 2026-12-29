@@ -4,4 +4,6 @@
 cand-per-page=9
 # The right Shift switches between Chinese and English, leaving the left one for typing; the package's default is Caps Lock.
 chi-eng-mode-toggle='shift_r'
+# Start in English, as Chewing may be the only input source.
+default-use-english-mode=true
 vertical-lookup-table=true

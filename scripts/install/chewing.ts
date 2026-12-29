@@ -25,7 +25,7 @@ const inputSource = '(\'ibus\', \'chewing\')';
 const otherPackages = /^(?:fcitx5|lib(?:fcitx5|ime)|gnome-user-docs-zh-hans|ibus-(?:libpinyin|m17n|table)|language-pack-(?:gnome-)?zh-hans)/;
 
 const options = new Command()
-    .description('Installs the Chewing (Zhuyin) input method for GNOME, with the right Shift switching between Chinese and English by default, and adds it to the input sources of every logged-in regular user, after the ones they have. Can also remove the other input methods and the Simplified Chinese packages Ubuntu\'s installer adds for a Chinese language.')
+    .description('Installs the Chewing (Zhuyin) input method for GNOME, by default starting in English with the right Shift switching between Chinese and English, and adds it to the input sources of every logged-in regular user, after the ones they have. Can also remove the other input methods and the Simplified Chinese packages Ubuntu\'s installer adds for a Chinese language.')
     .option('--remove-others <yes|no>', 'whether to remove all of fcitx5, the Pinyin, m17n and all table input methods (such as Cangjie, Quick and Wubi) of ibus, and the Simplified Chinese translations, with every package nothing needs any more; without it, asked when run from a terminal and kept otherwise')
     .parse()
     .opts();
