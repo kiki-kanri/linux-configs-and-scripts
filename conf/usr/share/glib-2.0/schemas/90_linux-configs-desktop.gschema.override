@@ -1,5 +1,30 @@
-# Installed by scripts/system/desktop.ts. Defaults only: what a user sets in Settings > Privacy & Security wins.
+# Installed by scripts/system/desktop.ts. Defaults only: what a user sets wins.
+
+[org.freedesktop.Tracker3.Miner.Files]
+# The file indexer keeps the full text of documents in ~/.cache/tracker3. Without it, only searching inside a folder in Files finds files, by name; the overview and Search Everywhere do not.
+index-recursive-directories=[]
+index-single-directories=[]
 
 [org.gnome.desktop.privacy]
+# How often each application is used, which orders the results of the application search.
+remember-app-usage=false
 # File History: the names of opened files, kept in ~/.local/share/recently-used.xbel.
 remember-recent-files=false
+
+[org.gnome.desktop.screen-time-limits]
+# When the computer was in use, for the statistics in Settings > Wellbeing.
+history-enabled=false
+
+[org.gnome.desktop.wm.preferences]
+num-workspaces=1
+
+# GNOME and Ubuntu set this per desktop, which wins over a default for all of them.
+[org.gnome.mutter:GNOME]
+dynamic-workspaces=false
+
+[org.gnome.mutter:ubuntu]
+dynamic-workspaces=false
+
+[org.gnome.shell.keybindings]
+# As in Windows, next to the default key.
+show-screenshot-ui=['Print', '<Shift><Super>s']

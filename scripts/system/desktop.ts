@@ -97,7 +97,7 @@ const printingUnits = {
 };
 
 const options = new Command()
-    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off, through their policy files and keeping other policies there, telemetry, studies, sponsored content and Firefox Suggest in Firefox, and telemetry and feedback, the issue reporter included, in VS Code. Turns GNOME\'s file history, the list of recently opened files, off by default, which each user can turn on again in Settings. Does nothing on a host without a display manager.')
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off, through their policy files and keeping other policies there, telemetry, studies, sponsored content and Firefox Suggest in Firefox, and telemetry and feedback, the issue reporter included, in VS Code. Changes defaults of GNOME, which each user can change back: no history of opened files, application usage or screen time, no file index, without which only searching inside a folder in Files finds files, and by name only, a single workspace, and Shift+Super+S as another key for screenshots. Does nothing on a host without a display manager.')
     .addOption(yesNoOption('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise'))
     .addOption(yesNoOption('--printing <yes|no>', 'whether CUPS runs, and Avahi, which finds printers and other devices on the local network and resolves .local names; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise'))
     .parse()
@@ -150,7 +150,7 @@ if (await isDesktop()) {
     }
 
     await installSettingsDefaults('desktop');
-    logger.success('Desktop packages pruned, application policies set and file history off by default.');
+    logger.success('Desktop packages pruned, application policies and GNOME defaults set.');
 } else {
     logger.info('No display manager is installed; nothing to do.');
 }

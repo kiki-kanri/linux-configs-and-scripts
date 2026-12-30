@@ -77,7 +77,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `service/remote-desktop.ts` | 開啟 GNOME 47 以上（Debian 13、Ubuntu 26.04 起）的「遠端登入」（RDP），重開機後不必先在本機登入就能連；設定連線專用的帳密，並停用睡眠。防火牆需自行放行，預設 3389/tcp；Windows 的 `.rdp` 檔需有 `use redirection server name:i:1` |
 | `service/wg-bypass-mullvad.ts` | 讓以 `wg-quick@` 服務或 NetworkManager 啟動的 WireGuard 介面不經過 Mullvad VPN App 的通道（Mullvad 封鎖網路時也照樣直接連出）；介面要先啟用，之後新增介面時重跑 |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
-| `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），以政策檔關閉 Firefox 的遙測、贊助內容與 Firefox Suggest，以及 VS Code 的遙測與意見回饋；預設不記錄最近開過的檔案（各使用者可在設定中開回）；詢問是否保留網路連線檢查、列印與區網探索 |
+| `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），以政策檔關閉 Firefox 的遙測、贊助內容與 Firefox Suggest，以及 VS Code 的遙測與意見回饋；GNOME 預設不記錄最近開過的檔案、程式使用頻率與螢幕使用時間，不建立檔案索引（只剩在「檔案」的資料夾內能搜尋檔名，總覽與全域搜尋找不到檔案），只用一個工作區，並可用 `Shift+Super+S` 截圖（各使用者可自行改回）；詢問是否保留網路連線檢查、列印與區網探索 |
 | `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除只對實體硬體有用的韌體更新（`fwupd` 與 Ubuntu 的 snap）；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |
 | `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，SSD 與虛擬磁碟才能回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
