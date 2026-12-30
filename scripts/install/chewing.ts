@@ -84,7 +84,7 @@ for (const {
     logger.success(`${name}: Chewing added to the input sources.`);
 }
 
-if (removeOthers) await removePackages(others);
+if (removeOthers) await removePackages(others, { autoremove: true });
 
 await markApplied();
 logger.success('Chewing installed. Log out and back in, then switch input sources with Super+Space.');

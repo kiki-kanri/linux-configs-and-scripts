@@ -38,7 +38,6 @@ export async function hashScriptFiles(script: Path) {
 /** Call at the end of an entry script that brings the host to a state, once it has succeeded, so that scripts/check/host.ts can tell whether the host runs the repository's current version of it. */
 export async function markApplied() {
     const script = new Path(Bun.main);
-    const exists = await statePath.exists();
     const applied = await readAppliedScripts();
     const key = kitPaths.scriptsDir.relative(script).value;
     const files = await hashScriptFiles(script);
@@ -49,7 +48,7 @@ export async function markApplied() {
     };
 
     await statePath.parent.makeDirectory(0o755);
-    await statePath.replaceFile(`${JSON.stringify(applied, undefined, 4)}\n`, exists ? undefined : 0o644);
+    await statePath.replaceFile(`${JSON.stringify(applied, undefined, 4)}\n`, { createMode: 0o644 });
 }
 
 /** Keyed by the script's path under scripts/. */

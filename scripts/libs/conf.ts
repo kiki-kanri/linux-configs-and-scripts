@@ -7,13 +7,16 @@ import * as paths from '../constants/paths/repo';
  * conf/ mirrors the root file system: conf/<path> is installed as /<path>. The mode is passed in because modify-files-permissions.sh resets repository files to 0600.
  */
 export async function installConf(path: string, mode: number) {
-    return await installFile(new Path('/', path), await paths.confDir.join(path).readFile(), mode);
+    const target = new Path('/', path);
+    await installFile(target, await paths.confDir.join(path).readFile(), mode);
+    return target;
 }
 
+/** Returns whether it changed. */
 export async function installFile(target: Path, data: string | Uint8Array, mode: number) {
     await target.parent.makeDirectory(0o755);
     // Owned by root as well: a file left to another user with the same content would otherwise stay theirs to edit.
-    await target.replaceFile(
+    return await target.replaceFile(
         data,
         {
             gid: 0,
@@ -21,8 +24,6 @@ export async function installFile(target: Path, data: string | Uint8Array, mode:
             uid: 0,
         },
     );
-
-    return target;
 }
 
 /** The files under conf/<dir>, or all of conf/, with where each is installed; .gitkeep files only hold empty directories in the repository. */

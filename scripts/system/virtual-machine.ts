@@ -51,12 +51,15 @@ if (!await isContainer() && (await runParsed({ reject: false })`systemd-detect-v
 
     // Before fwupd, which it is a front end for.
     await removeSnaps(['firmware-updater']);
-    await removePackages([
-        'fwupd',
-        'fwupd-signed',
-        // GNOME Software's, which would hold back fwupd.
-        'gnome-software-plugin-fwupd',
-    ]);
+    await removePackages(
+        [
+            'fwupd',
+            'fwupd-signed',
+            // GNOME Software's, which would hold back fwupd.
+            'gnome-software-plugin-fwupd',
+        ],
+        { autoremove: true },
+    );
 
     logger.success('Set up for a virtual machine.');
 } else {

@@ -16,7 +16,10 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
-import { installConf } from '../libs/conf';
+import {
+    installConf,
+    installFile,
+} from '../libs/conf';
 import { yesNoOption } from '../libs/prompt';
 import {
     readSshdConfig,
@@ -104,15 +107,7 @@ AcceptEnv LANG LC_* COLORTERM NO_COLOR
 await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
 await run`systemctl --quiet enable ssh-host-keys.service`;
 const restoreDropIn = await backupFiles([dropInPath]);
-const dropInChanged = await dropInPath.replaceFile(
-    dropIn,
-    {
-        gid: 0,
-        mode: 0o644,
-        uid: 0,
-    },
-);
-
+const dropInChanged = await installFile(dropInPath, dropIn, 0o644);
 logger.info(dropInChanged ? `Wrote ${dropInPath.value}.` : `${dropInPath.value} is up to date.`);
 
 let restartAttempted = false;

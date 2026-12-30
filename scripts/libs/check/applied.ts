@@ -1,15 +1,14 @@
 import { Buffer } from 'node:buffer';
 
+import { union } from 'es-toolkit';
 import { objectKeys } from 'ts-extras';
 
 import * as paths from '../../constants/paths';
 import { listBinFiles } from '../bin';
 import { listConfFiles } from '../conf';
 import { carryOverTunables } from '../nginx/conf';
-import {
-    hashScriptFiles,
-    readAppliedScripts,
-} from '../state';
+import type { AppliedScript } from '../state';
+import { hashScriptFiles } from '../state';
 
 import type { CheckResult } from './result';
 import {
@@ -22,17 +21,11 @@ import {
 // Compared with the per-host tunables it keeps carried over, as install/nginx.ts writes it.
 const nginxMainConf = 'etc/nginx/nginx.conf';
 
-export async function checkAppliedScripts() {
+export async function checkAppliedScripts(applied: Record<string, AppliedScript>) {
     const results: CheckResult[] = [];
-    const applied = await readAppliedScripts();
     const steps = await readBootstrapSteps();
     let current = 0;
-    for (const script of [
-        ...new Set([
-            ...steps.all,
-            ...objectKeys(applied),
-        ]),
-    ].sort()) {
+    for (const script of union(steps.all, objectKeys(applied)).sort()) {
         const entry = applied[script];
         const scriptPath = paths.repo.scriptsDir.join(script);
         if (!entry) {
@@ -49,13 +42,7 @@ export async function checkAppliedScripts() {
         }
 
         const files = await hashScriptFiles(scriptPath);
-        const changed = [
-            ...new Set([
-                ...objectKeys(entry.files),
-                ...objectKeys(files),
-            ]),
-        ].filter((file) => entry.files[file] !== files[file]).sort();
-
+        const changed = union(objectKeys(entry.files), objectKeys(files)).filter((file) => entry.files[file] !== files[file]).sort();
         if (changed.length > 0) {
             results.push(warn(`${script} has changed since it ran on ${formatDay(entry.time)} (${changed.join(', ')}); rerun it.`));
         } else {
@@ -68,7 +55,7 @@ export async function checkAppliedScripts() {
 }
 
 /** Files from conf/ and bin/ that differ from the repository. A conf/ file missing from the host is skipped, as its script may not have run, which checkAppliedScripts reports; a bin/ file counts as differing once install/bin.ts has run. */
-export async function checkInstalledFiles() {
+export async function checkInstalledFiles(applied: Record<string, AppliedScript>) {
     const changed: string[] = [];
     for (const {
         relative,
@@ -81,7 +68,7 @@ export async function checkInstalledFiles() {
         if (Buffer.compare(installed, expected) !== 0) changed.push(target.value);
     }
 
-    if ((await readAppliedScripts())['install/bin.ts']) {
+    if (applied['install/bin.ts']) {
         for (const { source, target } of await listBinFiles()) {
             const installed = await target.readFileIfExists();
             if (!installed || Buffer.compare(installed, await source.readFile()) !== 0) changed.push(target.value);

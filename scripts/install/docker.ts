@@ -15,7 +15,10 @@ import {
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
-import { isEqual } from 'es-toolkit';
+import {
+    cloneDeep,
+    isEqual,
+} from 'es-toolkit';
 import { execa } from 'execa';
 
 import { dockerAddressPool } from '../constants/docker';
@@ -82,28 +85,21 @@ const forwardingConfigPath = await installConf('etc/sysctl.d/99-zz-docker.conf',
 await applySysctl(forwardingConfigPath);
 
 // Published ports bypass UFW, so a port published without a host address must not reach other hosts by accident.
-const configText = await daemonConfigPath.readFileIfExists('utf8');
-const daemonConfig = configText === undefined ? {} : JSON.parse(configText) as DockerDaemonConfig;
+const currentConfig = JSON.parse(await daemonConfigPath.readFileIfExists('utf8') ?? '{}') as DockerDaemonConfig;
+const config = cloneDeep(currentConfig);
+config.bip = bridgeAddress;
+config['default-address-pools'] = [dockerAddressPool];
 // ip covers the built-in bridge. Compose creates its own bridge, which takes its defaults at network creation.
-const changeBridgeDefault = daemonConfig['default-network-opts']?.bridge?.[bindingOption] !== loopback;
-const addressPools = [dockerAddressPool];
+config.ip = loopback;
+const networkDefaults = config['default-network-opts'] ??= {};
+const bridgeDefaults = networkDefaults.bridge ??= {};
+bridgeDefaults[bindingOption] = loopback;
 // json-file, the default, grows without bound; local rotates and compresses. A driver or options chosen by the administrator stay: options written for json-file can be invalid for local.
-const setLogDriver = daemonConfig['log-driver'] === undefined && daemonConfig['log-opts'] === undefined;
-const daemonConfigChanged = daemonConfig.bip !== bridgeAddress || daemonConfig.ip !== loopback || changeBridgeDefault || setLogDriver || !isEqual(daemonConfig['default-address-pools'], addressPools);
-if (daemonConfigChanged) {
+if (config['log-driver'] === undefined && config['log-opts'] === undefined) config['log-driver'] = 'local';
+if (!isEqual(config, currentConfig)) {
     logger.info(`Setting the default port binding (${loopback}), the address pool (${dockerAddressPool.base}), the default bridge address (${bridgeAddress}) and the log driver in ${daemonConfigPath.value}...`);
-    daemonConfig.bip = bridgeAddress;
-    daemonConfig.ip = loopback;
-    daemonConfig['default-address-pools'] = addressPools;
-    if (setLogDriver) daemonConfig['log-driver'] = 'local';
-    if (changeBridgeDefault) {
-        const networkDefaults = daemonConfig['default-network-opts'] ??= {};
-        const bridgeDefaults = networkDefaults.bridge ??= {};
-        bridgeDefaults[bindingOption] = loopback;
-    }
-
     await daemonConfigPath.parent.makeDirectory(0o755);
-    await daemonConfigPath.replaceFile(`${JSON.stringify(daemonConfig, undefined, 4)}\n`, configText === undefined ? 0o644 : undefined);
+    await daemonConfigPath.replaceFile(`${JSON.stringify(config, undefined, 4)}\n`, { createMode: 0o644 });
     // Right after the write: a rerun only sees an unchanged file and would leave the daemon on the old settings.
     await run`systemctl restart docker`;
 }

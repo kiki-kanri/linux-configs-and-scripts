@@ -138,15 +138,15 @@ if (await isDesktop()) {
         'thunderbird',
     ]);
 
-    await removePackages([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)));
+    await removePackages([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)), { autoremove: true });
 
     logger.info('Setting the policies of Firefox and VS Code...');
     for (const [file, settings] of policies) {
         const path = new Path(file);
-        const text = await path.readFileIfExists('utf8');
+        const current = JSON.parse(await path.readFileIfExists('utf8') ?? '{}') as object;
         await path.parent.makeDirectory(0o755);
         // Merged: neither application reads a second file the administrator's own policies could go into.
-        await path.replaceFile(`${JSON.stringify(merge(JSON.parse(text ?? '{}'), settings), undefined, 4)}\n`, text === undefined ? 0o644 : undefined);
+        await path.replaceFile(`${JSON.stringify(merge(current, settings), undefined, 4)}\n`, { createMode: 0o644 });
     }
 
     await installSettingsDefaults('desktop');

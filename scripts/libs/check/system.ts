@@ -5,7 +5,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 import { objectEntries } from 'ts-extras';
 
 import { readSshdConfig } from '../sshd';
-import { readAppliedScripts } from '../state';
+import type { AppliedScript } from '../state';
 
 import type { CheckResult } from './result';
 import {
@@ -33,7 +33,7 @@ async function checkSshd() {
     return [ok('sshd accepts keys only.')];
 }
 
-export async function checkSystem() {
+export async function checkSystem(applied: Record<string, AppliedScript>) {
     const results: CheckResult[] = [];
     const securityUpdates = Number((await securityUpdatesPath.readFileIfExists('utf8'))?.trim() ?? 0);
     if (securityUpdates > 0) results.push(warn(`${securityUpdates} security updates waiting; install them with apt upgrade.`));
@@ -43,7 +43,7 @@ export async function checkSystem() {
     if (await rebootRequiredPath.exists()) results.push(info(`Packages wait for a reboot${rebootPackages ? `: ${[...new Set(rebootPackages.trim().split('\n'))].join(', ')}` : ''}.`));
 
     const bootTime = Date.now() - uptime() * 1000;
-    const pending = objectEntries(await readAppliedScripts()).filter(([script, { time }]) => script.startsWith('tuning/') && Date.parse(time) > bootTime).map(([script]) => script);
+    const pending = objectEntries(applied).filter(([script, { time }]) => script.startsWith('tuning/') && Date.parse(time) > bootTime).map(([script]) => script);
     if (pending.length > 0) results.push(info(`Installed since the last boot and not in effect until the next: ${pending.join(', ')}.`));
 
     const { stdout: synchronized } = await runParsed`timedatectl show --property=NTPSynchronized --value`;

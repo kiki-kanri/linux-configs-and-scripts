@@ -3,11 +3,7 @@
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import { updateTextFile } from '@kikiutils/scripts-kit/files';
-import {
-    listInstalledPackages,
-    purgePackages,
-    selectPurgeable,
-} from '@kikiutils/scripts-kit/linux/apt';
+import { listInstalledPackages } from '@kikiutils/scripts-kit/linux/apt';
 import { maskUnits } from '@kikiutils/scripts-kit/linux/systemd';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -18,6 +14,7 @@ import {
     installConf,
     installFile,
 } from '../libs/conf';
+import { removePackages } from '../libs/packages';
 import { markApplied } from '../libs/state';
 
 const removedPackages = [
@@ -57,11 +54,7 @@ new Command().description('Turns off telemetry and usage reporting: removes the 
 
 assertRoot();
 const installed = await listInstalledPackages();
-const removable = await selectPurgeable(removedPackages);
-if (removable.length > 0) {
-    logger.info(`Removing ${removable.join(', ')}...`);
-    await purgePackages(removable);
-}
+await removePackages(removedPackages);
 
 // Dependencies of the Ubuntu server metapackages: masked, not removed.
 if (installed.has('pollinate')) {

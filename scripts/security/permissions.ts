@@ -4,10 +4,6 @@ import { Command } from '@commander-js/extra-typings';
 import { runParsed } from '@kikiutils/scripts-kit/exec';
 import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
-    purgePackages,
-    selectPurgeable,
-} from '@kikiutils/scripts-kit/linux/apt';
-import {
     getGroupEntry,
     listLoginUsers,
 } from '@kikiutils/scripts-kit/linux/users';
@@ -17,6 +13,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import { installConf } from '../libs/conf';
 import { releaseCrashKernelMemory } from '../libs/kdump';
+import { removePackages } from '../libs/packages';
 import { markApplied } from '../libs/state';
 
 const adduserConfPath = new Path('/etc/adduser.conf');
@@ -79,12 +76,7 @@ await installConf('etc/security/limits.d/zz-linux-configs-core.conf', 0o644);
 await installConf('etc/systemd/system.conf.d/zz-linux-configs-core.conf', 0o644);
 await installConf('etc/systemd/coredump.conf.d/zz-linux-configs.conf', 0o644);
 // The kernel's own, which also reserves up to 4G of memory at every boot.
-const kernelDumpPackages = await selectPurgeable(['kdump-tools']);
-if (kernelDumpPackages.length > 0) {
-    logger.info(`Removing ${kernelDumpPackages.join(', ')}...`);
-    await purgePackages(kernelDumpPackages);
-    await releaseCrashKernelMemory();
-}
+if ((await removePackages(['kdump-tools'])).length > 0) await releaseCrashKernelMemory();
 
 // Changed by hand only: a web server may serve files from a home directory through the other permissions.
 for (const { home, name } of await listLoginUsers()) {
