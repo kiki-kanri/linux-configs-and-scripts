@@ -194,8 +194,8 @@ export async function mergeDomainRecords(
     [
         spf,
         dkim,
-        dmarc]:
-    DomainRecords,
+        dmarc,
+    ]: DomainRecords,
     hostname: string,
 ) {
     const domain = spf[1];
