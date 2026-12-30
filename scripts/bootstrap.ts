@@ -27,11 +27,6 @@ import { isUfwActive } from './libs/ufw';
 
 new Command().description('Sets up a host from the base packages to the tuning by running the other scripts in order, after asking for the time zone, the hostname, the sshd settings and, where they apply, a desktop\'s connectivity check and printing, a virtual machine\'s guest agent and TRIM on encrypted disks, then offers to enable UFW and install Docker, nginx and acme.sh. Safe to rerun: every step brings the host to the same state.').parse();
 
-function validateHostname(value: string) {
-    // Dots too: a host may carry its fully qualified name, and the one it has now is the default.
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(value)) return 'Labels of letters, digits and hyphens, at most 63 characters each, separated by dots.';
-}
-
 assertRoot();
 assertInteractive('run it from an interactive shell to answer its questions');
 const proxmox = await isProxmox();
@@ -60,7 +55,8 @@ if (!proxmox) {
     const hostname = await resolveValue({
         default: currentHostname,
         message: 'Hostname',
-        validate: validateHostname,
+        // Dots too: a host may carry its fully qualified name, and the one it has now is the default.
+        validate: (value) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(value) ? undefined : 'Labels of letters, digits and hyphens, at most 63 characters each, separated by dots.',
     });
 
     // The current one may be only transient: GCP's images write no /etc/hostname, and with cloud-init off and no polkit to let networkd take the DHCP name, the host boots as localhost.
@@ -94,7 +90,13 @@ await runScript('system/motd.ts');
 await runScript('system/vim.ts');
 await runScript('system/desktop.ts');
 await runScript('system/virtual-machine.ts');
-await runScript('system/encrypted-trim.ts');
+try {
+    await runScript('system/encrypted-trim.ts');
+} catch {
+    // Most likely a wrong passphrase, which must not leave the host without the security steps below.
+    logger.warn('TRIM is not set up on every encrypted disk; rerun scripts/system/encrypted-trim.ts later.');
+}
+
 await runScript('security/fail2ban.ts');
 await runScript('security/kernel.ts');
 await runScript('security/privacy.ts');
@@ -115,25 +117,11 @@ await markApplied();
 
 if (await isProxmoxFirewallEnabled()) logger.warn('The Proxmox VE firewall is enabled: allow the sshd port there and leave UFW disabled.');
 // Not on Proxmox VE, which has its own firewall: UFW allowing only SSH would block the web interface and corosync.
-const enableUfw = !proxmox && await confirm({
-    default: true,
-    message: 'Enable UFW? The setup has allowed the sshd port.',
-});
+const enableUfw = !proxmox && await confirm({ message: 'Enable UFW? The setup has allowed the sshd port' });
 
-const docker = await confirm({
-    default: true,
-    message: 'Install Docker and ufw-docker?',
-});
-
-const nginx = await confirm({
-    default: true,
-    message: 'Install nginx?',
-});
-
-const acme = await confirm({
-    default: true,
-    message: 'Install acme.sh?',
-});
+const docker = await confirm({ message: 'Install Docker and ufw-docker?' });
+const nginx = await confirm({ message: 'Install nginx?' });
+const acme = await confirm({ message: 'Install acme.sh?' });
 
 // --force skips UFW's own prompt about disrupting SSH; ssh.ts has allowed the sshd port.
 if (enableUfw) await run`ufw --force enable`;

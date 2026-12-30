@@ -26,10 +26,13 @@ import {
     readSshdPorts,
 } from '../libs/sshd';
 import { markApplied } from '../libs/state';
+import {
+    isPortAllowed,
+    readUfwRules,
+} from '../libs/ufw';
 
 // sshd keeps the first value it reads for a setting and the main file includes sshd_config.d at its top, so this file decides every setting it names, whatever the main file or a later drop-in such as cloud-init's says.
 const dropInPath = new Path('/etc/ssh/sshd_config.d/00-linux-configs.conf');
-const mainPath = new Path('/etc/ssh/sshd_config');
 const rootLoginModes = [
     'yes',
     'prohibit-password',
@@ -52,10 +55,6 @@ async function restartSshd(usesSocket: boolean) {
     await run`systemctl restart ssh.socket ssh.service`;
 }
 
-function validatePort(value: string) {
-    return /^[1-9]\d*$/.test(value) && Number(value) <= 65535 ? undefined : 'Expected a port from 1 to 65535.';
-}
-
 assertRoot();
 const current = await readSshdConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a restart that fails leaves the unit failed, and the rollback has to restart that same unit.
@@ -66,7 +65,7 @@ const currentRootLogin = current.get('permitrootlogin')![0]!.replace('without-pa
 const port = await resolveValue({
     default: currentPort,
     message: 'SSH port',
-    validate: validatePort,
+    validate: (value) => /^[1-9]\d*$/.test(value) && Number(value) <= 65535 ? undefined : 'Expected a port from 1 to 65535.',
     value: options.port,
 });
 
@@ -110,18 +109,20 @@ const restoreDropIn = await backupFiles([dropInPath]);
 const dropInChanged = await installFile(dropInPath, dropIn, 0o644);
 logger.info(dropInChanged ? `Wrote ${dropInPath.value}.` : `${dropInPath.value} is up to date.`);
 
+let portNewlyAllowed = false;
 let restartAttempted = false;
 try {
     await run`sshd -t`;
     // Port lines add up instead of overriding one another, so one in any other file keeps that port open as well, and a ListenAddress with a port of its own ignores Port.
     const ports = await readSshdPorts();
     if (ports.length !== 1 || ports[0] !== Number(port)) {
-        throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; ${mainPath.value} or another file in ${dropInPath.parent.value} sets Port or a ListenAddress with a port. Remove that line, then rerun.`);
+        throw new Error(`sshd would listen on ports ${ports.join(', ')} instead of only ${port}; /etc/ssh/sshd_config or another file in ${dropInPath.parent.value} sets Port or a ListenAddress with a port. Remove that line, then rerun.`);
     }
 
     if (Bun.which('ufw')) {
         // Before sshd moves, so the new port is reachable the moment it listens. Enabling UFW is left to the administrator.
         logger.info(`Allowing port ${port} in UFW...`);
+        portNewlyAllowed = !isPortAllowed(await readUfwRules(), Number(port), 'tcp', { unrestricted: true });
         await run`ufw allow ${port}/tcp comment ssh`;
     }
 
@@ -134,6 +135,8 @@ try {
 
         // A restart that failed, for one because something else holds the port, leaves sshd not listening at all.
         if (restartAttempted) await restartSshd(usesSocket);
+        // It would let the network reach whatever else holds the port.
+        if (portNewlyAllowed) await run`ufw delete allow ${port}/tcp`;
     }
 
     throw error;

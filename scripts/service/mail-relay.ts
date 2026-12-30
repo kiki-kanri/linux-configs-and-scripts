@@ -10,9 +10,8 @@ import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
 import { updateTextFile } from '@kikiutils/scripts-kit/files';
 import {
-    installPackages,
+    installMissingPackages,
     setDebconfSelections,
-    updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { canConnect } from '@kikiutils/scripts-kit/net';
@@ -175,7 +174,8 @@ async function check() {
     // Many providers block outbound port 25; without it, mail stays queued.
     const mx = minBy(await resolveMx('gmail.com').catch(() => []), (record) => record.priority);
     if (!mx) fail('Cannot resolve the MX records of gmail.com, so outbound port 25 was not tested; check DNS resolution.');
-    else if (!await canConnect(mx.exchange, 25, 5000, 4)) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
+    // As postfix: security/blocklist.ts refuses these connections to every other user.
+    else if ((await execa({ reject: false })`runuser -u postfix -- nc -4 -z -w 5 ${mx.exchange} 25`).failed) fail(`Cannot connect to ${mx.exchange}:25; outbound port 25 may be blocked.`);
 
     const unmanaged = difference(
         (await postconf('-n')).split('\n').map((line) => /^\S+/.exec(line)![0]),
@@ -199,11 +199,11 @@ async function install(hostnameOption?: string) {
     if (await networksPath.exists()) await readNetworks();
     if (await domainsPath.exists()) await readSenderDomains(hostname);
 
-    logger.info('Installing Postfix and OpenDKIM...');
     // Without this, the package would write its own main.cf for debconf's default mail type.
     await setDebconfSelections('postfix postfix/main_mailer_type select No configuration\n');
-    await updateAptIndex();
-    await installPackages([
+    await installMissingPackages([
+        // For check.
+        'netcat-openbsd',
         'opendkim',
         'postfix',
     ]);
