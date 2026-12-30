@@ -49,7 +49,7 @@ for (const name of (await motdDir.readdir()).sort()) {
     if ((await execa({ reject: false })`dpkg-statoverride --list ${script.value}`).exitCode === 0) continue;
 
     logger.info(`Disabling ${script.value}...`);
-    await execa`dpkg-statoverride --update --add root root 0644 ${script.value}`;
+    await run`dpkg-statoverride --update --add root root 0644 ${script.value}`;
 }
 
 // Ubuntu: the statoverride hides 50-motd-news, but its timer still fetches from Canonical.

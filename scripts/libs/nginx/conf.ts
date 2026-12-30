@@ -4,14 +4,11 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../../constants/paths';
 import {
-    installConf,
     installFile,
     listConfFiles,
 } from '../conf';
 
 const prefixDir = paths.nginx.prefixDir;
-const mainPath = prefixDir.join('nginx.conf');
-const repoDir = paths.repo.confDir.join('etc/nginx');
 
 // What an administrator adjusts per host. Their values survive a reinstall; every other line of nginx.conf follows the repository, and a setting the new file no longer has is dropped.
 const tunables = [
@@ -43,13 +40,6 @@ export function carryOverTunables(next: string, previous: string) {
     return next;
 }
 
-/** The caller tests and restarts Fail2Ban. */
-export async function installNginxJails() {
-    await installConf('etc/fail2ban/action.d/nginx-deny.conf', 0o644);
-    await installConf('etc/fail2ban/jail.d/30-nginx.local', 0o644);
-    await installConf('etc/systemd/system/fail2ban.service.d/10-nginx-ordering.conf', 0o644);
-}
-
 /**
  * Installs the configuration the repository manages and the files from the nginx source. The sites in domains/, public/ssls/<domain>.conf and certs/ belong to the host: their directories are only created. Returns a function that puts every file back as it was.
  */
@@ -60,25 +50,21 @@ export async function syncNginxConf(upstreamConfDir: Path) {
 
     for (const file of upstreamFiles) files.set(prefixDir.join(file).value, await upstreamConfDir.join(file).readFile());
 
-    const previousMain = await mainPath.readFileIfExists('utf8');
+    const previousMain = await paths.nginx.mainConfPath.readFileIfExists('utf8');
     if (previousMain !== undefined) {
-        const main = carryOverTunables(await repoDir.join('nginx.conf').readFile('utf8'), previousMain);
-        files.set(mainPath.value, main);
+        const main = carryOverTunables(await paths.repo.confDir.join('etc/nginx/nginx.conf').readFile('utf8'), previousMain);
+        files.set(paths.nginx.mainConfPath.value, main);
         if (main !== previousMain) {
             // The values above are carried over; anything else changed by hand is only kept here.
-            const oldPath = mainPath.withName('nginx.conf.old');
+            const oldPath = paths.nginx.mainConfPath.withName('nginx.conf.old');
             await oldPath.replaceFile(previousMain, 0o644);
-            logger.info(`${mainPath.value} changed; the previous file is ${oldPath.value}.`);
+            logger.info(`${paths.nginx.mainConfPath.value} changed; the previous file is ${oldPath.value}.`);
         }
     }
 
-    for (const dir of [
-        'conf.d',
-        'domains',
-        'public/ssls',
-    ]) await prefixDir.join(dir).makeDirectory(0o755);
-
-    await prefixDir.join('certs').makeDirectory(0o700);
+    await paths.nginx.domainsDir.makeDirectory(0o755);
+    await paths.nginx.sslsDir.makeDirectory(0o755);
+    await paths.nginx.certsDir.makeDirectory(0o700);
 
     const restore = await backupFiles([...files.keys()].map((file) => new Path(file)));
     for (const [file, data] of files) await installFile(new Path(file), data, 0o644);

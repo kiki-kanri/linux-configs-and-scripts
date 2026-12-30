@@ -38,7 +38,7 @@ if (!await isContainer() && (await runParsed({ reject: false })`systemd-detect-v
     if (await new Path('/dev/virtio-ports/org.qemu.guest_agent.0').exists() && !await isPackageInstalled(guestAgent)) {
         const install = await resolveYesNo({
             default: true,
-            message: 'QEMU guest agent, through which the host shuts this machine down and makes consistent backups, and can also run commands in it as root',
+            message: 'Install the QEMU guest agent? The host can then shut this machine down cleanly and make consistent backups, but also run commands in it as root',
             value: options.guestAgent,
         });
 

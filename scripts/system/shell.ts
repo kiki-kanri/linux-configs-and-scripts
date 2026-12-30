@@ -46,8 +46,6 @@ case $- in
 esac
 `;
 
-const skelBashrcPath = new Path('/etc/skel/.bashrc');
-
 const options = new Command()
     .description('Installs the shell settings into /etc/profile.d and /etc/bashrc.d, and adds the loader for /etc/bashrc.d and ~/.bashrc.d to /etc/skel/.bashrc and to the ~/.bashrc of root and every regular user. The files the distribution ships stay otherwise untouched.')
     .option('-y, --yes', 'write the loader for every user without asking')
@@ -59,7 +57,7 @@ assertRoot();
 requireCommand('lsd', 'run scripts/install/base-packages.ts first');
 assertInteractive('pass --yes to write the loader for every user', options.yes);
 for (const file of confFiles) await installConf(file, 0o644);
-await updateTextFile(skelBashrcPath, (skelBashrc) => setMarkedBlock(skelBashrc, loaderName, loader));
+await updateTextFile(new Path('/etc/skel/.bashrc'), (skelBashrc) => setMarkedBlock(skelBashrc, loaderName, loader));
 for (const { home, name } of await listLoginUsers()) {
     const bashrcPath = home.join('.bashrc');
     const bashrc = await bashrcPath.readFileIfExists('utf8') ?? '';

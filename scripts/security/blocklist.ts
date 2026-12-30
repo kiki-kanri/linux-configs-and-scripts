@@ -17,16 +17,15 @@ import {
 import { markApplied } from '../libs/state';
 
 const allowListPath = new Path('/etc/nft-blocklist/allow.list');
-const requiredPackages = [
-    'curl',
-    'jq',
-    'nftables',
-];
 
 new Command().description('Installs an nftables blocklist next to UFW, Docker and Fail2Ban, updated daily: connections the host or its containers open to Spamhaus DROP and Emerging Threats compromised hosts are refused unless listed in /etc/nft-blocklist/allow.list, and SMTP to public addresses is left to Postfix. Inbound traffic and its replies are not filtered. A list that fails to update keeps its last good copy.').parse();
 
 assertRoot();
-await installMissingPackages(requiredPackages);
+await installMissingPackages([
+    'curl',
+    'jq',
+    'nftables',
+]);
 
 logger.info('Installing the blocklist updater...');
 await installConf('usr/local/sbin/update-nft-blocklist.sh', 0o755);

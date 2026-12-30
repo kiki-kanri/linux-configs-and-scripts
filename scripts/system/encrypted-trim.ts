@@ -52,7 +52,7 @@ const volumes = await listBlockingVolumes();
 if (volumes.length > 0) {
     const allow = await resolveYesNo({
         default: false,
-        message: `TRIM through the encryption of ${volumes.join(', ')}, which shows whoever can read the disk how much is in use`,
+        message: `Let TRIM through the encryption of ${volumes.join(', ')}? The disk can then reclaim unused space, but whoever can read it sees how much is in use`,
         value: options.allow,
     });
 

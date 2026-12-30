@@ -28,7 +28,6 @@ const removedPackages = [
     'whoopsie',
 ];
 
-const apportDefaultsPath = new Path('/etc/default/apport');
 // Tools that honor DO_NOT_TRACK still get their own variable: several read only theirs. Bun needs DO_NOT_TRACK itself: its runtime commands do not read the global bunfig, so the telemetry setting there does not reach them.
 const telemetryOptOuts = {
     ASTRO_TELEMETRY_DISABLED: '1',
@@ -74,7 +73,7 @@ if (installed.has('ubuntu-pro-client')) {
 
 if (installed.has('apport')) {
     logger.info('Disabling apport...');
-    await updateTextFile(apportDefaultsPath, (defaults) => defaults.replace(/^enabled=1$/m, 'enabled=0'));
+    await updateTextFile(new Path('/etc/default/apport'), (defaults) => defaults.replace(/^enabled=1$/m, 'enabled=0'));
     await maskUnits([
         'apport-autoreport.path',
         'apport-autoreport.timer',

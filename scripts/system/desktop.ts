@@ -26,33 +26,27 @@ import {
 import { markApplied } from '../libs/state';
 
 // Read whether the application is installed now or later. What FirefoxHome and FirefoxSuggest set are defaults, which a user can change in Settings.
-const policies: Array<[string, object]> = [
-    [
-        '/etc/firefox/policies/policies.json',
-        {
-            policies: {
-                DisableFirefoxStudies: true,
-                DisableTelemetry: true,
-                FirefoxHome: {
-                    SponsoredStories: false,
-                    SponsoredTopSites: false,
-                },
-                FirefoxSuggest: {
-                    ImproveSuggest: false,
-                    SponsoredSuggestions: false,
-                    WebSuggestions: false,
-                },
+const policies = {
+    '/etc/firefox/policies/policies.json': {
+        policies: {
+            DisableFirefoxStudies: true,
+            DisableTelemetry: true,
+            FirefoxHome: {
+                SponsoredStories: false,
+                SponsoredTopSites: false,
+            },
+            FirefoxSuggest: {
+                ImproveSuggest: false,
+                SponsoredSuggestions: false,
+                WebSuggestions: false,
             },
         },
-    ],
-    [
-        '/etc/vscode/policy.json',
-        {
-            EnableFeedback: false,
-            TelemetryLevel: 'off',
-        },
-    ],
-];
+    },
+    '/etc/vscode/policy.json': {
+        EnableFeedback: false,
+        TelemetryLevel: 'off',
+    },
+};
 
 // With their plugins, language packs and data, which are packages of their own.
 const removedApps = /^(?:libreoffice|remmina|rhythmbox|shotwell|thunderbird)(?:-|$)/;
@@ -97,7 +91,7 @@ const printingUnits = {
 };
 
 const options = new Command()
-    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off, through their policy files and keeping other policies there, telemetry, studies, sponsored content and Firefox Suggest in Firefox, and telemetry and feedback, the issue reporter included, in VS Code. Changes defaults of GNOME, which each user can change back: no history of opened files, application usage or screen time, no file index, without which only searching inside a folder in Files finds files, and by name only, a single workspace, and Shift+Super+S as another key for screenshots. Does nothing on a host without a display manager.')
+    .description('On a desktop, removes cups-browsed, HPLIP, LibreOffice, Remmina, Rhythmbox, Shotwell, Thunderbird, Transmission, Ubuntu\'s hardware certification check (hwctl) and GNOME\'s backup, calendar, camera, characters, clocks, font viewer, logs, scanner, Sysprof, USB creator and video player apps, with every package nothing needs any more; CUPS itself stays installed, and unless printing is turned off still finds network printers. On Debian, the apps its GNOME metapackages depend on are kept, with a warning for each. Files in the home directories are kept, except that Thunderbird\'s, which live in its snap, go into a snapshot that snapd deletes after 31 days by default. Also turns off, through their policy files and keeping other policies there, telemetry, studies, sponsored content and Firefox Suggest in Firefox, and telemetry and feedback, the issue reporter included, in VS Code. Changes defaults of GNOME, which each user can change back: no history of opened files, application usage or screen time, no file index, without which only searching inside a folder in Files finds files, and by name only, a single workspace, and Shift+Super+S as another key for screenshots. Does nothing on a host without a display manager.')
     .addOption(yesNoOption('--connectivity-check <yes|no>', 'whether NetworkManager regularly contacts the distribution\'s server to detect login pages of public networks; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise'))
     .addOption(yesNoOption('--printing <yes|no>', 'whether CUPS runs, and Avahi, which finds printers and other devices on the local network and resolves .local names; without it, the current setting is offered for confirmation when run from a terminal and kept otherwise'))
     .parse()
@@ -110,7 +104,7 @@ if (await isDesktop()) {
         const current = (await runParsed`busctl get-property ${networkManager} ConnectivityCheckEnabled`).stdout === 'b true';
         const connectivityCheck = await resolveYesNo({
             default: current,
-            message: 'Connectivity check, which regularly contacts the distribution\'s server and opens the login pages of public Wi-Fi',
+            message: 'Turn on the connectivity check? It regularly contacts the distribution\'s server, so that the login pages of public Wi-Fi open by themselves',
             value: options.connectivityCheck,
         });
 
@@ -123,7 +117,7 @@ if (await isDesktop()) {
         const current = await isUnitEnabled('cups.service');
         const printing = await resolveYesNo({
             default: current,
-            message: 'Printing, and finding printers and other devices on the local network',
+            message: 'Turn on printing, and finding printers and other devices on the local network?',
             value: options.printing,
         });
 
@@ -141,7 +135,7 @@ if (await isDesktop()) {
     await removePackages([...installed].filter((name) => removedPackages.has(name) || removedApps.test(name)), { autoremove: true });
 
     logger.info('Setting the policies of Firefox and VS Code...');
-    for (const [file, settings] of policies) {
+    for (const [file, settings] of objectEntries(policies)) {
         const path = new Path(file);
         const current = JSON.parse(await path.readFileIfExists('utf8') ?? '{}') as object;
         await path.parent.makeDirectory(0o755);

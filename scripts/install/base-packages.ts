@@ -5,7 +5,6 @@ import { run } from '@kikiutils/scripts-kit/exec';
 import {
     installPackages,
     listInstalledPackages,
-    purgePackages,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
 import {
@@ -16,6 +15,7 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
 import { installConf } from '../libs/conf';
+import { removePackages } from '../libs/packages';
 import { markApplied } from '../libs/state';
 
 const basePackages = [
@@ -101,13 +101,7 @@ if (!timeSyncPackages.some((name) => installed.has(name))) {
     await installPackages(['systemd-timesyncd']);
 }
 
-if (options.initialSetup) {
-    // purgePackages needs the package to be known to dpkg.
-    if ((await listInstalledPackages({ includePartial: true })).has('open-vm-tools')) {
-        logger.info('Removing open-vm-tools and unused dependencies...');
-        await purgePackages(['open-vm-tools'], { autoremove: true });
-    }
-}
+if (options.initialSetup) await removePackages(['open-vm-tools'], { autoremove: true });
 
 await markApplied();
 logger.success('Base packages installed.');

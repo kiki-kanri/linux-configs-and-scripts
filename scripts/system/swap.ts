@@ -34,8 +34,8 @@ const maxSize = 8 * gib;
 const fstabPath = new Path('/etc/fstab');
 const swapFilePath = new Path('/swapfile');
 const swapUnit = 'swapfile.swap';
-const swapUnitPath = new Path('/etc/systemd/system', swapUnit);
 const systemUnitsDir = new Path('/etc/systemd/system');
+const swapUnitPath = systemUnitsDir.join(swapUnit);
 // Each sets up swap of its own at boot: zram devices, a swap file of its choosing, or files grown on demand.
 const swapPackages = [
     'dphys-swapfile',

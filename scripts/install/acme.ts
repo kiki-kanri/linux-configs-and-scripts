@@ -4,10 +4,7 @@ import { tmpdir } from 'node:os';
 
 import { Command } from '@commander-js/extra-typings';
 import { run } from '@kikiutils/scripts-kit/exec';
-import {
-    installPackages,
-    updateAptIndex,
-} from '@kikiutils/scripts-kit/linux/apt';
+import { installMissingPackages } from '@kikiutils/scripts-kit/linux/apt';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { resolveValue } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
@@ -29,17 +26,14 @@ const email = await resolveValue({
     value: options.email,
 });
 
-const missingPackages = [
-    ...Bun.which('crontab') ? [] : ['cron'],
-    ...Bun.which('git') ? [] : ['git'],
-];
-
-if (missingPackages.length > 0) {
-    logger.info(`Installing ${missingPackages.join(' and ')} for acme.sh...`);
-    await updateAptIndex();
-    // With recommends: git's ca-certificates is what lets the HTTPS clone below verify GitHub.
-    await installPackages(missingPackages, { recommends: true });
-}
+// With recommends: git's ca-certificates is what lets the HTTPS clone below verify GitHub.
+await installMissingPackages(
+    [
+        'cron',
+        'git',
+    ],
+    { recommends: true },
+);
 
 {
     await using cloneDir = await Path.mkdtempDisposable(new Path(tmpdir(), 'acme.sh-'));

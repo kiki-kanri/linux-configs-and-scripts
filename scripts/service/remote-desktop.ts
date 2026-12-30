@@ -29,13 +29,9 @@ const options = new Command()
 
 async function readStatus() {
     const { stdout } = await runParsed`grdctl --system status --show-credentials`;
-    return new Map([...stdout.matchAll(/^\t(.+?): (.*)$/gm)].map(([
-        , key,
-        value,
-    ]) => [
-        key!,
-        value!,
-    ]));
+    const status = new Map<string, string>();
+    for (const match of stdout.matchAll(/^\t(.+?): (.*)$/gm)) status.set(match[1]!, match[2]!);
+    return status;
 }
 
 assertRoot();
@@ -91,5 +87,7 @@ if (applied.get('Status') !== 'enabled' || applied.get('TLS fingerprint') === un
 }
 
 await markApplied();
-logger.info(`TLS fingerprint: ${applied.get('TLS fingerprint')}`);
-logger.success(`Remote Login is on, on port ${applied.get('Port')}/tcp; allow it in the firewall for the addresses you connect from. Log out at the host's own screen before connecting with the same account. Windows needs "use redirection server name:i:1" in its .rdp file.`);
+logger.success(`Remote Login is on, on port ${applied.get('Port')}/tcp, with the TLS fingerprint ${applied.get('TLS fingerprint')}.`);
+logger.info('Allow the port in the firewall for the addresses you connect from.');
+logger.info('Log out at the host\'s own screen before connecting with the same account.');
+logger.info('Windows needs "use redirection server name:i:1" in its .rdp file.');

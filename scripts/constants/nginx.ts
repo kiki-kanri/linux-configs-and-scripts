@@ -125,21 +125,19 @@ export const nginxConfigureOptions = [
     '--without-select_module',
 ];
 
-// What install/nginx.ts offers to allow in UFW, grouped into one rule per comment and protocol.
-export const nginxWebPorts = [
+// What install/nginx.ts offers to allow in UFW.
+export const nginxWebRules = [
     {
         comment: 'web',
-        port: 80,
-        protocol: 'tcp',
-    },
-    {
-        comment: 'web',
-        port: 443,
+        ports: [
+            80,
+            443,
+        ],
         protocol: 'tcp',
     },
     {
         comment: 'http3',
-        port: 443,
+        ports: [443],
         protocol: 'udp',
     },
 ];

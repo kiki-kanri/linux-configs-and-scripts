@@ -38,7 +38,6 @@ const daemonConfigPath = new Path('/etc/docker/daemon.json');
 // The pool's first /24. Without bip, docker0 keeps the 172.17.0.1/16 from the package's first start, which covers the whole pool, so every new network fails until a reboot.
 const bridgeAddress = '172.17.0.1/24';
 const loopback = '127.0.0.1';
-const bindingOption = 'com.docker.network.bridge.host_binding_ipv4';
 
 const options = new Command()
     .description('Installs Docker Engine. Published ports bind to loopback by default afterwards; publish on 0.0.0.0 explicitly to expose one. Containers created afterwards log with the rotating local driver unless logging is already configured.')
@@ -93,7 +92,7 @@ config['default-address-pools'] = [dockerAddressPool];
 config.ip = loopback;
 const networkDefaults = config['default-network-opts'] ??= {};
 const bridgeDefaults = networkDefaults.bridge ??= {};
-bridgeDefaults[bindingOption] = loopback;
+bridgeDefaults['com.docker.network.bridge.host_binding_ipv4'] = loopback;
 // json-file, the default, grows without bound; local rotates and compresses. A driver or options chosen by the administrator stay: options written for json-file can be invalid for local.
 if (config['log-driver'] === undefined && config['log-opts'] === undefined) config['log-driver'] = 'local';
 if (!isEqual(config, currentConfig)) {

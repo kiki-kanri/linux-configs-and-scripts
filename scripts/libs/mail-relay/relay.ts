@@ -92,7 +92,7 @@ export function assertSenderDomain(domain: string, hostname: string) {
 }
 
 async function chown(owner: string, ...paths: Path[]) {
-    await execa`chown ${owner} ${paths.map((path) => path.value)}`;
+    await run`chown ${owner} ${paths.map((path) => path.value)}`;
 }
 
 async function ensureDkimKey(domain: string): Promise<DkimKey> {

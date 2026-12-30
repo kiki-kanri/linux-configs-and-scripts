@@ -26,20 +26,18 @@ export async function installFile(target: Path, data: string | Uint8Array, mode:
     );
 }
 
-/** The files under conf/<dir>, or all of conf/, with where each is installed; .gitkeep files only hold empty directories in the repository. */
+/** The files under conf/<dir>, or all of conf/, with where each is installed. */
 export async function listConfFiles(dir = '') {
-    const files: Array<{ relative: string; source: Path; target: Path }> = [];
+    const files: Array<{ source: Path; target: Path }> = [];
     for (const entry of await paths.confDir.join(dir).readdir({
         recursive: true,
         withFileTypes: true,
     })) {
-        if (!entry.isFile() || entry.name === '.gitkeep') continue;
+        if (!entry.isFile()) continue;
         const source = new Path(entry.parentPath, entry.name);
-        const relative = paths.confDir.relative(source).value;
         files.push({
-            relative,
             source,
-            target: new Path('/', relative),
+            target: new Path('/', paths.confDir.relative(source).value),
         });
     }
 

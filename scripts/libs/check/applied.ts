@@ -18,9 +18,6 @@ import {
     warn,
 } from './result';
 
-// Compared with the per-host tunables it keeps carried over, as install/nginx.ts writes it.
-const nginxMainConf = 'etc/nginx/nginx.conf';
-
 export async function checkAppliedScripts(applied: Record<string, AppliedScript>) {
     const results: CheckResult[] = [];
     const steps = await readBootstrapSteps();
@@ -58,13 +55,13 @@ export async function checkAppliedScripts(applied: Record<string, AppliedScript>
 export async function checkInstalledFiles(applied: Record<string, AppliedScript>) {
     const changed: string[] = [];
     for (const {
-        relative,
         source,
         target,
     } of await listConfFiles()) {
         const installed = await target.readFileIfExists();
         if (!installed) continue;
-        const expected = relative === nginxMainConf ? Buffer.from(carryOverTunables(await source.readFile('utf8'), installed.toString())) : await source.readFile();
+        // Compared with the per-host tunables it keeps carried over, as install/nginx.ts writes it.
+        const expected = target.value === paths.nginx.mainConfPath.value ? Buffer.from(carryOverTunables(await source.readFile('utf8'), installed.toString())) : await source.readFile();
         if (Buffer.compare(installed, expected) !== 0) changed.push(target.value);
     }
 

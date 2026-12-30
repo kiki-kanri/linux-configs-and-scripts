@@ -16,8 +16,6 @@ import { releaseCrashKernelMemory } from '../libs/kdump';
 import { removePackages } from '../libs/packages';
 import { markApplied } from '../libs/state';
 
-const adduserConfPath = new Path('/etc/adduser.conf');
-const loginDefsPath = new Path('/etc/login.defs');
 const suPamPath = new Path('/etc/pam.d/su');
 const suRestriction = 'auth       required   pam_wheel.so use_uid group=sudo';
 
@@ -40,7 +38,7 @@ assertRoot();
 logger.info('Setting the mode of new home directories...');
 // useradd reads HOME_MODE, and falls back to its UMASK, 022 when that is missing too.
 await updateTextFile(
-    loginDefsPath,
+    new Path('/etc/login.defs'),
     (loginDefs) => {
         const homeModeLine = lastLoginDefsValue(loginDefs, 'HOME_MODE');
         if (homeModeLine) {
@@ -55,7 +53,7 @@ await updateTextFile(
 );
 
 // adduser's own defaults, used while the line is commented out, give other users no access.
-await updateTextFile(adduserConfPath, (adduserConf) => adduserConf.replaceAll(/^[\t ]*DIR_MODE[\t ]*=[\t ]*(["']?)(\d+)\1[\t ]*$/gm, (line, _quote: string, mode: string) => hasOtherAccess(mode) ? `DIR_MODE=${withoutOtherAccess(mode)}` : line));
+await updateTextFile(new Path('/etc/adduser.conf'), (adduserConf) => adduserConf.replaceAll(/^[\t ]*DIR_MODE[\t ]*=[\t ]*(["']?)(\d+)\1[\t ]*$/gm, (line, _quote: string, mode: string) => hasOtherAccess(mode) ? `DIR_MODE=${withoutOtherAccess(mode)}` : line));
 
 const suPam = await suPamPath.readFile('utf8');
 // A deny line, as in the stock example, limits other groups instead.

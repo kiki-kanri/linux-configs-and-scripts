@@ -54,8 +54,6 @@ const genericPackages = [
     'apport-core-dump-handler',
     'bolt',
     'byobu',
-    'fwupd',
-    'fwupd-signed',
     // Listed although the bootstrap removes it too: as a dependency of the metapackages below, it goes with them anyway.
     'kdump-tools',
     'landscape-common',

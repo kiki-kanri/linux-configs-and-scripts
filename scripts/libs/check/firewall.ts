@@ -4,7 +4,7 @@ import { isUnitActive } from '@kikiutils/scripts-kit/linux/systemd';
 import ipaddr from 'ipaddr.js';
 
 import { ufwDockerSubnets } from '../../constants/docker';
-import { nginxWebPorts } from '../../constants/nginx';
+import { nginxWebRules } from '../../constants/nginx';
 import * as paths from '../../constants/paths';
 import { listUnfilteredBridgeNetworks } from '../docker';
 import { readSshdPorts } from '../sshd';
@@ -87,12 +87,9 @@ export async function checkFirewall() {
     }
 
     if (await isUnitActive('nginx.service')) {
-        const missing = nginxWebPorts.filter(({ port, protocol }) => !isPortAllowed(rules, port, protocol));
+        const missing = nginxWebRules.flatMap(({ ports, protocol }) => ports.filter((port) => !isPortAllowed(rules, port, protocol)).map((port) => `${port}/${protocol}`));
         if (missing.length > 0) {
-            results.push(warn(`nginx runs but UFW does not allow ${missing.map(({ port, protocol }) => formatPort([
-                port,
-                protocol,
-            ])).join(', ')}; if the host serves the web, rerun scripts/install/nginx.ts to add them.`));
+            results.push(warn(`nginx runs but UFW does not allow ${missing.join(', ')}; if the host serves the web, rerun scripts/install/nginx.ts to add them.`));
         } else {
             results.push(ok('UFW allows the nginx ports.'));
         }
@@ -102,11 +99,7 @@ export async function checkFirewall() {
     const exposed = listeners.filter((listener) => !isLoopback(listener.address) && listener.process !== 'docker-proxy' && !(listener.protocol === 'udp' && dhcpClientPorts.has(listener.port)));
     const unallowed = new Map<string, Set<string>>();
     for (const listener of exposed.filter(({ port, protocol }) => !isPortAllowed(rules, port, protocol))) {
-        const key = formatPort([
-            listener.port,
-            listener.protocol,
-        ]);
-
+        const key = `${listener.port}/${listener.protocol}`;
         unallowed.set(key, (unallowed.get(key) ?? new Set()).add(listener.process));
     }
 
@@ -120,10 +113,6 @@ export async function checkFirewall() {
     if (idle.length > 0) results.push(info(`UFW rules with nothing listening on their ports: ${idle.map((rule) => rule.text).join('; ')}.`));
     if (Bun.which('docker') && await isUnitActive('docker.service')) results.push(...await checkDocker(rules));
     return results;
-}
-
-function formatPort([port, protocol]: [number, string]) {
-    return `${port}/${protocol}`;
 }
 
 function isLoopback(address: string) {

@@ -1,7 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/nginx.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { run } from '@kikiutils/scripts-kit/exec';
+import {
+    run,
+    runScript,
+} from '@kikiutils/scripts-kit/exec';
 import {
     getArch,
     readSupportedOsRelease,
@@ -15,15 +18,12 @@ import { execa } from 'execa';
 
 import {
     nginxSources,
-    nginxWebPorts,
+    nginxWebRules,
 } from '../constants/nginx';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 import { buildNginx } from '../libs/nginx/build';
-import {
-    installNginxJails,
-    syncNginxConf,
-} from '../libs/nginx/conf';
+import { syncNginxConf } from '../libs/nginx/conf';
 import { markApplied } from '../libs/state';
 import {
     isPortAllowed,
@@ -32,7 +32,7 @@ import {
 
 const previousBinaryPath = paths.nginx.binPath.withName('nginx.old');
 
-new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where Fail2Ban is installed, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
+new Command().description('Builds nginx from source with HTTP/3 on a static OpenSSL, Brotli, zstd and headers-more, tuned for this machine\'s CPU, and installs it with the repository\'s configuration, the daily Cloudflare address update, log rotation and, where scripts/security/fail2ban.ts has run, its nginx jails. Every run rebuilds and restarts nginx; the compiler cache makes a rebuild of unchanged sources quick. On a rerun nginx.conf follows the repository again except for the per-host tunables; the previous file is kept as nginx.conf.old. Sites in domains/, the generated public/ssls files and certs/ are never touched.').parse();
 
 assertRoot();
 await readSupportedOsRelease();
@@ -106,38 +106,32 @@ await installConf('etc/systemd/system/cloudflare-nginx-update.timer', 0o644);
 await run`systemctl daemon-reload`;
 await run`systemctl --quiet enable --now cloudflare-nginx-update.timer`;
 
-if (await new Path('/etc/fail2ban').exists()) {
-    logger.info('Installing the Fail2Ban jails for nginx...');
-    await installNginxJails();
-    await run`fail2ban-client -t`;
-    await run`systemctl daemon-reload`;
-    await run`systemctl restart fail2ban.service`;
-} else {
-    logger.info('Fail2Ban is not installed, so its nginx jails were skipped; scripts/security/fail2ban.ts adds them.');
-}
+if (await paths.fail2banSshdJailPath.exists()) await runScript('security/fail2ban.ts');
+else logger.info('Fail2Ban is not set up, so there are no nginx jails; scripts/security/fail2ban.ts adds them.');
 
 await buildDir.remove();
 
 if (Bun.which('ufw')) {
     // A rule limited to some sources, such as Cloudflare's addresses, or to an interface or address does not open the port to the web.
     const rules = await readUfwRules();
-    const missing = nginxWebPorts.filter(({ port, protocol }) => !isPortAllowed(rules, port, protocol, { unrestricted: true }));
-    const missingRules = [...Map.groupBy(missing, ({ comment, protocol }) => `${comment} ${protocol}`).values()].map((ports) => ({
-        comment: ports[0]!.comment,
-        rule: `${ports.map(({ port }) => port).join(',')}/${ports[0]!.protocol}`,
-    }));
+    const missing = nginxWebRules.filter(({ ports, protocol }) => ports.some((port) => !isPortAllowed(rules, port, protocol, { unrestricted: true })));
+    if (missing.length > 0) {
+        const commands = missing.map(({
+            comment,
+            ports,
+            protocol,
+        }) => `ufw allow ${ports.join(',')}/${protocol} comment ${comment}`).join('; ');
 
-    if (missingRules.length > 0) {
-        const commands = missingRules.map(({ comment, rule }) => `ufw allow ${rule} comment ${comment}`).join('; ');
         // Some hosts run nginx without serving the internet.
         if (
             process.stdin.isTTY
-            && await confirm({
-                default: true,
-                message: `Allow the web ports in UFW (${commands})?`,
-            })
+            && await confirm({ message: `Allow the web ports in UFW (${commands})?` })
         ) {
-            for (const { comment, rule } of missingRules) await run`ufw allow ${rule} comment ${comment}`;
+            for (const {
+                comment,
+                ports,
+                protocol,
+            } of missing) await run`ufw allow ${ports.join(',')}/${protocol} comment ${comment}`;
         } else {
             logger.info(`UFW is left alone; allow the web ports with: ${commands}`);
         }

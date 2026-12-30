@@ -55,7 +55,6 @@ if (installed === release.version) {
 } else if (
     installed
     && !await confirm({
-        default: true,
         message: `Update ${installed} to ${release.version}?`,
         yes: options.yes,
     })

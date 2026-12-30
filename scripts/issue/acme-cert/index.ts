@@ -25,10 +25,6 @@ const options = new Command()
     .parse()
     .opts();
 
-function validateCloudflareId(value: string) {
-    return /^[\da-f]{32}$/.test(value) ? undefined : 'Expected 32 hexadecimal characters.';
-}
-
 assertRoot();
 if (!await paths.acmeBinPath.exists()) throw new Error(`acme.sh is not installed at ${paths.acmeBinPath.value}; run scripts/install/acme.ts first.`);
 
@@ -47,7 +43,7 @@ const cloudflareEnv = {
     CF_Zone_ID: await resolveValue({
         env: 'CF_Zone_ID',
         message: `Cloudflare zone ID of ${domain}`,
-        validate: validateCloudflareId,
+        validate: (value) => /^[\da-f]{32}$/.test(value) ? undefined : 'Expected 32 hexadecimal characters.',
         value: options.cfZoneId,
     }),
 };

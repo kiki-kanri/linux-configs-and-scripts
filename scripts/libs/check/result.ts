@@ -1,34 +1,16 @@
-export type CheckLevel = 'fail' | 'info' | 'ok' | 'warn';
-
 export interface CheckResult {
-    level: CheckLevel;
+    level: 'fail' | 'info' | 'ok' | 'warn';
     message: string;
 }
 
-export function fail(message: string): CheckResult {
-    return {
-        level: 'fail',
+function resultOf(level: CheckResult['level']) {
+    return (message: string): CheckResult => ({
+        level,
         message,
-    };
+    });
 }
 
-export function info(message: string): CheckResult {
-    return {
-        level: 'info',
-        message,
-    };
-}
-
-export function ok(message: string): CheckResult {
-    return {
-        level: 'ok',
-        message,
-    };
-}
-
-export function warn(message: string): CheckResult {
-    return {
-        level: 'warn',
-        message,
-    };
-}
+export const fail = resultOf('fail');
+export const info = resultOf('info');
+export const ok = resultOf('ok');
+export const warn = resultOf('warn');
