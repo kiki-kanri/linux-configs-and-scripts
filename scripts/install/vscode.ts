@@ -1,12 +1,10 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/vscode.ts
 
 import { Command } from '@commander-js/extra-typings';
-import {
-    run,
-    runParsed,
-} from '@kikiutils/scripts-kit/exec';
+import { run } from '@kikiutils/scripts-kit/exec';
 import {
     configureAptRepository,
+    getPackageVersion,
     installPackages,
     setDebconfSelections,
     updateAptIndex,
@@ -38,6 +36,6 @@ await setDebconfSelections('code code/add-copilot-command boolean false\n');
 await installPackages(['code']);
 // Left by an installation from before the selection.
 if (await new Path('/usr/bin/copilot').lstat({ throwIfNoEntry: false })) await run`dpkg-reconfigure --frontend=noninteractive code`;
-const { stdout: version } = await runParsed`dpkg-query --show --showformat ${`\${Version}`} code`;
+const version = await getPackageVersion('code');
 await markApplied();
 logger.success(`Visual Studio Code installed: ${version}.`);

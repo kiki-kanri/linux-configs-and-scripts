@@ -9,7 +9,10 @@ import {
     removeAptRepository,
     updateAptIndex,
 } from '@kikiutils/scripts-kit/linux/apt';
-import { configureLlvmRepository } from '@kikiutils/scripts-kit/linux/llvm';
+import {
+    configureLlvmRepository,
+    getLlvmBinDir,
+} from '@kikiutils/scripts-kit/linux/llvm';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
 import { execa } from 'execa';
@@ -26,7 +29,7 @@ import {
 // Kept between runs: the compiler cache and the ThinLTO cache, which make a rebuild with unchanged sources a matter of seconds. The build directory has a fixed path because ccache finds nothing when the paths in a command change.
 const cacheDir = new Path('/var/cache/linux-configs/nginx');
 const buildDir = cacheDir.join('build');
-const llvmBinDir = new Path(`/usr/lib/llvm-${llvmMajor}/bin`);
+const llvmBinDir = getLlvmBinDir(llvmMajor);
 const jobs = availableParallelism();
 const compileFlags = nginxCompileFlags.join(' ');
 const linkFlags = [

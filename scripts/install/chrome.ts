@@ -1,9 +1,9 @@
 // Usage: sudo scripts/kit/run.sh scripts/install/chrome.ts
 
 import { Command } from '@commander-js/extra-typings';
-import { runParsed } from '@kikiutils/scripts-kit/exec';
 import {
     configureAptRepository,
+    getPackageVersion,
     installPackages,
     removeAptRepository,
     updateAptIndex,
@@ -46,6 +46,6 @@ try {
     await removeAptRepository(setupRepository);
 }
 
-const { stdout: version } = await runParsed`dpkg-query --show --showformat ${`\${Version}`} google-chrome-stable`;
+const version = await getPackageVersion('google-chrome-stable');
 await markApplied();
 logger.success(`Google Chrome installed: ${version}.`);
