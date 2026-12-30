@@ -18,14 +18,17 @@ import {
     removePackages,
     removeSnaps,
 } from '../libs/packages';
-import { resolveYesNo } from '../libs/prompt';
+import {
+    resolveYesNo,
+    yesNoOption,
+} from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
 const guestAgent = 'qemu-guest-agent';
 
 const options = new Command()
     .description('On a virtual machine, with or without a desktop, removes the firmware updaters, which only serve physical hardware: fwupd and Ubuntu\'s Firmware Updater snap, with every package nothing needs any more. Where the host has turned on the QEMU guest agent\'s channel, as Proxmox VE and libvirt can, also installs the agent. Does nothing on a physical machine or in a container.')
-    .option('--guest-agent <yes|no>', 'whether to install the QEMU guest agent, through which the host shuts the machine down and freezes its file systems for backups, and can also run commands in it as root; without it, asked when run from a terminal and installed otherwise')
+    .addOption(yesNoOption('--guest-agent <yes|no>', 'whether to install the QEMU guest agent, through which the host shuts the machine down and freezes its file systems for backups, and can also run commands in it as root; without it, asked when run from a terminal and installed otherwise'))
     .parse()
     .opts();
 

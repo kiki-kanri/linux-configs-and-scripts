@@ -1,6 +1,9 @@
 // Usage: sudo scripts/kit/run.sh scripts/security/ssh.ts [--port <port>] [--permit-root-login <mode>] [--password-authentication <yes|no>]
 
-import { Command } from '@commander-js/extra-typings';
+import {
+    Command,
+    Option,
+} from '@commander-js/extra-typings';
 import {
     run,
     runScript,
@@ -14,6 +17,7 @@ import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
+import { yesNoOption } from '../libs/prompt';
 import {
     readSshdConfig,
     readSshdPorts,
@@ -33,8 +37,8 @@ const rootLoginModes = [
 const options = new Command()
     .description('Configures sshd through one drop-in file and allows the port in UFW. Settings not given keep their current values, offered for confirmation when run from a terminal. Also enables a unit that generates missing host keys at boot, for machines cloned from a template without them.')
     .option('-p, --port <port>', 'port sshd listens on')
-    .option('--permit-root-login <mode>', `root login: ${rootLoginModes.join(', ')}`)
-    .option('--password-authentication <yes|no>', 'whether passwords are accepted')
+    .addOption(new Option('--permit-root-login <mode>', 'root login').choices(rootLoginModes))
+    .addOption(yesNoOption('--password-authentication <yes|no>', 'whether passwords are accepted'))
     .parse()
     .opts();
 
@@ -50,8 +54,6 @@ function validatePort(value: string) {
 }
 
 assertRoot();
-await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
-await run`systemctl --quiet enable ssh-host-keys.service`;
 const current = await readSshdConfig();
 // Ubuntu starts sshd from a socket unit whose ports a generator derives from the sshd configuration. Read once: a restart that fails leaves the unit failed, and the rollback has to restart that same unit.
 const usesSocket = await isUnitActive('ssh.socket');
@@ -99,6 +101,8 @@ PrintMotd no
 AcceptEnv LANG LC_* COLORTERM NO_COLOR
 `;
 
+await installConf('etc/systemd/system/ssh-host-keys.service', 0o644);
+await run`systemctl --quiet enable ssh-host-keys.service`;
 const restoreDropIn = await backupFiles([dropInPath]);
 const dropInChanged = await dropInPath.replaceFile(
     dropIn,

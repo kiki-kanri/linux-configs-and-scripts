@@ -10,7 +10,10 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
-import { resolveYesNo } from '../libs/prompt';
+import {
+    resolveYesNo,
+    yesNoOption,
+} from '../libs/prompt';
 import { markApplied } from '../libs/state';
 
 interface BlockDevice {
@@ -23,7 +26,7 @@ interface BlockDevice {
 
 const options = new Command()
     .description('Lets open LUKS2 volumes pass TRIM on to a disk that supports it, which encryption blocks by default: an SSD then knows which blocks are free, and a virtual disk can shrink. Asks for each volume\'s passphrase and stores the setting in its header. Does nothing where there is no such volume.')
-    .option('--allow <yes|no>', 'whether to allow it; whoever can read the disk then sees which blocks are free, but not what the others hold; without it, asked when run from a terminal and left off otherwise')
+    .addOption(yesNoOption('--allow <yes|no>', 'whether to allow it; whoever can read the disk then sees which blocks are free, but not what the others hold; without it, asked when run from a terminal and left off otherwise'))
     .parse()
     .opts();
 
