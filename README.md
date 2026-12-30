@@ -58,33 +58,33 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/acme.ts` | acme.sh；重跑會更新並保留既有憑證 |
 | `install/docker.ts` | Docker Engine；之後建立的 bridge 網路發佈 port 預設只綁 loopback，要對外須明確指定位址 |
 | `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
-| `install/golang.ts`、`install/node.ts` | Go（重跑即更新）、NodeSource 的 Node.js；npm、pnpm 裝到 `/usr`，pnpm 由 timer 每日在 `node.ts` 寫死的大版本內更新 |
+| `install/golang.ts`、`install/node.ts` | Go（重跑即更新）；NodeSource 的 Node.js 與 npm、pnpm，pnpm 每日自動更新 |
 | `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd）；每次執行都重建並重啟，`nginx.conf` 除各主機的調整值外回到 repo 版本，舊檔留在 `nginx.conf.old` |
-| `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，啟動時為英文模式，右 Shift 切換中英文；可一併移除 Ubuntu 中文安裝附帶的其他輸入法與簡體中文語言包 |
-| `install/vscode.ts` | 從 Microsoft 的 APT 套件庫安裝 VS Code，不加入 `copilot` 指令；之後隨 `apt upgrade` 更新 |
-| `install/chrome.ts` | 從 Google 的 APT 套件庫安裝 Google Chrome，供需要以 Google 帳號登入瀏覽器時使用；以政策檔關閉遙測、搜尋建議、線上拼字檢查、AI 功能、推廣內容、商品價格追蹤與預設瀏覽器提示（Chrome 會顯示由機構管理），之後隨 `apt upgrade` 更新 |
-| `install/ghostty.ts` | Ghostty 終端機（Ubuntu 26.04 起），並設為預設終端機（桌面與「檔案」右鍵的「開啟終端機」、`Ctrl+Alt+T`）；在每個一般帳號的設定檔加入反白即複製、右鍵貼上，以及和 Windows Terminal 相同的 Ctrl+C／Ctrl+V 與配色，保留原有內容 |
-| `install/celluloid.ts` | Celluloid 影片播放器（mpv 的 GNOME 介面），並設為各種影片的預設程式；能用 GPU 解碼時自動使用，否則用 CPU；不裝只有播放 YouTube 等網站才需要的 `yt-dlp` |
-| `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
+| `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，啟動時為英文（Debian 13、Ubuntu 26.04 起），右 Shift 切換中英文；可一併移除其他輸入法與簡體中文語言包 |
+| `install/vscode.ts` | VS Code，之後隨 `apt upgrade` 更新 |
+| `install/chrome.ts` | Google Chrome，供需要以 Google 帳號登入瀏覽器時使用；以政策檔關閉遙測、AI 功能與推廣內容，之後隨 `apt upgrade` 更新 |
+| `install/ghostty.ts` | Ghostty 終端機（Ubuntu 26.04 起），設為預設終端機；反白即複製、右鍵貼上，Ctrl+C／Ctrl+V 與配色和 Windows Terminal 相同，保留各帳號原有的設定 |
+| `install/celluloid.ts` | Celluloid 影片播放器，設為各種影片的預設程式；不含播放 YouTube 等網站所需的 `yt-dlp` |
+| `install/rust-tools.ts` | Cargo 工具，裝到執行它的帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
 | `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
 | `security/fail2ban.ts` ★ | sshd、recidive jail，有 nginx 時加 nginx jail |
-| `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準，kernel 當機 10 秒後自動重開；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump 並移除 `kdump-tools`（釋放它在開機時保留的記憶體） |
+| `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準，kernel 當機 10 秒後自動重開；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump 並移除 `kdump-tools` |
 | `security/privacy.ts` ★ | 關閉遙測與回報；移除 rsyslog，journal 上限 1G |
 | `security/blocklist.ts` ★ | 上述的 IP 封鎖清單 |
 | `security/js-package-managers.ts` ★ | npm、pnpm、Bun 設定（發佈冷卻期、無遙測）；**直接覆蓋**所有帳號的設定檔，包括 `.npmrc` 裡的私有 registry 與 token |
 | `service/mail-relay.ts` | SMTP relay：在 port 25 收 `allowed_networks` 的信，以各寄件網域的 DKIM 簽章後直送收件方 MX |
-| `service/remote-desktop.ts` | 開啟 GNOME 47 以上（Debian 13、Ubuntu 26.04 起）的「遠端登入」（RDP），重開機後不必先在本機登入就能連；設定連線專用的帳密，並停用睡眠。防火牆需自行放行，預設 3389/tcp；Windows 的 `.rdp` 檔需有 `use redirection server name:i:1` |
-| `service/wg-bypass-mullvad.ts` | 讓以 `wg-quick@` 服務或 NetworkManager 啟動的 WireGuard 介面不經過 Mullvad VPN App 的通道（Mullvad 封鎖網路時也照樣直接連出）；介面要先啟用，之後新增介面時重跑 |
-| `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言，只讓 SSH 到其他主機時用 `C.UTF-8`）、MOTD、Vim 設為預設編輯器 |
-| `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等用不到的內建 App（清單見 `--help`，自行裝回的重跑時也會移除），以政策檔關閉 Firefox 的遙測、贊助內容與 Firefox Suggest，以及 VS Code 的遙測與意見回饋；GNOME 預設不記錄最近開過的檔案、程式使用頻率與螢幕使用時間，不建立檔案索引（只剩在「檔案」的資料夾內能搜尋檔名，總覽與全域搜尋找不到檔案），只用一個工作區，並可用 `Shift+Super+S` 截圖（各使用者可自行改回）；詢問是否保留網路連線檢查、列印與區網探索 |
-| `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除只對實體硬體有用的韌體更新（`fwupd` 與 Ubuntu 的 snap）；宿主機有開 QEMU guest agent（如 Proxmox VE、libvirt）時詢問是否安裝 |
-| `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，SSD 與虛擬磁碟才能回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
+| `service/remote-desktop.ts` | GNOME 的「遠端登入」（RDP，Debian 13、Ubuntu 26.04 起），重開機後不必先在本機登入就能連；會停用睡眠 |
+| `service/wg-bypass-mullvad.ts` | 讓其他 WireGuard 介面不經過 Mullvad VPN App 的通道，Mullvad 封鎖網路時也照樣連出；新增介面時重跑 |
+| `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言）、MOTD、Vim 設為預設編輯器 |
+| `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等內建 App（清單見 `--help`，自行裝回的重跑時也會移除；snap 版 Thunderbird 的信件資料只再保留 31 天）；關閉 Firefox 與 VS Code 的遙測；GNOME 預設不留使用紀錄、不建檔案索引（總覽搜尋不到檔案）、只用一個工作區，並可用 `Shift+Super+S` 截圖；詢問是否保留網路連線檢查、列印與區網探索 |
+| `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除韌體更新工具；宿主機有開 QEMU guest agent 時詢問是否安裝 |
+| `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，以回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
 | `system/add-user.ts`、`system/remove-user.ts` | 新增只能以金鑰登入的帳號；刪除帳號連同家目錄，並結束它的 session 與程序 |
 | `system/swap.ts` | 把 `/swapfile`（512M–8G）設為唯一的 swap，或以 `--disable` 移除所有 swap；swap 在分割區或 LV 上時報錯不動 |
-| `system/expand-disk-space.ts` | 磁碟加大後，依序擴大分割區、LVM 與檔案系統，可在掛載中進行；LVM 的 LV 會用掉 VG 全部剩餘空間 |
+| `system/expand-disk-space.ts` | 磁碟加大後，不必卸載就能擴大分割區、LVM 與檔案系統；LV 會用掉 VG 全部剩餘空間 |
 | `system/prune-cloud-image.ts` | 上述的精簡雲端映像 |
-| `tuning/memory.ts` ★、`tuning/network.ts` ★ | 記憶體（透明大分頁、zswap、記憶體吃緊時保住 sshd）與網路調校，下次開機生效；透明大分頁設定不適用 MongoDB 7.0 以前的版本 |
+| `tuning/memory.ts` ★、`tuning/network.ts` ★ | 記憶體與網路調校，下次開機生效；記憶體調校不適用 MongoDB 7.0 及更早版本 |
 
 ## 設定桌面
 
@@ -111,7 +111,7 @@ scripts/kit/run.sh scripts/install/golang.ts
 ```
 
 - `chewing.ts` 只會替執行當下已登入桌面的帳號加入輸入法，執行後登出再登入才生效。
-- `remote-desktop.ts` 之後要放行 RDP，只開放給會用到的來源：`ufw allow from <來源 IP> to any port 3389 proto tcp`。
+- `remote-desktop.ts` 之後要放行 RDP，只開放給會用到的來源：`ufw allow from <來源 IP> to any port 3389 proto tcp`。Windows 的 `.rdp` 檔需有 `use redirection server name:i:1`。
 - `wg-bypass-mullvad.ts` 只有同時使用 Mullvad 與其他 WireGuard 時需要，執行前先依下節啟用該介面。
 - `install/rust-tools.ts` 要以一般帳號執行，而上述目錄只有 root 可讀，需用該帳號另外 clone 一份。
 
