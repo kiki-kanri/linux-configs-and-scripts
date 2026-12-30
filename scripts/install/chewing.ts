@@ -14,7 +14,7 @@ import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { Path } from '@kikiutils/shared/classes/path';
 
-import { installConf } from '../libs/conf';
+import { installSettingsDefaults } from '../libs/gsettings';
 import { removePackages } from '../libs/packages';
 import { resolveYesNo } from '../libs/prompt';
 import { markApplied } from '../libs/state';
@@ -41,14 +41,8 @@ const removeOthers = others.length > 0 && await resolveYesNo({
     value: options.removeOthers,
 });
 
-await installMissingPackages([
-    'ibus-chewing',
-    // gsettings and glib-compile-schemas.
-    'libglib2.0-bin',
-]);
-
-const overridePath = await installConf('usr/share/glib-2.0/schemas/90_linux-configs-chewing.gschema.override', 0o644);
-await run`glib-compile-schemas ${overridePath.parent.value}`;
+await installMissingPackages(['ibus-chewing']);
+await installSettingsDefaults('chewing');
 
 for (const {
     name,

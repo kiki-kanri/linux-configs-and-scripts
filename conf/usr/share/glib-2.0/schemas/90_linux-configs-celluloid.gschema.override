@@ -1,0 +1,5 @@
+# Installed by scripts/install/celluloid.ts. Defaults only: what a user sets in Celluloid's preferences wins.
+
+[io.github.celluloid-player.Celluloid]
+# Decodes on the GPU where that is known to work; mpv itself falls back to the CPU, as on a host without one.
+mpv-options='hwdec=auto-safe'

@@ -64,6 +64,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/vscode.ts` | 從 Microsoft 的 APT 套件庫安裝 VS Code，不加入 `copilot` 指令；之後隨 `apt upgrade` 更新 |
 | `install/chrome.ts` | 從 Google 的 APT 套件庫安裝 Google Chrome，供需要以 Google 帳號登入瀏覽器時使用；以政策檔關閉遙測、搜尋建議、線上拼字檢查、AI 功能、推廣內容、商品價格追蹤與預設瀏覽器提示（Chrome 會顯示由機構管理），之後隨 `apt upgrade` 更新 |
 | `install/ghostty.ts` | Ghostty 終端機（Ubuntu 26.04 起），並設為預設終端機（桌面與「檔案」右鍵的「開啟終端機」、`Ctrl+Alt+T`）；在每個一般帳號的設定檔加入反白即複製、右鍵貼上，以及和 Windows Terminal 相同的 Ctrl+C／Ctrl+V 與配色，保留原有內容 |
+| `install/celluloid.ts` | Celluloid 影片播放器（mpv 的 GNOME 介面），並設為各種影片的預設程式；能用 GPU 解碼時自動使用，否則用 CPU；不裝只有播放 YouTube 等網站才需要的 `yt-dlp` |
 | `install/rust-tools.ts` | 以要使用的帳號執行，裝 Cargo 工具到該帳號 |
 | `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
 | `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
@@ -96,6 +97,7 @@ cd /scripts/linux-configs-and-scripts
 # 桌面
 scripts/kit/run.sh scripts/install/chewing.ts
 scripts/kit/run.sh scripts/install/ghostty.ts
+scripts/kit/run.sh scripts/install/celluloid.ts
 scripts/kit/run.sh scripts/install/vscode.ts
 scripts/kit/run.sh scripts/install/chrome.ts
 
