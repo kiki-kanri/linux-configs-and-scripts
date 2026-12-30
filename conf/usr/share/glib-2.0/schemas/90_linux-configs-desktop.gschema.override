@@ -1,0 +1,5 @@
+# Installed by scripts/system/desktop.ts. Defaults only: what a user sets in Settings > Privacy & Security wins.
+
+[org.gnome.desktop.privacy]
+# File History: the names of opened files, kept in ~/.local/share/recently-used.xbel.
+remember-recent-files=false
