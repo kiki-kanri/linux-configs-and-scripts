@@ -12,7 +12,7 @@ import {
 } from '@kikiutils/scripts-kit/prompt';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
-import * as paths from '../constants/paths';
+import * as paths from '../constants/paths/repo';
 import { installConf } from '../libs/conf';
 import { markApplied } from '../libs/state';
 
@@ -46,7 +46,7 @@ for (const { home, name } of await listLoginUsers()) {
     }
 
     // Read as root and passed in: the user may be unable to read the repository or the skel copy.
-    for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.repo.confDir.join('etc/skel', file).readFile(), 0o600);
+    for (const file of configFiles) await writeFileAsUser(name, home.join(file), await paths.confDir.join('etc/skel', file).readFile(), 0o600);
 
     logger.success(`${name}: configuration installed.`);
 }

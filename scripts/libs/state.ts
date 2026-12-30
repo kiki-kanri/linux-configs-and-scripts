@@ -1,9 +1,9 @@
+// Not the repository's: every script hashes what this imports, so a changed nginx path would mark all of them as outdated.
+import * as kitPaths from '@kikiutils/scripts-kit/constants/paths';
 import { EnhancedDate } from '@kikiutils/shared/classes/enhanced-date';
 import { Path } from '@kikiutils/shared/classes/path';
 import { cryptoSha256 } from '@kikiutils/shared/crypto-hash';
 import { isEqual } from 'es-toolkit';
-
-import * as paths from '../constants/paths';
 
 export interface AppliedScript {
     /** SHA-256 of the script and every repository module it imports, keyed by its path in the repository. */
@@ -22,13 +22,13 @@ export async function hashScriptFiles(script: Path) {
     const pending = [script];
     while (pending.length > 0) {
         const file = pending.pop()!;
-        const key = paths.repo.rootDir.relative(file).value;
+        const key = kitPaths.projectDir.relative(file).value;
         if (hashes[key]) continue;
         const source = await file.readFile();
         hashes[key] = cryptoSha256(source);
         for (const { path } of transpiler.scan(source).imports) {
             const resolved = Bun.resolveSync(path, file.parent.value);
-            if (resolved.startsWith(`${paths.repo.rootDir.value}/`) && !resolved.includes('/node_modules/')) pending.push(new Path(resolved));
+            if (resolved.startsWith(`${kitPaths.projectDir.value}/`) && !resolved.includes('/node_modules/')) pending.push(new Path(resolved));
         }
     }
 
@@ -40,7 +40,7 @@ export async function markApplied() {
     const script = new Path(Bun.main);
     const exists = await statePath.exists();
     const applied = await readAppliedScripts();
-    const key = paths.repo.scriptsDir.relative(script).value;
+    const key = kitPaths.scriptsDir.relative(script).value;
     const files = await hashScriptFiles(script);
     // A rerun of the same version keeps the first time: rerunning a tuning script after the reboot must not mark its settings as pending again.
     applied[key] = {

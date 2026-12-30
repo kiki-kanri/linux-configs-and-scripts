@@ -3,10 +3,8 @@ import { Buffer } from 'node:buffer';
 import { objectKeys } from 'ts-extras';
 
 import * as paths from '../../constants/paths';
-import {
-    listBinFiles,
-    listConfFiles,
-} from '../conf';
+import { listBinFiles } from '../bin';
+import { listConfFiles } from '../conf';
 import { carryOverTunables } from '../nginx/conf';
 import {
     hashScriptFiles,

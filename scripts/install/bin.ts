@@ -4,10 +4,8 @@ import { Command } from '@commander-js/extra-typings';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 
-import {
-    installFile,
-    listBinFiles,
-} from '../libs/conf';
+import { listBinFiles } from '../libs/bin';
+import { installFile } from '../libs/conf';
 import { markApplied } from '../libs/state';
 
 new Command().description('Installs every bin/*.sh to /usr/local/bin.').parse();
