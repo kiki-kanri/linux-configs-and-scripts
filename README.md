@@ -77,6 +77,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `service/remote-desktop.ts` | GNOME 的「遠端登入」（RDP，Debian 13、Ubuntu 26.04 起），重開機後不必先在本機登入就能連；會停用睡眠 |
 | `service/wg-bypass-mullvad.ts` | 讓其他 WireGuard 介面不經過 Mullvad VPN App 的通道，Mullvad 封鎖網路時也照樣連出；新增介面時重跑 |
 | `system/shell.ts` ★、`system/locale.ts` ★、`system/motd.ts` ★、`system/vim.ts` ★ | shell 設定、系統語言 `en_US.UTF-8`（桌面保留原本的語言）、MOTD、Vim 設為預設編輯器 |
+| `system/hostname.ts` ★ | 主機名稱，連同 `/etc/hosts`，並防止 cloud-init 改回；不適用 Proxmox VE |
 | `system/desktop.ts` ★ | 只對桌面作用：移除 LibreOffice、Thunderbird 等內建 App（清單見 `--help`，自行裝回的重跑時也會移除；snap 版 Thunderbird 的信件資料只再保留 31 天）；關閉 Firefox 與 VS Code 的遙測；GNOME 預設不留使用紀錄、不建檔案索引（總覽搜尋不到檔案）、只用一個工作區，並可用 `Shift+Super+S` 截圖；詢問是否保留網路連線檢查、列印與區網探索 |
 | `system/virtual-machine.ts` ★ | 只對虛擬機作用：移除韌體更新工具；宿主機有開 QEMU guest agent 時詢問是否安裝 |
 | `system/encrypted-trim.ts` ★ | 只對 LUKS2 加密磁碟作用：詢問是否讓 TRIM 通過加密層，以回收已刪除的空間；需輸入磁碟密碼，下次開機生效 |
