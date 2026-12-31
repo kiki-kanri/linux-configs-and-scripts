@@ -66,7 +66,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/ghostty.ts` | Ghostty 終端機（Ubuntu 26.04 起），設為預設終端機；反白即複製、右鍵貼上，Ctrl+C／Ctrl+V 與配色和 Windows Terminal 相同，保留各帳號原有的設定 |
 | `install/celluloid.ts` | Celluloid 影片播放器，設為各種影片的預設程式；不含播放 YouTube 等網站所需的 `yt-dlp` |
 | `install/rust-tools.ts` | Cargo 工具，裝到執行它的帳號 |
-| `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證 |
+| `issue/acme-cert/index.ts` | 經 Cloudflare DNS 簽萬用憑證；可一次給多個網域，每個網域各一張 |
 | `security/ssh.ts` ★ | sshd 設定與 UFW 放行；開機時補產生缺少的 host key |
 | `security/fail2ban.ts` ★ | sshd、recidive jail，有 nginx 時加 nginx jail |
 | `security/kernel.ts` ★、`security/permissions.ts` ★ | kernel 安全基準，kernel 當機 10 秒後自動重開；新家目錄不開放他人、`su` 限 sudo 群組、關閉 core dump 並移除 `kdump-tools` |
