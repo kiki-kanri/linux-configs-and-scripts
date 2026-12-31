@@ -25,7 +25,7 @@ export interface DnsRecordSet {
     type: 'A' | 'TXT';
 }
 
-/** Undefined when the token cannot list zones, which needs Zone Read in addition to DNS Edit. */
+/** Undefined when no zone is found, or when the request fails, such as with an invalid token. DNS Edit is enough to list the zones a token covers. */
 export async function findCloudflareZone(token: string, name: string): Promise<CloudflareZone | undefined> {
     const labels = name.split('.');
     for (let index = 0; index < labels.length - 1; index++) {

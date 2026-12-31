@@ -80,7 +80,7 @@ export async function connectCloudflare(name: string): Promise<CloudflareZone | 
     const zone = await findCloudflareZone(token, name);
     if (zone) return zone;
     const id = await resolveValue({
-        message: `Zone ID of ${name}; the token cannot list zones (Enter to skip)`,
+        message: `Zone ID of ${name}; not found with this token (Enter to skip)`,
         required: false,
     });
 
