@@ -10,6 +10,7 @@ import { readSupportedOsRelease } from '@kikiutils/scripts-kit/linux/os';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { assertRoot } from '@kikiutils/scripts-kit/system';
 import { waitUntil } from '@kikiutils/scripts-kit/wait';
+import { Path } from '@kikiutils/shared/classes/path';
 
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
@@ -62,6 +63,9 @@ if (await paths.nginx.binPath.exists()) {
     await installConf('etc/systemd/system/fail2ban.service.d/10-nginx-ordering.conf', 0o644);
 }
 
+// The recidive jail reads it: with the log deleted, Fail2Ban rejects the configuration before it would create the file.
+const logPath = new Path('/var/log/fail2ban.log');
+if (!await logPath.exists()) await logPath.replaceFile('', 0o640);
 await run`fail2ban-client -t`;
 
 logger.info('Enabling and restarting Fail2Ban...');
