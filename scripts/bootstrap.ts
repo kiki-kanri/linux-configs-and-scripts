@@ -107,5 +107,5 @@ if (docker) {
     else logger.warn('UFW is not active, so ufw-docker was not installed; after enabling UFW, run scripts/install/ufw-docker.ts.');
 }
 
-if (nginx) await runScript('install/nginx.ts');
+if (nginx) await runScript('install/nginx/index.ts');
 logger.success('The host is set up. Reboot to apply the kernel and memory tuning.');

@@ -125,7 +125,7 @@ export const nginxConfigureOptions = [
     '--without-select_module',
 ];
 
-// What install/nginx.ts offers to allow in UFW.
+// What install/nginx/index.ts offers to allow in UFW.
 export const nginxWebRules = [
     {
         comment: 'web',

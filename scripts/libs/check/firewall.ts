@@ -89,7 +89,7 @@ export async function checkFirewall() {
     if (await isUnitActive('nginx.service')) {
         const missing = nginxWebRules.flatMap(({ ports, protocol }) => ports.filter((port) => !isPortAllowed(rules, port, protocol)).map((port) => `${port}/${protocol}`));
         if (missing.length > 0) {
-            results.push(warn(`nginx runs but UFW does not allow ${missing.join(', ')}; if the host serves the web, rerun scripts/install/nginx.ts to add them.`));
+            results.push(warn(`nginx runs but UFW does not allow ${missing.join(', ')}; if the host serves the web, rerun scripts/install/nginx/index.ts to add them.`));
         } else {
             results.push(ok('UFW allows the nginx ports.'));
         }

@@ -1,4 +1,4 @@
-// Usage: sudo scripts/kit/run.sh scripts/install/nginx.ts
+// Usage: sudo scripts/kit/run.sh scripts/install/nginx/index.ts
 
 import { Command } from '@commander-js/extra-typings';
 import {
@@ -19,16 +19,16 @@ import { execa } from 'execa';
 import {
     nginxSources,
     nginxWebRules,
-} from '../constants/nginx';
-import * as paths from '../constants/paths';
-import { installConf } from '../libs/conf';
-import { buildNginx } from '../libs/nginx/build';
-import { syncNginxConf } from '../libs/nginx/conf';
-import { markApplied } from '../libs/state';
+} from '../../constants/nginx';
+import * as paths from '../../constants/paths';
+import { installConf } from '../../libs/conf';
+import { buildNginx } from '../../libs/nginx/build';
+import { syncNginxConf } from '../../libs/nginx/conf';
+import { markApplied } from '../../libs/state';
 import {
     isPortAllowed,
     readUfwRules,
-} from '../libs/ufw';
+} from '../../libs/ufw';
 
 const previousBinaryPath = paths.nginx.binPath.withName('nginx.old');
 

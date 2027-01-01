@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Installed alone to /usr/local/sbin by scripts/install/nginx.ts and run daily by cloudflare-nginx-update.timer, so it cannot use anything from the repository. Writes Cloudflare's address ranges to conf.d/cloudflare-nginx.conf: nginx takes the visitor address from X-Forwarded-For only on connections from those ranges or from the proxies in conf.d/trusted-proxies.conf, and $from_cloudflare tells a server block whether a request came through Cloudflare (public/access/cloudflare-only.conf).
+# Installed alone to /usr/local/sbin by scripts/install/nginx/index.ts and run daily by cloudflare-nginx-update.timer, so it cannot use anything from the repository. Writes Cloudflare's address ranges to conf.d/cloudflare-nginx.conf: nginx takes the visitor address from X-Forwarded-For only on connections from those ranges or from the proxies in conf.d/trusted-proxies.conf, and $from_cloudflare tells a server block whether a request came through Cloudflare (public/access/cloudflare-only.conf).
 # --no-reload only writes the file, for the installer, which tests and starts nginx itself.
 
 set -euo pipefail

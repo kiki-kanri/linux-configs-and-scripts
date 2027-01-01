@@ -76,7 +76,7 @@ export async function syncNginxConf(binary: Path, upstreamConfDir?: Path) {
         await run`${binary.value} -t -q`;
     } catch (error) {
         await restore();
-        throw new Error('nginx rejects the new configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names and rerun; if the cause is not a site, the installed nginx is too old for the configuration: run scripts/install/nginx.ts.', { cause: error });
+        throw new Error('nginx rejects the new configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names and rerun; if the cause is not a site, the installed nginx is too old for the configuration: run scripts/install/nginx/index.ts.', { cause: error });
     }
 
     return restore;

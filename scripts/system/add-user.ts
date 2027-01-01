@@ -87,7 +87,7 @@ if (await sudoersPath.exists()) throw new Error(`${sudoersPath.value} already ex
 
 const dockerGroupExists = !!await getGroupEntry('docker');
 if (options.docker && !dockerGroupExists) throw new Error('The docker group does not exist; install Docker with scripts/install/docker.ts first, or leave out --docker.');
-if (options.ownNginxSites && !await nginxSitesDir.isDirectory()) throw new Error(`${nginxSitesDir.value} does not exist; install nginx with scripts/install/nginx.ts first, or leave out --own-nginx-sites.`);
+if (options.ownNginxSites && !await nginxSitesDir.isDirectory()) throw new Error(`${nginxSitesDir.value} does not exist; install nginx with scripts/install/nginx/index.ts first, or leave out --own-nginx-sites.`);
 for (const [index, key] of options.sshKey.entries()) {
     const error = await validateSshKey(key);
     // Without the value, which could be a private key pasted by mistake.

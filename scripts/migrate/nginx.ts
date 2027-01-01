@@ -16,9 +16,9 @@ import { Path } from '@kikiutils/shared/classes/path';
 import * as paths from '../constants/paths';
 import { installConf } from '../libs/conf';
 
-new Command().description('Removes what the earlier nginx installer left on a host, ahead of scripts/install/nginx.ts. The result still passes the test of the installed nginx, so the running one keeps working until install/nginx.ts replaces it; nothing is reloaded.').parse();
+new Command().description('Removes what the earlier nginx installer left on a host, ahead of scripts/install/nginx/index.ts. The result still passes the test of the installed nginx, so the running one keeps working until install/nginx/index.ts replaces it; nothing is reloaded.').parse();
 
-// Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the WebSocket snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here, not left to install/nginx.ts, because a Fail2Ban ban reloads the running nginx before that.
+// Next to conf.d/default-servers.conf, the old default servers make nginx refuse to start; a site still including the WebSocket snippet next to the new proxies/default.conf sends both headers twice. The replacements are installed here, not left to install/nginx/index.ts, because a Fail2Ban ban reloads the running nginx before that.
 const replacements = [
     'etc/nginx/conf.d/default-servers.conf',
     'etc/nginx/public/proxies/default-no-host.conf',
@@ -43,7 +43,7 @@ const websocketInclude = /^[ \t]*include[ \t]+public\/proxies\/websocket\.conf;[
 
 // The new build has no dynamic modules; the old GeoIP modules and the build info lived here.
 const legacyLibDir = new Path('/usr/lib/nginx');
-// The new updater is update-cloudflare-nginx.sh, installed with its unit by install/nginx.ts. Until then the old unit's daily run fails, which leaves the current address list in place.
+// The new updater is update-cloudflare-nginx.sh, installed with its unit by install/nginx/index.ts. Until then the old unit's daily run fails, which leaves the current address list in place.
 const legacyUpdaterPath = new Path('/usr/local/sbin/update-cloudflare-nginx');
 // Attaches to /usr/sbin/nginx and would keep confining the new build, whose files it does not describe.
 const apparmorProfilePath = new Path('/etc/apparmor.d/usr.sbin.nginx');
@@ -125,4 +125,4 @@ if ((await runParsed({ reject: false })`apt-mark showmanual ${maxmindPackage}`).
     await run`apt-mark auto ${maxmindPackage}`;
 }
 
-logger.success('nginx migrated; run scripts/install/nginx.ts next.');
+logger.success('nginx migrated; run scripts/install/nginx/index.ts next.');

@@ -54,7 +54,7 @@ logger.info('Installing Fail2Ban configuration...');
 await installConf('etc/fail2ban/fail2ban.d/10-linux-configs.local', 0o644);
 await installConf('etc/fail2ban/jail.d/10-defaults.local', 0o644);
 await installConf('etc/fail2ban/jail.d/20-recidive.local', 0o644);
-// Generated: the ports follow the sshd configuration; security/ssh.ts reruns this script when it moves sshd, as install/nginx.ts does for the nginx jails.
+// Generated: the ports follow the sshd configuration; security/ssh.ts reruns this script when it moves sshd, as install/nginx/index.ts does for the nginx jails.
 await paths.fail2banSshdJailPath.replaceFile(`# Managed by linux-configs-and-scripts.\n${await buildSshdJail()}`, 0o644);
 if (await paths.nginx.binPath.exists()) {
     await installConf('etc/fail2ban/action.d/nginx-deny.conf', 0o644);

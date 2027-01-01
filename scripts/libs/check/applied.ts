@@ -60,7 +60,7 @@ export async function checkInstalledFiles(applied: Record<string, AppliedScript>
     } of await listConfFiles()) {
         const installed = await target.readFileIfExists();
         if (!installed) continue;
-        // Compared with the per-host tunables it keeps carried over, as install/nginx.ts writes it.
+        // Compared with the per-host tunables it keeps carried over, as install/nginx/index.ts writes it.
         const expected = target.value === paths.nginx.mainConfPath.value ? Buffer.from(carryOverTunables(await source.readFile('utf8'), installed.toString())) : await source.readFile();
         if (Buffer.compare(installed, expected) !== 0) changed.push(target.value);
     }

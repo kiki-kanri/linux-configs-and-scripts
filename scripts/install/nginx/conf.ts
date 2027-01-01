@@ -9,10 +9,10 @@ import { assertRoot } from '@kikiutils/scripts-kit/system';
 import * as paths from '../../constants/paths';
 import { syncNginxConf } from '../../libs/nginx/conf';
 
-new Command().description('Updates only the repository\'s files in /etc/nginx and reloads nginx, without rebuilding or restarting it. They are installed as scripts/install/nginx.ts does: the per-host tunables of nginx.conf are kept, the previous file stays as nginx.conf.old, and domains/, public/ssls and certs/ are never touched. A configuration the installed nginx rejects is rolled back.').parse();
+new Command().description('Updates only the repository\'s files in /etc/nginx and reloads nginx, without rebuilding or restarting it. They are installed as scripts/install/nginx/index.ts does: the per-host tunables of nginx.conf are kept, the previous file stays as nginx.conf.old, and domains/, public/ssls and certs/ are never touched. A configuration the installed nginx rejects is rolled back.').parse();
 
 assertRoot();
-if (!await paths.nginx.binPath.exists()) throw new Error('nginx is not installed; run scripts/install/nginx.ts first.');
+if (!await paths.nginx.binPath.exists()) throw new Error('nginx is not installed; run scripts/install/nginx/index.ts first.');
 
 logger.info('Updating the nginx configuration...');
 await syncNginxConf(paths.nginx.binPath);
