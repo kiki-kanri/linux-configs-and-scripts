@@ -54,16 +54,17 @@ await new Path('/var/log/nginx').makeDirectory(0o755);
 // The distribution's package would put its own binary, unit and configuration over these.
 await run`apt-mark hold nginx`;
 
-const restoreConf = await syncNginxConf(confDir);
+const confDDir = paths.nginx.prefixDir.join('conf.d');
+await confDDir.makeDirectory(0o755);
 const cloudflareUpdaterPath = await installConf('usr/local/sbin/update-cloudflare-nginx.sh', 0o755);
 try {
-    // Before the test: a site that includes public/access/cloudflare-only.conf needs the variable this file defines.
+    // Before syncNginxConf tests the configuration: a site that includes public/access/cloudflare-only.conf needs the variable this file defines.
     await run`${cloudflareUpdaterPath.value} --no-reload`;
 } catch {
     logger.warn(`Could not fetch the Cloudflare address ranges; ${cloudflareUpdaterPath.value} retries daily, or run it by hand.`);
 }
 
-const trustedProxiesPath = paths.nginx.prefixDir.join('conf.d/trusted-proxies.conf');
+const trustedProxiesPath = confDDir.join('trusted-proxies.conf');
 if (!await trustedProxiesPath.exists()) {
     await trustedProxiesPath.replaceFile(
         `# The proxies in front of this nginx, such as another nginx that ends TLS, one per line as: set_real_ip_from ADDRESS_OR_CIDR;
@@ -74,14 +75,8 @@ if (!await trustedProxiesPath.exists()) {
     );
 }
 
-try {
-    // With the new binary, while the installed one still serves.
-    await run`${binary.value} -t -q`;
-} catch (error) {
-    await restoreConf();
-    throw new Error('The new nginx rejects the configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names, then rerun.', { cause: error });
-}
-
+// Tested with the new binary, while the installed one still serves.
+const restoreConf = await syncNginxConf(binary, confDir);
 const hasPrevious = await paths.nginx.binPath.exists();
 if (hasPrevious) await paths.nginx.binPath.copyFile(previousBinaryPath);
 // Renamed into place: a running nginx keeps executing the file it started from.

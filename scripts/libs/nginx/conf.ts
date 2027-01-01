@@ -1,3 +1,4 @@
+import { run } from '@kikiutils/scripts-kit/exec';
 import { backupFiles } from '@kikiutils/scripts-kit/files';
 import { logger } from '@kikiutils/scripts-kit/logger';
 import { Path } from '@kikiutils/shared/classes/path';
@@ -41,14 +42,16 @@ export function carryOverTunables(next: string, previous: string) {
 }
 
 /**
- * Installs the configuration the repository manages and the files from the nginx source. The sites in domains/, public/ssls/<domain>.conf and certs/ belong to the host: their directories are only created. Returns a function that puts every file back as it was.
+ * Installs the configuration the repository manages and, given the conf directory of the nginx source, the files from there. The sites in domains/, public/ssls/<domain>.conf and certs/ belong to the host: their directories are only created. Every file is put back as it was when the given nginx binary rejects the result, or by the returned function.
  */
-export async function syncNginxConf(upstreamConfDir: Path) {
+export async function syncNginxConf(binary: Path, upstreamConfDir?: Path) {
     // Keyed by the path string: nginx.conf is set twice, and two Path objects of one file are two keys.
     const files = new Map<string, string | Uint8Array>();
     for (const { source, target } of await listConfFiles('etc/nginx')) files.set(target.value, await source.readFile());
 
-    for (const file of upstreamFiles) files.set(prefixDir.join(file).value, await upstreamConfDir.join(file).readFile());
+    if (upstreamConfDir) {
+        for (const file of upstreamFiles) files.set(prefixDir.join(file).value, await upstreamConfDir.join(file).readFile());
+    }
 
     const previousMain = await paths.nginx.mainConfPath.readFileIfExists('utf8');
     if (previousMain !== undefined) {
@@ -68,6 +71,13 @@ export async function syncNginxConf(upstreamConfDir: Path) {
 
     const restore = await backupFiles([...files.keys()].map((file) => new Path(file)));
     for (const [file, data] of files) await installFile(new Path(file), data, 0o644);
+
+    try {
+        await run`${binary.value} -t -q`;
+    } catch (error) {
+        await restore();
+        throw new Error('nginx rejects the new configuration; the previous configuration is back and the running nginx was not touched. Fix the site it names and rerun; if the cause is not a site, the installed nginx is too old for the configuration: run scripts/install/nginx.ts.', { cause: error });
+    }
 
     return restore;
 }

@@ -60,6 +60,7 @@ scripts/kit/run.sh scripts/security/ssh.ts --help
 | `install/ufw-docker.ts` | ufw-docker，讓已啟用的 UFW 也能管 Docker 發佈的 port |
 | `install/golang.ts`、`install/node.ts` | Go（重跑即更新）；NodeSource 的 Node.js 與 npm、pnpm，pnpm 每日自動更新 |
 | `install/nginx.ts` | 從原始碼建置 nginx（HTTP/3、Brotli、zstd）；每次執行都重建並重啟，`nginx.conf` 除各主機的調整值外回到 repo 版本，舊檔留在 `nginx.conf.old` |
+| `install/nginx/conf.ts` | 只更新 `/etc/nginx` 內由 repo 管理的設定並 reload，不重建、不重啟；保留調整值的方式同上，已安裝的 nginx 不接受新設定時自動還原 |
 | `install/chewing.ts` | GNOME 的新酷音（注音）輸入法，啟動時為英文（Debian 13、Ubuntu 26.04 起），右 Shift 切換中英文；可一併移除其他輸入法與簡體中文語言包 |
 | `install/vscode.ts` | VS Code，之後隨 `apt upgrade` 更新 |
 | `install/chrome.ts` | Google Chrome，供需要以 Google 帳號登入瀏覽器時使用；以政策檔關閉遙測、AI 功能與推廣內容，之後隨 `apt upgrade` 更新 |

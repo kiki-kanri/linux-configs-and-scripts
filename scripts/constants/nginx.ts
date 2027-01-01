@@ -46,10 +46,10 @@ export const nginxSources = {
         url: 'https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz',
     },
     zstdModule: {
-        directory: 'ngx_http_zstd_module-33324b7e365b65a0b157973c07d48a12b69749de',
-        sha256: '743509a5af8ed752fe721196d69941ae251f6dca6113f924f9c95463a32b9666',
-        // 0.2.0
-        url: 'https://github.com/HanadaLee/ngx_http_zstd_module/archive/33324b7e365b65a0b157973c07d48a12b69749de.tar.gz',
+        directory: 'ngx_http_zstd_module-0d628a42e9af717afc81d75f600ff5b4836a5cb6',
+        sha256: '280fa30074538933b9b3f47a3728027648c8738a3a58f509281421b793615735',
+        // 0.2.1
+        url: 'https://github.com/HanadaLee/ngx_http_zstd_module/archive/0d628a42e9af717afc81d75f600ff5b4836a5cb6.tar.gz',
     },
 };
 
